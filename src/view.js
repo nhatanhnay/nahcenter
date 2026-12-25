@@ -3,10 +3,10 @@
 // Và ô màu nhỏ cạnh mã màu trong câu trả lời.
 const MEDIA = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico|mp4|webm|mov|m4v|mkv|ogv)$/i;
 
+// Bấm trong hội thoại thì file thành một tab trong bảng bên phải (outs.js). Khung lớn chỉ dùng khi bấm phóng to, hoặc khi không ở trong hội thoại.
 async function openAt(p, file, line, e) {
   if (e?.ctrlKey) { if (!await nah.openFile(p.path, file, line)) toast(`Không tìm thấy ${where(p, file).rel}`); return; }
-  const list = MEDIA.test(file) ? await gallery(p, curTerm(p)) : []; if (!list.includes(file)) list.push(file);
-  shown = { p, list, i: list.indexOf(file), line: Number(line) || 0 }; await drawView();
+  const t = curTerm(p); return t?.kind === 'chat' ? openSide(t, file, Number(line) || 0) : openBig(p, file, line);
 }
 
 // mọi ảnh và video được nhắc trong hội thoại, để bấm trái phải; đọc từ chữ gốc vì phần xa màn hình không nằm trên trang
@@ -20,60 +20,78 @@ async function gallery(p, t) {
 const MX = '\\.(?:png|jpe?g|gif|webp|bmp|svg|avif|ico|mp4|webm|mov|m4v|mkv|ogv)', ANYMEDIA = new RegExp(`\\]\\(<?([^)\\n>]+?${MX})>?\\)|\`([^\`\\n]+?${MX})\`|((?:[a-z]:[\\\\/]|[~.\\w/@-])[^\\s"'\`<>|*?()[\\]]*${MX})(?![\\w/])`, 'gi');
 
 // ---------- khung xem ----------
-let shown = null, V = null;                 // { p, list, i, line }
 const size = n => n < 1024 ? `${n} byte` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${(n / 1073741824).toFixed(1).replace('.', ',')} GB`;
-async function drawView() {
-  const s = shown, file = s.list[s.i], r = await nah.view(s.p.path, file);
-  if (shown !== s || s.list[s.i] !== file) return;
-  if (r.dir) { nah.reveal(r.dir); shown = null; return; }
-  if (r.error && V.box.hidden) { shown = null; return toast(r.error); }
-  s.r = r; s.raw = false; V.box.classList.remove('full');
-  V.name.textContent = where(s.p, r.file || file).rel; V.name.title = r.file || file; V.pos.textContent = s.list.length > 1 ? `${s.i + 1} / ${s.list.length}` : ''; V.info.textContent = r.size ? size(r.size) : '';
-  V.nav.forEach(b => { b.hidden = s.list.length < 2; });
-  V.raw.hidden = !r.text || !['page', 'doc'].includes(r.kind); V.code.hidden = !!r.error || !(r.text != null || r.kind === 'image'); V.out.hidden = !r.open; V.dir.hidden = !!r.error;
-  V.box.hidden = false; fillView(); V.box.focus();
+// một khung xem file: thanh trên và nội dung. v.s = { p, file, line, r, raw } là thứ đang xem
+function makeViewer(box, big) {
+  const top = el('div', 'vtop'), path = () => v.s.p.path, v = { box, big, s: null, stage: el('div', 'vstage'), name: el('span', 'vname'), info: el('span', 'dim vsize'), pos: el('span', 'dim vpos') };
+  v.raw = btn('ghost', 'Xem mã', () => { v.s.raw = !v.s.raw; fillView(v); });
+  v.code = btn('ghost', big ? 'Mở trong VS Code' : 'VS Code', () => nah.openFile(path(), v.s.file, v.s.line), 'Mở trong VS Code');
+  v.out = btn('ghost', 'Mở bằng app khác', () => nah.openOut(path(), v.s.file));
+  v.dir = iconBtn('M2.5 4.5v8h11v-6.5H8L6.5 4.5z', 'Mở folder chứa file', () => nah.openOut(path(), v.s.file, true));
+  top.append(v.name, v.info, v.pos, el('span', 'grow'), v.raw, v.code, v.out, v.dir);
+  top.append(big ? iconBtn(ICON.x, 'Đóng (Esc)', closeBig) : iconBtn('M9.5 3h3.5v3.5M13 3L9 7M6.5 13H3V9.5M3 13l4-4', 'Phóng to cả cửa sổ', () => openBig(v.s.p, v.s.file, v.s.line)));
+  box.classList.add('viewer'); box.append(top, v.stage); return v;
 }
-function fillView() {
-  const { r, raw, line, p } = shown, msg = (text, note) => { const d = el('div', 'empty'); d.append(el('p', '', text)); if (note) d.append(el('p', 'dim', note)); return d; };
-  V.raw.textContent = raw ? 'Xem trang' : 'Xem mã'; let n;
-  V.box.dataset.kind = r.error ? 'none' : raw ? 'text' : r.kind;
+function showIn(v, s) {
+  const { r, p } = v.s = s; v.box.classList.remove('full');
+  v.name.textContent = where(p, r.file || s.file).rel; v.name.title = r.file || s.file; v.info.textContent = r.size ? size(r.size) : '';
+  v.raw.hidden = !r.text || !['page', 'doc'].includes(r.kind); v.code.hidden = !!r.error || !(r.text != null || r.kind === 'image'); v.out.hidden = !r.open; v.dir.hidden = !!r.error;
+  fillView(v);
+}
+function fillView(v) {
+  const { r, raw, line, p } = v.s, msg = (text, note) => { const d = el('div', 'empty'); d.append(el('p', '', text)); if (note) d.append(el('p', 'dim', note)); return d; };
+  v.raw.textContent = raw ? 'Xem trang' : 'Xem mã'; let n;
+  v.box.dataset.kind = r.error ? 'none' : raw ? 'text' : r.kind;
   if (r.error) n = msg(r.error);
-  else if (r.kind === 'image') { n = el('img'); n.alt = r.file; n.onload = () => { V.info.textContent = `${n.naturalWidth} × ${n.naturalHeight}`; }; n.onerror = () => put_(msg('Ảnh này bị hỏng hoặc sai định dạng.')); n.src = r.url; n.onclick = () => V.box.classList.toggle('full'); }      // vừa khung <-> kích thước thật
-  else if (r.kind === 'video' || r.kind === 'audio') {
-    n = document.createElement(r.kind); n.controls = true; n.autoplay = true; n.onloadedmetadata = () => { if (n.videoWidth) V.info.textContent = `${n.videoWidth} × ${n.videoHeight}, ${size(r.size)}`; };
-    n.onerror = () => put_(msg('Định dạng này không phát được trong app.', r.open ? 'Bấm "Mở bằng app khác" để xem.' : '')); n.src = r.url;
+  else if (r.kind === 'image') {
+    n = el('img'); n.alt = r.file; n.onload = () => { v.info.textContent = `${n.naturalWidth} × ${n.naturalHeight}`; }; n.onerror = () => putIn(v, msg('Ảnh này bị hỏng hoặc sai định dạng.')); n.src = r.url;
+    n.onclick = () => v.big ? v.box.classList.toggle('full') : openBig(p, v.s.file);      // khung lớn: vừa khung <-> kích thước thật
+  } else if (r.kind === 'video' || r.kind === 'audio') {
+    n = document.createElement(r.kind); n.controls = true; n.autoplay = true; n.onloadedmetadata = () => { if (n.videoWidth) v.info.textContent = `${n.videoWidth} × ${n.videoHeight}, ${size(r.size)}`; };
+    n.onerror = () => putIn(v, msg('Định dạng này không phát được trong app.', r.open ? 'Bấm "Mở bằng app khác" để xem.' : '')); n.src = r.url;
   } else if (!raw && (r.kind === 'pdf' || r.kind === 'page')) { n = document.createElement('iframe'); if (r.kind === 'page') n.setAttribute('sandbox', 'allow-scripts allow-forms'); n.src = r.url; n.title = r.file; }
   else if (!raw && r.kind === 'doc') {
     n = el('div', 'md vdoc'); md(n, r.text); const base = where(p, r.file).dir;
-    n.onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (/^https?:/i.test(h)) return openLink(p, h, e); if (h.startsWith('#')) return; const f = hrefFile(h); if (f) openAt(p, /^([a-z]:|[\\/~])/i.test(f.file) || !base ? f.file : `${base}/${f.file}`, f.line, e); };
-  } else if (r.text != null) n = textView(r, line);
+    n.onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (/^https?:/i.test(h)) return openLink(p, h, e); if (h.startsWith('#')) return; const f = hrefFile(h); if (f) (v.big && !e.ctrlKey ? openBig : openAt)(p, /^([a-z]:|[\\/~])/i.test(f.file) || !base ? f.file : `${base}/${f.file}`, f.line, e); };
+  } else if (r.text != null) n = textView(v, r, line);
   else n = msg('Không xem trước được loại file này.', r.open ? 'Bấm "Mở bằng app khác" để mở.' : 'Bấm nút folder để tới chỗ chứa file.');
-  put_(n);
+  putIn(v, n);
   if (n.goto) n.goto();
 }
-function put_(n) { const old = V.stage.firstChild; if (old?.pause) { old.pause(); old.removeAttribute('src'); old.load(); } V.stage.replaceChildren(n); V.stage.scrollTop = 0; }
+function putIn(v, n) { const old = v.stage.firstChild; if (old?.pause) { old.pause(); old.removeAttribute('src'); old.load(); } v.stage.replaceChildren(n); v.stage.scrollTop = 0; }
 // cả file là hai khối chữ (số dòng và mã), nên file dài vẫn nhẹ
-function textView(r, line) {
+function textView(v, r, line) {
   const box = el('div', 'vcode'), num = el('pre', 'vnum'), code = el('pre', 'vtext'), rows = r.text.split('\n').length;
   num.textContent = Array.from({ length: rows }, (_, i) => i + 1).join('\n');
   if (r.text.length < 300000) code.innerHTML = highlight(r.text, langOf(r.file)); else code.textContent = r.text;
   box.append(num, code); if (r.cut) box.append(el('p', 'dim vcut', `File dài, chỉ hiện ${size(r.cut)} đầu.`));
-  if (line > 0 && line <= rows) { const m = el('i', 'vline'); m.style.setProperty('--l', line - 1); box.append(m); box.goto = () => { V.stage.scrollTop = Math.max(0, m.offsetTop - V.stage.clientHeight / 3); }; }
+  if (line > 0 && line <= rows) { const m = el('i', 'vline'); m.style.setProperty('--l', line - 1); box.append(m); box.goto = () => { v.stage.scrollTop = Math.max(0, m.offsetTop - v.stage.clientHeight / 3); }; }
   return box;
 }
-function closeView() { if (!V || V.box.hidden) return; V.box.hidden = true; put_(el('i')); shown = null; focusActive(); }
+
+// ---------- khung lớn ----------
+let bigList = null;                         // { p, list, i, line }
+async function openBig(p, file, line) {
+  const list = MEDIA.test(file) ? await gallery(p, curTerm(p)) : []; if (!list.includes(file)) list.push(file);
+  bigList = { p, list, i: list.indexOf(file), line: Number(line) || 0 }; await drawBig();
+}
+async function drawBig() {
+  const b = bigList, file = b.list[b.i], r = await nah.view(b.p.path, file); if (bigList !== b || b.list[b.i] !== file) return;
+  if (r.dir) { nah.reveal(r.dir); bigList = null; return; }
+  if (r.error && Big.box.hidden) { bigList = null; return toast(r.error); }
+  Big.pos.textContent = b.list.length > 1 ? `${b.i + 1} / ${b.list.length}` : ''; Big.nav.forEach(x => { x.hidden = b.list.length < 2; });
+  Big.box.hidden = false; showIn(Big, { p: b.p, file, line: b.line, r }); Big.box.focus();
+}
+function closeBig() { if (Big.box.hidden) return; Big.box.hidden = true; putIn(Big, el('i')); bigList = null; focusActive(); }
+const Big = makeViewer($('#viewer'), true);
 {
-  const box = $('#viewer'), top = el('div', 'vtop'), stage = el('div', 'vstage'), cur = () => shown.list[shown.i];
-  const go = d => { shown.i = (shown.i + d + shown.list.length) % shown.list.length; shown.line = 0; drawView(); };
+  const go = d => { bigList.i = (bigList.i + d + bigList.list.length) % bigList.list.length; bigList.line = 0; drawBig(); };
   const nav = (d, path, name) => { const b = btn('icon vnav ' + (d < 0 ? 'l' : 'r'), null, () => go(d), name); b.append(svg(path)); return b; };
-  V = { box, stage, name: el('span', 'vname'), info: el('span', 'dim vsize'), pos: el('span', 'dim vpos'), nav: [nav(-1, 'M10 3.5L5.5 8l4.5 4.5', 'Trước'), nav(1, 'M6 3.5L10.5 8 6 12.5', 'Sau')],
-    raw: btn('ghost', 'Xem mã', () => { shown.raw = !shown.raw; fillView(); }), code: btn('ghost', 'Mở trong VS Code', () => nah.openFile(shown.p.path, cur(), shown.line)),
-    out: btn('ghost', 'Mở bằng app khác', () => nah.openOut(shown.p.path, cur())), dir: iconBtn('M2.5 4.5v8h11v-6.5H8L6.5 4.5z', 'Mở folder chứa file', () => nah.openOut(shown.p.path, cur(), true)) };
-  top.append(V.name, V.info, V.pos, el('span', 'grow'), V.raw, V.code, V.out, V.dir, iconBtn(ICON.x, 'Đóng (Esc)', closeView)); box.append(top, stage, ...V.nav);
-  stage.onclick = e => { if (e.target === stage && box.dataset.kind === 'image') closeView(); };
-  box.onkeydown = e => {
-    const many = shown?.list.length > 1 && !/^(VIDEO|AUDIO|INPUT)$/.test(e.target.tagName);
-    if (e.key === 'Escape') closeView(); else if (e.key === 'ArrowLeft' && many) go(-1); else if (e.key === 'ArrowRight' && many) go(1); else return; e.preventDefault(); e.stopPropagation();
+  Big.nav = [nav(-1, 'M10 3.5L5.5 8l4.5 4.5', 'Trước'), nav(1, 'M6 3.5L10.5 8 6 12.5', 'Sau')]; Big.box.append(...Big.nav);
+  Big.stage.onclick = e => { if (e.target === Big.stage && Big.box.dataset.kind === 'image') closeBig(); };
+  Big.box.onkeydown = e => {
+    const many = bigList?.list.length > 1 && !/^(VIDEO|AUDIO|INPUT)$/.test(e.target.tagName);
+    if (e.key === 'Escape') closeBig(); else if (e.key === 'ArrowLeft' && many) go(-1); else if (e.key === 'ArrowRight' && many) go(1); else return; e.preventDefault(); e.stopPropagation();
   };
 }
 

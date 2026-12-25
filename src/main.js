@@ -198,7 +198,7 @@ ipcMain.handle('init', async () => {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
       : { ...p, ...about(p.path), missing: !await isDirA(p.path), branch: await branchOf(p.path) })),
-    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
+    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapShare: s.mapShare, mapTop: s.mapTop, models: s.models, commands: s.commands, distros: await wsl.distros(),
     layout: s.layout, shellId: s.shellId, collapsed: s.collapsed,
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này
@@ -207,7 +207,7 @@ ipcMain.handle('init', async () => {
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
     add: await describe(pending.splice(0)),
-    platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, autoGo: s.autoGo !== false, updated: await justUpdated(),
+    platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, meters: s.meters !== false, autoGo: s.autoGo !== false, updated: await justUpdated(),
     build: WIN ? Number(os.release().split('.')[2]) : 0,
   };
 });
@@ -300,7 +300,8 @@ ipcMain.on('notify', (_, o) => toasts.show(o));
 ipcMain.on('unnotify', (_, id) => toasts.clear(id));
 ipcMain.on('attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
 ipcMain.on('open-url', (_, url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url); });
-ipcMain.on('reveal', (_, dir) => { if (isDir(dir)) shell.openPath(dir); });
+ipcMain.on('reveal', (_, dir) => { if (isDir(dir)) shell.openPath(dir); else if (fs.existsSync(dir)) shell.showItemInFolder(dir); });
+ipcMain.on('pulse', (_, on) => require('./machine').watch(!!on, send));
 ipcMain.on('code', (_, dir) => {
   const w = wsl.parse(dir);
   if (w) return void shell.openExternal(`vscode://vscode-remote/wsl+${encodeURIComponent(w.distro)}${uriPath(w.dir)}`);
@@ -322,7 +323,7 @@ function onUsage(r, key) {
 }
 const toasts = require('./toasts')({ getWin: () => win, enabled: () => loadState().notify !== false, go: id => { front(); send('goto', id); } });
 function front() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-const chats = require('./claude')({ send, getWin: () => win, env: cleanEnv, isDir: isDirA, onUsage });
+const chats = require('./claude')({ send, getWin: () => win, env: cleanEnv, isDir: isDirA, onUsage, wslTerms: () => new Set([...ptys.values()].map(p => p.distro).filter(Boolean)) });
 const uriPath = p => encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F');
 // file Claude nhắc tới có thể là đường dẫn đầy đủ, tương đối, hoặc chỉ mỗi tên
 async function here(cwd, file) {
@@ -368,7 +369,7 @@ const TEXT_MAX = 2e6;
 ipcMain.handle('view', async (_, cwd, file) => {
   const f = await locate(cwd, file);
   if (!f) { const d = await here(cwd, file); return await isDirA(d.full) ? { dir: d.full } : { error: `Không tìm thấy file ${file}` }; }
-  const st = await fs.promises.stat(f.full), kind = kindOf(f.full), r = { file: f.inner || f.full, size: st.size, kind: kind || 'text', open: OUT.has(extOf(f.full)) };
+  const st = await fs.promises.stat(f.full), kind = kindOf(f.full), r = { file: f.inner || f.full, size: st.size, mtime: st.mtimeMs, kind: kind || 'text', open: OUT.has(extOf(f.full)) };
   if (['image', 'video', 'audio', 'pdf', 'page'].includes(kind)) r.url = pass(f.full, kind === 'page');
   if (!kind || kind === 'page' || kind === 'doc') {
     const h = await fs.promises.open(f.full); try { const n = Math.min(st.size, TEXT_MAX), b = Buffer.alloc(n); await h.read(b, 0, n, 0); if (!b.subarray(0, 8000).includes(0)) { r.text = b.toString('utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'); if (st.size > n) r.cut = n; } } finally { await h.close(); }
@@ -409,7 +410,7 @@ ipcMain.handle('pty:spawn', (_, { id, cwd, shellId, cols, rows }) => {
   let p;
   try { p = pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd: w ? os.homedir() : cwd, env, cols, rows }); }
   catch (e) { return { error: `Không mở được ${sh.name}: ${e.message}` }; }
-  ptys.set(id, p);
+  p.distro = w?.distro || ''; ptys.set(id, p);
   let buf = '', timer = null;
   const flush = () => { timer = null; const d = buf; buf = ''; if (d) send('pty:data', id, d); };
   p.onData(d => { buf += d; if (!timer) timer = setTimeout(flush, 8); });

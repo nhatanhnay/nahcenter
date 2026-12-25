@@ -14,14 +14,15 @@ One window for the Claude Code sessions and terminals of all your projects, on W
 
 - **Many projects, one pane.** Projects sit in the left column with a ring that shows which one is running, finished or waiting for you. Only one session or terminal is on screen at a time.
 - **Windows and WSL side by side.** A WSL project runs Claude Code inside WSL, with the sign-in, settings, CLAUDE.md and history that live there.
-- **Agent map.** See what each agent is doing, how long it has been running, and how much RAM its commands use. Stop a single agent without stopping the rest.
+- **Activity panel.** RAM and CPU of the session, a map of its agents (what each one is doing, for how long, and what its commands use) and the files Claude made. Stop a single agent without stopping the rest.
+- **Machine at a glance.** CPU, disk and GPU charts (GPU needs an NVIDIA driver), the app's RAM, and RAM, swap and `/tmp` of WSL while a WSL project is running.
 - **Model, effort and Ultracode** next to the prompt box, changeable while Claude is working.
-- **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open inside the app. Colour codes get a swatch.
+- **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open in a tab beside the conversation. Colour codes get a swatch.
 - **Picks up after a usage limit.** If a session stops halfway because the limit ran out, it continues by itself when the limit resets.
 - **Remote Control** on for every session, so you can follow along from claude.ai/code or the Claude app.
 - Also: rewind, permission modes, session history (including sessions started in VS Code), Windows notifications, an editor for instruction files (with a button that has Claude write CLAUDE.md for you), web tabs, RAM per project.
 
-![The agent map: three agents running, one finished, one background command](docs/agents.png)
+![The activity panel: RAM, CPU, three agents running, and the files Claude made](docs/agents.png)
 
 ## Requirements
 
@@ -136,7 +137,7 @@ New sessions start in Auto mode, as in Claude Code, where another model reviews 
 | Ctrl+Shift+T / W | New tab / close tab |
 | Ctrl+Shift+H | Past Claude sessions, searchable by name |
 | Ctrl+Shift+E | Instruction files |
-| Ctrl+Shift+A | Agent map and RAM |
+| Ctrl+Shift+A | Activity panel |
 | Ctrl+Shift+O | Add a project |
 | Ctrl+Shift+B | Collapse the left column |
 | Shift+Tab | Change permission mode |

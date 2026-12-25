@@ -37,7 +37,7 @@ function sections(t) {
       { label: 'Remote Control', value: { connected: 'Đang bật', connecting: 'Đang nối', failed: 'Chưa bật được' }[t.rc?.state] || 'Tắt', find: 'remote', act: () => remoteMenu(t) },
       { label: 'Khi bấm link', value: LINKS[linkMode], find: 'link browser trinh duyet web', act: () => linkMenu(t) },
       SWITCH.notify,
-      { label: 'Agent và RAM', sub: 'Ctrl+Shift+A', find: 'agent ram tasks', act: () => t.map || toggleMap(t) },
+      { label: 'Hoạt động', sub: 'Ctrl+Shift+A', find: 'agent ram cpu card gpu tasks output file hoat dong', act: () => t.map || toggleMap(t) },
     ]],
     ['Tài khoản', [
       { label: 'Usage chi tiết', find: 'usage cost', act: say('/usage') },

@@ -289,7 +289,7 @@ function buildChat(t, p) {
   t.bSend = btn('send', null, () => t.working && !hasDraft(t) ? stopChat(t) : submit(t));
   t.bRemote = btn('rc', null, () => remoteMenu(t)); t.bRemote.append(svg(CI.remote), el('span', '', 'Remote Control'));
   t.ctx = btn('icon ctx', null, () => ctxMenu(t)); t.ctx.innerHTML = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><circle class="v" cx="8" cy="8" r="5.6" pathLength="100"/></svg>';
-  t.bMap = btn('mapb', null, () => toggleMap(t), 'Agent và RAM của phiên này (Ctrl+Shift+A)'); t.bMap.append(el('i'), el('span'));
+  t.bMap = btn('mapb', null, () => toggleMap(t), 'Hoạt động của phiên này: RAM, CPU, agent và file (Ctrl+Shift+A)'); t.bMap.append(el('i'), el('span'));
   t.chips = el('div', 'chips2'); t.cache = el('span', 'cache'); t.cache.append(svg(ICON.clock), el('span'));
   const plus = btn('icon', null, async () => attach(t, await nah.chatPickFiles(p.path)), 'Đính kèm file hoặc ảnh'); plus.append(svg(ICON.plus));
   const slash = t.bSlash = btn('icon', null, () => t.pal && !t.pal.hidden ? closePal(t, true) : openPal(t, false), 'Bảng lệnh'); slash.append(svg(CI.slash)); slash.onmousedown = e => e.preventDefault();
@@ -338,7 +338,7 @@ function buildChat(t, p) {
 }
 function fitBar(bar) {
   if (!bar.clientWidth) return; bar.className = 'bar';
-  for (let n = 1; n <= 7 && bar.scrollWidth > bar.clientWidth; n++) bar.classList.add('n' + n);
+  for (let n = 1; n <= 9 && bar.scrollWidth > bar.clientWidth; n++) bar.classList.add('n' + n);
 }
 const hasDraft = t => !!(t.ta.value.trim() || t.images.length || t.files.length);
 function scroll(t, force) { if (force) t.stick = true; if (t.stick && !t.quiet) t.log.scrollTop = t.log.scrollHeight; }
@@ -569,7 +569,7 @@ function setWorking(t, on, act) {
   if (on && !t.working) t.since0 = Date.now();
   t.working = on; if (on) t.bgRun = 0; if (act !== undefined) t.activity = act; t.busy.hidden = !on || !!t.asks.length;
   if (on) { busyText(t); if (t.status !== 'run' && !t.asks.length) setStatus(t, 'run'); }
-  footer(t); reportUsed(); scroll(t);
+  footer(t); reportUsed(); scroll(t); if (!on) outsChanged(t);
 }
 function act(t, text) { if (t.activity !== text) { t.activity = text; t.line = text; busyText(t); paint(); } }
 function busyText(t) { const s = Math.floor((Date.now() - (t.since0 || Date.now())) / 1000); t.busy.lastChild.textContent = `${t.activity || 'Đang nghĩ'}…${s > 2 ? ` ${s < 60 ? s + ' giây' : Math.floor(s / 60) + ' phút ' + (s % 60) + ' giây'}` : ''}`; }
@@ -640,12 +640,12 @@ function drawText(b) {
   md(b.body, b.text);
 }
 function later(t, b) { if (b.timer) return; b.timer = setTimeout(() => { b.timer = 0; drawText(b); scroll(t); }, 70); }
-function seal(t, b, text) { clearTimeout(b.timer); b.timer = 0; b.sealed = true; b.text = text; if (!text.trim() && b.kind !== 'think') return b.step.remove(); if (!text.trim()) return b.step.remove(); drawText(b); scroll(t); }
+function seal(t, b, text) { clearTimeout(b.timer); b.timer = 0; b.sealed = true; b.text = text; if (!text.trim() && b.kind !== 'think') return b.step.remove(); if (!text.trim()) return b.step.remove(); drawText(b); scroll(t); outsChanged(t); }
 function toolStep(t, id, name, input) {
   let x = t.tools.get(id);
   if (!x) {
     if (LOUD.has(name)) fold(t);
-    x = { id, name, t, input, step: step(t, 'tool') }; t.tools.set(id, x);
+    x = { id, name, t, input, step: step(t, 'tool') }; x.step.tool = x; t.tools.set(id, x);
     watch(t, x.step, { holder: x.step.lastChild, draw: () => drawTool(t, x), guess: () => LOUD.has(name) ? 190 : 120, busy: () => !x.result && !x.old, words: () => [x.input.file_path, ...(name.startsWith('SendUser') ? sentFiles(x.input) : [])].filter(Boolean).map(f => `\`${f}\``).join(' ') });
     if (!LOUD.has(name)) (t.run ||= []).push(x);
   } else x.input = input;

@@ -126,7 +126,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Bảng lệnh (nút `/`): đính kèm, quay lại, lưu câu trả lời, xuất hội thoại, model, effort, Ultracode, MCP, kiểu trả lời, quyền, và mọi lệnh cùng skill của Claude Code. Enter để chạy, Tab để điền lệnh rồi gõ thêm.
 - Quay lại: rê chuột vào tin nhắn của bạn rồi bấm mũi tên cong. Khôi phục được code, hội thoại, hoặc tách thành phiên mới. File chỉ bị đổi bằng lệnh terminal thì không khôi phục được.
 - Đồng hồ ở ô nhập là hạn của prompt cache: nhắn tiếp trước khi hết thì nhanh và đỡ tốn usage hơn.
-- Đường dẫn file: bấm vào là xem ngay trong app. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Mũi tên trái phải để chuyển giữa các ảnh và video. Ctrl+bấm thì mở trong VS Code.
+- Đường dẫn file: bấm vào là mở thành một tab trong bảng "Hoạt động" bên phải, hội thoại vẫn ở bên trái. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Bấm vào ảnh hoặc nút mũi tên hai đầu để phóng ra cả cửa sổ. Ctrl+bấm thì mở trong VS Code.
 - File Claude gửi cho bạn: ảnh và video hiện ngay trong hội thoại, bấm vào ảnh để phóng to; loại khác là nút bấm để xem.
 - Kết quả review code, trang Claude đăng lên claude.ai và lời nhắn cho bạn luôn hiện rõ, không bị gấp lại. Kết quả của công cụ MCP (cả ảnh chụp) thì bấm mũi tên để mở.
 - Loại khác (Word, Excel, AVI...) có nút "Mở bằng app khác". File chạy được như .exe thì chỉ mở folder chứa nó.
@@ -139,24 +139,34 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Mở lại phiên dài thì app hiện khoảng 400 mục cuối. Cuộn lên gần đầu là tự tải tiếp phần cũ hơn.
 - Hội thoại dài: app chỉ dựng phần gần màn hình để đỡ RAM, cuộn tới đâu dựng tới đó. Muốn chép cả hội thoại thì dùng "Xuất hội thoại" ở nút `/`, đừng dùng Ctrl+A.
 
-## Cài đặt và RAM
+## Góc trái dưới
 
-Góc trái dưới có RAM đang chiếm (cả app và mọi phiên Claude Code, bấm vào để xem từng project, từng phiên; mỗi dòng project cũng ghi RAM của nó) và nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
+- **Biểu đồ xung:** CPU, ổ đĩa và card của cả máy trong 2 phút gần nhất, 2 giây đo một lần. Rê chuột vào để xem tốc độ đọc ghi, VRAM, nhiệt độ. Card chỉ đo được với NVIDIA, vì số lấy từ `nvidia-smi` đi kèm driver. Thu nhỏ cửa sổ thì ngừng đo; muốn tắt hẳn thì vào Cài đặt, mục "Biểu đồ CPU, ổ đĩa, card".
+- **Cột đứng:** RAM của Nah Center (cả app và mọi phiên Claude Code), và khi có project WSL đang chạy thì thêm RAM, swap, `/tmp` của cả WSL. Bấm vào RAM để xem từng project, từng phiên; bấm vào `/tmp` để xem cái gì to nhất trong đó.
+- **Thanh ngang:** quota 5 giờ và quota tuần.
+
+Màu cho biết số đó thuộc về đâu: xanh dương là Windows, tím là WSL, xanh ngọc là cả máy. Riêng quota luôn là thanh ngang màu xanh dương. RAM của WSL không tính phần cache file mà Linux tự nhả khi cần, nên thường thấp hơn số Task Manager báo.
+
+Nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
 Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
 
 ## Hết limit giữa chừng
 
 Phiên đang chạy dở mà hết limit thì app hiện giờ limit có lại, tới giờ đó tự cho Claude chạy tiếp đúng chỗ dừng. Chỉ cần để app mở. Bạn nhắn tin thì khỏi đợi; đổi sang tài khoản còn limit thì chạy tiếp ngay. Tắt app rồi mở lại thì phiên vẫn đợi tiếp; nếu limit đã có lại từ lâu trong lúc app tắt thì app hỏi trước. Sau 3 lần tự chạy tiếp liền nhau thì nghỉ, đợi bạn. Tắt ở Cài đặt, mục "Tự chạy tiếp khi limit có lại".
 
-## Agent và RAM
+## Bảng Hoạt động
 
-![Sơ đồ agent: ba agent đang chạy, một đã xong, một lệnh chạy nền](docs/agents.png)
+![Bảng Hoạt động: RAM, CPU, sơ đồ agent và các file Claude làm ra](docs/agents.png)
 
-Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RAM của phiên. Bấm vào để mở sơ đồ:
+Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RAM của phiên. Bấm vào, hoặc Ctrl+Shift+A, để mở bảng. Phần trên là RAM, CPU, card của phiên và sơ đồ agent, phần dưới là các file Claude làm ra. Kéo mép trái hoặc vạch giữa để đổi cỡ.
 
-- Agent đang chạy là một thẻ, xong thì thu lại thành một dòng. Mỗi agent cho biết đang làm gì, đã chạy bao lâu, bao nhiêu token, và RAM của lệnh agent đó đang chạy. Nút vuông để dừng riêng agent đó, bấm tên để tới chỗ của nó trong hội thoại.
+
+- Agent đang chạy là một thẻ, xong thì thu lại thành một dòng. Mỗi agent cho biết đang làm gì, đã chạy bao lâu, bao nhiêu token, và RAM, CPU của lệnh agent đó đang chạy. Nút vuông để dừng riêng agent đó, bấm tên để tới chỗ của nó trong hội thoại.
 - Vòng tròn ở thẻ phiên chính là phần ngữ cảnh đã dùng.
-- Các agent chạy chung trong một tiến trình Claude Code, nên không tách được RAM riêng cho từng agent. Phần dùng chung đó là dòng "Claude Code".
+- Các agent chạy chung trong một tiến trình Claude Code, nên không tách được RAM hay CPU riêng cho từng agent. Phần dùng chung đó là dòng "Claude Code".
+- CPU là phần của phiên trong toàn bộ CPU của máy, như Task Manager.
+- Card: Windows không cho biết từng tiến trình trong WSL dùng bao nhiêu %, nên app chỉ ghi phiên nào, lệnh nào đang dùng card, kèm % và VRAM của cả card. Phiên chạy trên Windows thì chưa có phần này.
+- File Claude gửi, tạo hoặc sửa nằm trong tab Output, mới nhất ở trên. Bấm vào thì mở thành tab riêng.
 - Số đo cập nhật mỗi 2 giây khi bảng mở. Trong WSL là bộ nhớ thật tiến trình chiếm (PSS); trên Windows là working set.
 
 ## File hướng dẫn
@@ -202,7 +212,7 @@ Với terminal thường, trạng thái được đoán từ chữ in ra.
 | Ctrl+Shift+T / W | Mở tab mới / đóng tab |
 | Ctrl+Shift+H | Phiên Claude cũ |
 | Ctrl+Shift+E | File hướng dẫn |
-| Ctrl+Shift+A | Agent và RAM |
+| Ctrl+Shift+A | Bảng Hoạt động |
 | Ctrl+Shift+O | Thêm project |
 | Ctrl+Shift+B | Thu gọn cột trái |
 | Enter / Shift+Enter | Gửi / xuống dòng |

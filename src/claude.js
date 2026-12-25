@@ -5,7 +5,7 @@ const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const wsl = require('./wsl');
-const ram = require('./ram');
+const ram = require('./ram'), machine = require('./machine');
 
 let sdkP = null;
 const sdk = () => (sdkP ||= import('@anthropic-ai/claude-agent-sdk').catch(e => { sdkP = null; throw e; }));
@@ -31,7 +31,7 @@ function slim(m) {
   return m;
 }
 
-module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
+module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTerms }) {
   const accounts = require('./accounts')({ bundledCli, env });
   async function refreshUsage(c, force) {
     if (!force && Date.now() - (c.usageAt || 0) < 20000) return;
@@ -191,14 +191,21 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     if (r.canceled || !r.filePath) return ''; await fs.promises.writeFile(r.filePath, text); return path.basename(r.filePath);
   });
   ipcMain.handle('chat:stoptask', async (_, id, task) => { try { await chats.get(id)?.q.stopTask(task); return {}; } catch (e) { return { error: e.message }; } });
-  // RAM của cả app và mọi phiên, đo một lượt cho mỗi nơi (Windows, từng WSL)
-  ipcMain.handle('ram:all', async () => {
+  // RAM của cả app và mọi phiên, đo một lượt cho mỗi nơi (Windows, từng WSL). at: distro của project đang mở.
+  // Số của cả WSL chỉ đo khi có phiên hay terminal đang mở trong đó, vì hỏi thêm thì WSL không tự ngủ được.
+  ipcMain.handle('ram:all', async (_, at) => {
     const out = {}, by = new Map(); for (const [id, c] of chats) { const d = c.wsl?.distro || ''; if (!by.has(d)) by.set(d, []); by.get(d).push([id, c.pid]); }
-    await Promise.all([...by].map(async ([d, list]) => { const got = await ram.measureAll(d, list.map(x => x[1])).catch(() => new Map()); for (const [id, pid] of list) out[id] = got.get(pid) || null; }));
-    const win = process.platform === 'win32', ws = win ? await ram.privateWs(path.basename(process.execPath)) : null;
+    for (const d of wslTerms()) if (!by.has(d)) by.set(d, []);
+    const inWsl = [...by.keys()].filter(Boolean); if (!inWsl.includes(at)) at = inWsl[0] || '';      // đang xem project Windows thì vẫn đo WSL, miễn là có gì đó chạy trong đó
+    let sys = null, tmp = null;
+    await Promise.all([...by].map(async ([d, list]) => {
+      const [got, t] = await Promise.all([ram.measureAll(d, list.map(x => x[1])).catch(() => new Map()), d && d === at ? ram.tmpOf(d).catch(() => null) : null]);
+      for (const [id, pid] of list) out[id] = got.get(pid) || null; if (d && d === at) { sys = got.sys || null; tmp = t && { ...t, dir: wsl.toUnc(d, '/tmp') }; }
+    }));
+    const win = process.platform === 'win32', more = [...ram.helpers(), ...machine.helpers()], ws = win ? await ram.privateWs([process.execPath, ...more.map(x => x.exe)].map(f => path.basename(f))) : null;
     const pss = async pid => +(/^Pss:\s+(\d+)/m.exec(await fs.promises.readFile(`/proc/${pid}/smaps_rollup`, 'utf8').catch(() => '')) || [0, 0])[1];
-    const mine = await Promise.all(app.getAppMetrics().map(m => win ? ws.get(m.pid) ?? Math.min(m.memory.privateBytes, m.memory.workingSetSize) : pss(m.pid)));
-    return { app: mine.reduce((a, b) => a + b, 0) / 1024, machine: os.totalmem() / 1048576, chats: out };
+    const mine = await Promise.all([...app.getAppMetrics().map(m => win ? ws.get(m.pid) ?? Math.min(m.memory.privateBytes, m.memory.workingSetSize) : pss(m.pid)), ...more.map(x => win ? ws.get(x.pid) || 0 : pss(x.pid))]);
+    return { app: mine.reduce((a, b) => a + b, 0) / 1024, machine: os.totalmem() / 1048576, left: os.freemem() / 1048576, chats: out, at, sys, tmp };
   });
   ipcMain.handle('chat:ram', async (_, id) => { const c = chats.get(id); return c ? ram.measure(c.wsl?.distro, c.pid) : null; });
 
@@ -298,5 +305,5 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
   }
   require('./guides')({ ipcMain, filesOf });
   ipcMain.handle('acct:status', (_, place) => accounts.status(place));
-  return { accounts, findFile, filesOf, findNames, stopAll: () => { ram.stop(); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
+  return { accounts, findFile, filesOf, findNames, stopAll: () => { ram.stop(); machine.watch(false); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
 };

@@ -349,7 +349,7 @@ function render() {
   while (box.children.length > slots.length) box.lastChild.remove();
   while (box.children.length < slots.length) box.append(makePane(box.children.length));
   slots.forEach((id, i) => fillPane(box.children[i], byId(id), i));
-  placeWebs(); paint(); paintUsage();
+  placeWebs(); paint(); paintUsage(); paintRam();
 }
 const sizer = new ResizeObserver(list => { for (const { target } of list) fitIn(target); });
 function fitIn(body) {
@@ -358,7 +358,7 @@ function fitIn(body) {
 }
 function makePane(i) {
   const s = el('section', 'pane');
-  // khung chính (thanh tab và nội dung); bảng Agent và RAM nếu mở là một khung riêng bên phải
+  // khung chính (thanh tab và nội dung); bảng Hoạt động nếu mở là một khung riêng bên phải
   const main = el('div', 'pmain'), body = el('div', 'body'); main.append(el('div', 'phead'), body); s.append(main);
   s.addEventListener('mousedown', () => { if (active !== i) { active = i; save(); paint(); } }, true);
   s.addEventListener('dragover', e => { if (dragId) { e.preventDefault(); s.classList.add('over'); } });
@@ -383,7 +383,7 @@ function fillPane(s, p, i) {
   }
   const title = el('span', 'title', p.name); title.title = p.path;
   head.append(title);
-  if (p.wsl) { const w = el('span', 'tag', 'WSL'); w.title = `${p.wsl}: ${p.root}`; head.append(w); }
+  if (p.wsl) { const w = el('span', 'tag wsl', 'WSL'); w.title = `${p.wsl}: ${p.root}`; head.append(w); }
   if (p.branch) head.append(el('span', 'branch', p.branch));
   const tabs = el('div', 'tabs');
   p.terms.forEach((t, k) => {
@@ -553,7 +553,7 @@ nah.onAdd(addProjects);
   const s = await nah.init(); await loaded;
   win = s.platform === 'win32'; build = s.build;
   usages = s.usages || {}; accts = s.acct || {};
-  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
+  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; metersOn = s.meters; watchPulse(); tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapShare = s.mapShare || mapShare; mapTop = s.mapTop || 0; models = s.models || []; commands = s.commands || [];
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);

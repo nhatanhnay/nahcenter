@@ -1,5 +1,5 @@
 'use strict';
-// Góc trái dưới: RAM đang chiếm và nút Cài đặt.
+// Nút Cài đặt ở góc trái dưới, cập nhật và tài khoản.
 const live = () => [...terms.values()].filter(t => t.kind === 'chat' && t.live);
 // các công tắc chung cho cả app; bảng lệnh / và nút Cài đặt dùng cùng một chỗ này
 const SWITCH = {
@@ -8,6 +8,7 @@ const SWITCH = {
   // engine chỉ nhận lựa chọn này lúc mở phiên, nên nối lại
   hints: { label: 'Gợi ý câu tiếp theo', sub: 'Chữ mờ trong ô nhập, Tab để lấy', find: 'prompt suggestion goi y tab', on: () => hintsOn, flip: v => { hintsOn = v; flags = { ...flags, promptSuggestionEnabled: v }; nah.save({ flags }); relinked = 1; for (const t of terms.values()) if (t.kind === 'chat') { if (!v) t.hint = ''; footer(t); } for (const t of live()) { t.relink = true; relink(t); } } },
   go: { label: 'Tự chạy tiếp khi limit có lại', sub: 'Cho phiên đang dở bị hết limit', find: 'limit usage tiep tuc continue', on: () => autoGo, flip: v => { autoGo = v; nah.save({ autoGo: v }); for (const t of terms.values()) if (t.hold) { t.hold.on = v; drawHold(t); } } },
+  meters: { label: 'Biểu đồ CPU, ổ đĩa, card', sub: 'Đo 2 giây một lần khi cửa sổ đang hiện', find: 'cpu disk gpu vram may theo doi monitor', on: () => metersOn, flip: v => { metersOn = v; nah.save({ meters: v }); watchPulse(); } },
   auto: { label: 'Tự cập nhật từ GitHub', sub: 'Tải sẵn, áp dụng khi mở lại app', find: 'update cap nhat phien ban', on: () => autoUpdate, flip: v => { autoUpdate = v; nah.save({ autoUpdate: v }); if (v) nah.updateCheck(); } },
   flagged: { label: 'Tự đổi model khi tin nhắn bị gắn cờ', sub: 'Tắt thì phiên sẽ tạm dừng', find: 'flagged switch models', on: () => flags.switchModelsOnFlag, flip: v => { flags = { ...flags, switchModelsOnFlag: v }; nah.save({ flags }); for (const t of live()) nah.chatFlags(t.id, flags); } },
 };
@@ -80,45 +81,6 @@ setInterval(() => {
   drawUpdate();
 }, 1000);
 function tellUpdated(u) { if (u?.error) toast('Lần cập nhật vừa rồi chưa xong, đang chạy bản cũ.'); else if (u?.news?.length) toast(`Đã cập nhật: ${u.news[0]}${u.news.length > 1 ? ` và ${u.news.length - 1} thay đổi khác` : ''}`); }
-
-// ---------- RAM ----------
-const heavy = mb => mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1024).toFixed(1).replace('.', ',')} GB`;
-let ram = null, ramBusy = false, ramAt = 0;
-async function sampleAll() {
-  if (ramBusy || document.hidden) return; ramBusy = true; ramAt = Date.now();
-  try {
-    const r = await nah.ramAll(); ram = r; for (const [id, m] of Object.entries(r.chats)) { const t = terms.get(id); if (t?.live) { t.ram = m ? split(t, m) : { none: true }; drawMapButton(t); if (t.map) drawMap(t); } }
-  } finally { ramBusy = false; }
-  paintRam();
-}
-const chatMb = m => m ? m.procs.reduce((s, x) => s + x.kb, 0) / 1024 : 0;
-// RAM của một project: mọi phiên Claude của nó cộng lại, kể cả lệnh Claude đang chạy như dev server
-const projMb = p => ram ? p.terms.reduce((s, t) => s + (t.live ? chatMb(ram.chats[t.id]) : 0), 0) : 0;
-function projRam(r, p) {
-  const mb = projMb(p), n = r.querySelector('.pram'), text = mb ? heavy(mb) : ''; if (n.textContent !== text) n.textContent = text;
-  n.title = mb ? `RAM của project ${p.name}: ${text}\n${p.terms.filter(t => t.live).length} phiên Claude, chạy trong ${p.wsl ? 'WSL' : 'Windows'}` : '';
-}
-function paintRam() {
-  document.querySelectorAll('.proj').forEach(r => { const p = byId(r.dataset.id); if (p) projRam(r, p); });
-  const b = $('#ram'); if (!ram) { b.hidden = true; return; } b.hidden = false;
-  const claude = Object.entries(ram.chats).filter(([id]) => terms.has(id)).reduce((s, [, m]) => s + chatMb(m), 0), all = ram.app + claude, pct = Math.min(100, 100 * all / ram.machine);
-  b.className = 'urow' + (pct >= 60 ? ' full' : pct >= 40 ? ' high' : '');
-  b.querySelector('.uwhen').textContent = `trong ${Math.round(ram.machine / 1024)} GB`; b.querySelector('b').textContent = heavy(all); b.querySelector('.ubar i').style.width = pct + '%';
-  b.title = `RAM đang chiếm: ${heavy(all)}\nNah Center ${heavy(ram.app)}, Claude Code ${heavy(claude)}\nBấm để xem từng phiên`;
-}
-function ramMenu() {
-  if (!ram) return;
-  const rows = Object.entries(ram.chats).map(([id, m]) => [terms.get(id), chatMb(m)]).filter(x => x[0] && x[1]).sort((a, b) => b[1] - a[1]), claude = rows.reduce((s, x) => s + x[1], 0);
-  const inside = rows.reduce((s, x) => s + (byId(x[0].pid).wsl ? x[1] : 0), 0), out = claude - inside;      // Claude Code của project WSL nằm trong máy ảo WSL
-  openMenu($('#ram'), [{ title: `RAM đang chiếm: ${heavy(ram.app + claude)}`, sub: [`Nah Center ${heavy(ram.app)} (Windows)`, inside && `Claude Code ${heavy(inside)} (WSL)`, out && `Claude Code ${heavy(out)} (Windows)`].filter(Boolean).join(', ') }, ...(rows.length ? [null] : []),
-    ...projects.map(p => [p, rows.filter(x => x[0].pid === p.id)]).filter(x => x[1].length).sort((a, b) => projMb(b[0]) - projMb(a[0])).flatMap(([p, own]) => {
-      const h = el('div', 'mh pgroup'); h.append(el('span', '', p.name), el('b', '', heavy(own.reduce((s, x) => s + x[1], 0))));
-      return [h, ...own.map(([t, mb]) => [label(t), () => { p.cur = p.terms.indexOf(t); show(p.id); }, heavy(mb)])];
-    })]);
-  $('#menu').classList.add('wide'); $('#menu').place();
-}
-$('#ram').onclick = ramMenu;
-setInterval(() => { if (document.hasFocus() || Date.now() - ramAt > 28000) sampleAll(); }, 10000);      // không nhìn tới thì đo thưa hơn
 
 // ---------- tài khoản ----------
 // Mỗi nơi (Windows, từng bản WSL) một đăng nhập, chung với VS Code và lệnh claude ở đó. accts: { nơi: { email, plan, key } }

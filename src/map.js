@@ -1,8 +1,8 @@
 'use strict';
-// Bảng "Agent và RAM": sơ đồ agent của một phiên và bộ nhớ phiên đó đang dùng.
-// Agent phụ chạy chung một tiến trình với phiên, nên không có con số RAM riêng cho từng agent.
-// Thứ đo được riêng là các lệnh mỗi agent đang chạy; phần còn lại là RAM dùng chung của Claude Code.
-let mapWidth = 480;
+// Bảng "Hoạt động": RAM, CPU, card phiên đang dùng, sơ đồ agent, và các file phiên đó làm ra (outs.js).
+// Agent phụ chạy chung một tiến trình với phiên, nên không có con số RAM hay CPU riêng cho từng agent.
+// Thứ đo được riêng là các lệnh mỗi agent đang chạy; phần còn lại là phần dùng chung của Claude Code.
+let mapShare = 0.5, mapTop = 0;                    // bảng rộng bằng nửa khung; mapTop là phần cao của RAM và agent khi bạn kéo vạch chia
 const fmtMB = kb => kb >= 1048576 * 0.95 ? `${(kb / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: kb >= 10485760 ? 0 : 1 })} GB` : `${Math.round(kb / 1024).toLocaleString('vi-VN')} MB`;
 const fmtTok = n => n >= 1000 ? `${(n / 1000).toLocaleString('vi-VN', { maximumFractionDigits: n >= 100000 ? 0 : 1 })}k token` : `${n || 0} token`;
 const fmtMs = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} giây` : s < 3600 ? `${Math.floor(s / 60)} phút ${s % 60 ? s % 60 + ' giây' : ''}`.trim() : `${Math.floor(s / 3600)} giờ ${Math.floor(s % 3600 / 60)} phút`; };
@@ -26,6 +26,7 @@ function agentEnd(t, a, state, u = {}) {
 const byTask = (t, id) => id && [...t.agents.values()].find(a => a.taskId === id);
 function cmdSeen(t, id, input, owner) { if (!t.cmds.has(id)) t.cmds.set(id, { id, text: '', on: true }); const c = t.cmds.get(id); c.text = input.command || c.text; c.desc = input.description || c.desc; if (owner !== undefined) c.owner = owner; return c; }
 function trackResult(t, id, data, text, error, old) {
+  outsChanged(t);
   const c = t.cmds.get(id); if (c) { if (data?.backgroundTaskId || (!data && /^Command running in background/.test(text || ''))) { c.bg = true; c.taskId ||= data?.backgroundTaskId; if (old) c.on = false; } else c.on = false; }
   const a = t.agents.get(id); if (!a) return false; a.taskId ||= /agentId:\s*([\w-]+)/.exec(text || '')?.[1];
   if (data?.status === 'async_launched' || /^Async agent launched/.test(text || '')) { a.bg = true; if (old) a.state = 'stop'; if (data?.resolvedModel) a.model = pretty(data.resolvedModel); return true; }
@@ -73,14 +74,17 @@ function agentsHalt(t, all) { for (const a of t.agents.values()) if (a.state ===
 // ================= RAM =================
 const bare = s => s.replace(/[\s'"\\]+/g, '');
 function split(t, m) {
-  const root = m.procs[0], kids = m.procs.filter(p => p.ppid === root.pid), sum = pid => { let n = 0; const go = id => { const p = m.procs.find(x => x.pid === id); n += p.kb; m.procs.forEach(x => { if (x.ppid === id) go(x.pid); }); }; go(pid); return n; };
+  const root = m.procs[0], kids = m.procs.filter(p => p.ppid === root.pid), add = (a, b) => ({ kb: a.kb + b.kb, cpu: a.cpu + (b.cpu || 0), card: a.card || !!b.card }), none = { kb: 0, cpu: 0, card: false };
+  const sum = pid => m.procs.filter(x => x.ppid === pid).reduce((n, x) => add(n, sum(x.pid)), add(none, m.procs.find(x => x.pid === pid)));
   const on = [...t.cmds.values()].filter(c => c.on), cmds = on.filter(c => c.text).sort((a, b) => b.text.length - a.text.length), blind = on.filter(c => !c.text), use = new Map(), other = [], shells = [];
-  for (const k of kids) { const line = bare(k.cmd), c = cmds.find(c => line.includes(bare(c.text))), kb = sum(k.pid); if (c) use.set(c.id, (use.get(c.id) || 0) + kb); else if (/shell-snapshots|snapshot-(bash|zsh)/.test(k.cmd)) shells.push(kb); else other.push({ kb, name: procName(k.cmd) }); }
+  for (const k of kids) { const line = bare(k.cmd), c = cmds.find(c => line.includes(bare(c.text))), n = sum(k.pid); if (c) use.set(c.id, add(use.get(c.id) || none, n)); else if (/shell-snapshots|snapshot-(bash|zsh)/.test(k.cmd)) shells.push(n); else other.push({ kb: n.kb, name: procName(k.cmd) }); }
   // agent lồng sâu chỉ báo tên việc, không báo câu lệnh: chỉ gán khi chắc chắn là một đối một
-  let loose = shells.reduce((a, b) => a + b, 0); if (shells.length === 1 && blind.length === 1) { use.set(blind[0].id, loose); loose = 0; }
-  const cmd = [...use.values()].reduce((a, b) => a + b, loose), rest = other.reduce((a, b) => a + b.kb, 0);
-  return { total: root.kb + cmd + rest, core: root.kb, cmd, rest, other, use, mem: m.total, free: m.free };
+  let loose = shells.reduce(add, none); if (shells.length === 1 && blind.length === 1) { use.set(blind[0].id, loose); loose = none; }
+  const cmd = [...use.values()].reduce((a, b) => a + b.kb, loose.kb), rest = other.reduce((a, b) => a + b.kb, 0), all = m.procs.reduce(add, none);
+  return { total: root.kb + cmd + rest, core: root.kb, cmd, rest, other, use, cpu: m.procs.some(x => x.cpu != null) ? all.cpu : null, card: all.card, mem: m.total, free: m.free };
 }
+// "120 MB · 12% · card" của một lệnh
+const usageOf = n => n?.kb ? [fmtMB(n.kb), n.cpu >= 0.05 ? pctOf(n.cpu) : '', n.card ? 'card' : ''].filter(Boolean).join(' · ') : '…';
 function procName(cmd) {
   const w = cmd.split(/\s+/).filter(x => x && !x.startsWith('-')).map(x => x.replace(/\\/g, '/').split('/').pop().replace(/\.(exe|cmd|js|mjs|cjs)$/i, ''));
   return (/^(node|python3?|bash|sh|npx|npm|uvx?|bun|deno|cmd|powershell|pwsh)$/i.test(w[0] || '') ? w.find((x, i) => i && !/^(exec|run|c|index|main|cli|server)$/i.test(x)) || w[0] : w[0] || 'tiến trình').slice(0, 40);
@@ -106,20 +110,26 @@ let mapTick = 0;
 function mapChanged(t) { if (mapTick) return; mapTick = setTimeout(() => { mapTick = 0; for (const x of terms.values()) if (x.kind === 'chat') { drawMapButton(x); if (x.map) drawMap(x); } }, 120); }
 
 // ================= bảng =================
-function toggleMap(t) { if (t.map) { t.map.el.remove(); t.map.watch.disconnect(); t.map = null; drawMapButton(t); scroll(t); return t.focus(); } buildMap(t); drawMap(t); sample(t); drawMapButton(t); scroll(t); }
+function toggleMap(t) { if (t.map) { const v = t.map.out.view; if (outsOf(t).cur) outsOf(t).cur.pos = v.stage.scrollTop; putIn(v, el('i')); t.map.el.remove(); t.map.watch.disconnect(); t.map = null; drawMapButton(t); scroll(t); return t.focus(); } buildMap(t); drawMap(t); drawOuts(t); outsChanged(t); if (outsOf(t).cur) pickSide(t, outsOf(t).cur); sample(t); drawMapButton(t); scroll(t); }
 function buildMap(t) {
-  const e = el('aside', 'map'); e.setAttribute('aria-label', 'Agent và RAM'); e.style.width = mapWidth + 'px';
+  const e = el('aside', 'map'); e.setAttribute('aria-label', 'Hoạt động'); e.style.width = `calc(${mapShare * 100}% - 4px)`;
   const top = el('div', 'maphead'), grip = el('div', 'grip'), sum = el('div', 'msum'), wrap = el('div', 'mwrap'), cv = el('div', 'mcv'), left = el('div', 'mleft'), right = el('div', 'mright');
-  top.append(el('h3', '', 'Agent và RAM'), el('span', 'grow'), iconBtn(ICON.x, 'Đóng', () => toggleMap(t)));
+  top.append(el('h3', '', 'Hoạt động'), el('span', 'grow'), iconBtn(ICON.x, 'Đóng', () => toggleMap(t)));
   const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); lines.setAttribute('class', 'medges'); lines.setAttribute('aria-hidden', 'true');
-  cv.append(lines, left, right); wrap.append(cv); e.append(grip, top, sum, wrap); t.host.closest('.pane')?.append(e);
+  const upper = el('div', 'mupper'), bar = el('div', 'hgrip'); if (mapTop) upper.style.height = mapTop * 100 + '%';
+  cv.append(lines, left, right); wrap.append(cv); upper.append(top, sum, wrap);
   grip.onpointerdown = d => {
     grip.setPointerCapture(d.pointerId); const x0 = d.clientX, w0 = e.offsetWidth;
-    grip.onpointermove = m => { mapWidth = Math.max(360, Math.min(e.parentNode.clientWidth - 488, w0 + x0 - m.clientX)); e.style.width = mapWidth + 'px'; };
-    grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; nah.save({ mapWidth }); };
+    grip.onpointermove = m => { const all = e.parentNode.clientWidth; mapShare = (Math.max(360, Math.min(all - 388, w0 + x0 - m.clientX)) + 4) / all; e.style.width = `calc(${mapShare * 100}% - 4px)`; };
+    grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; nah.save({ mapShare }); };
+  };
+  bar.onpointerdown = d => {
+    bar.setPointerCapture(d.pointerId); const y0 = d.clientY, h0 = upper.offsetHeight;
+    bar.onpointermove = m => { mapTop = Math.max(0.12, Math.min(0.8, (h0 + m.clientY - y0) / e.clientHeight)); upper.style.height = mapTop * 100 + '%'; };
+    bar.onpointerup = () => { bar.onpointermove = bar.onpointerup = null; nah.save({ mapTop }); };
   };
   const watch = new ResizeObserver(() => edges(t)); wrap.onscroll = () => edges(t);
-  t.map = { el: e, sum, left, right, lines, wrap, nodes: new Map(), watch, old: false }; watch.observe(cv); watch.observe(left); watch.observe(right);
+  t.map = { el: e, sum, left, right, lines, wrap, nodes: new Map(), watch, old: false }; const low = buildOuts(t); low.prepend(bar); e.append(grip, upper, low); t.host.closest('.pane')?.append(e); watch.observe(cv); watch.observe(left); watch.observe(right);
 }
 // biểu tượng trạng thái nằm ở đầu nhánh
 const AICON = { ok: 'M4.6 8.3l2.3 2.3 4.5-4.8', old: 'M4.6 8.3l2.3 2.3 4.5-4.8', bad: 'M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8', stop: 'M6 6h4v4H6z', proc: 'M4.8 5.6L7.2 8l-2.4 2.4M8.6 10.6h2.8' };
@@ -129,12 +139,17 @@ function drawMap(t) {
   const M = t.map, r = t.ram, run = running(t), all = [...t.agents.values()];
   // tổng quan
   const live = run.length, done = all.length - live;
-  M.sum.replaceChildren();
-  const big = el('div', 'mbig'); big.append(el('b', '', r?.total ? fmtMB(r.total) : '–'), el('span', 'dim', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : r ? `RAM phiên này đang dùng trong ${byId(t.pid).wsl ? 'WSL' : 'Windows'}` : 'đang đo RAM')); M.sum.append(big);
-  if (r?.mem) big.title = `${byId(t.pid).wsl ? 'WSL' : 'Máy'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`;
-  if (r?.total) {
+  const inWsl = !!byId(t.pid).wsl, card = r?.card && cardOf({ cards: cards_ }), stats = el('div', 'mstats');
+  const stat = (name, v, more, title) => { const e = el('div', 'mstat'), n = el('div'); n.append(el('b', '', v)); if (more) n.append(el('span', 'dim', more)); e.append(el('span', 'dim', name), n); e.title = title || ''; stats.append(e); };
+  M.sum.className = 'msum ' + (inWsl ? 'wsl' : 'win'); M.sum.replaceChildren(stats);
+  if (!r?.total) stat('RAM', '–', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : 'đang đo');
+  else {
+    stat('RAM', fmtMB(r.total), '', `${inWsl ? 'WSL' : 'Windows'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`);
+    stat('CPU', r.cpu === null ? '–' : pctOf(r.cpu), '', 'Phần của phiên này trong toàn bộ CPU của máy, tính cả các lệnh Claude đang chạy');
+    // driver không cho biết từng tiến trình trong WSL dùng bao nhiêu % card, nên chỉ nói phiên có đang dùng hay không
+    if (r.card) stat('Card', 'đang dùng', card ? `cả card ${pctOf(card.use)}${card.total ? ', ' + vram(card) : ''}` : '', 'Có lệnh của phiên này đang mở card. Windows không cho biết riêng từng tiến trình trong WSL dùng bao nhiêu %, nên số bên cạnh là của cả card.');
     const parts = [['core', 'Claude Code', r.core], ['cmd', 'Lệnh đang chạy', r.cmd], ['rest', 'MCP và khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
-    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = el('div', ''); k.append(el('i', c), el('span', '', name), el('b', '', fmtMB(kb))); if (c === 'core') k.title = 'Dùng chung cho phiên chính và mọi agent'; if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
+    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = 'Dùng chung cho phiên chính và mọi agent'; if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
     M.sum.append(bar, key);
   }
   // thẻ phiên chính
@@ -153,13 +168,13 @@ function drawMap(t) {
   const finished = kidsOf(null).filter(a => a.state !== 'run'), hide = !M.old && finished.length > 5 ? new Set(finished.slice(0, -3).map(a => a.id)) : new Set();
   if (hide.size) put_('more', [hide.size], n => { n.className = 'mn more'; n.append(btn('more', `Xem ${hide.size} agent đã xong trước đó`, () => { M.old = true; drawMap(t); })); });
   const addAgent = (a, depth) => {
-    const cmds = [...t.cmds.values()].filter(c => c.owner === a.id && c.on && (c.text || c.desc)), kb = cmds.reduce((s, c) => s + (r?.use?.get(c.id) || 0), 0);
-    put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), cmds.map(c => c.id).join()], n => {
+    const cmds = [...t.cmds.values()].filter(c => c.owner === a.id && c.on && (c.text || c.desc)), use = cmds.map(c => r?.use?.get(c.id)).filter(Boolean).reduce((a, b) => ({ kb: a.kb + b.kb, cpu: a.cpu + b.cpu, card: a.card || b.card }), { kb: 0, cpu: 0, card: false }), kb = use.kb;
+    put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), Math.round(use.cpu), use.card, cmds.map(c => c.id).join()], n => {
       n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.setProperty('--d', depth); n.dataset.parent = a.parent || 'main';
       const h = el('div', 'mtop'); h.append(stateIcon(a.state), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), 'Tới chỗ này trong hội thoại'), el('span', 'mt dim'));
       if (a.state === 'run' && a.taskId) { const x = iconBtn(CI.stop, 'Dừng agent này', async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
       n.append(h); if (['run', 'bad', 'stop'].includes(a.state)) n.append(el('div', 'mact', a.state === 'run' ? a.act || 'Đang nghĩ' : STATE[a.state]));
-      if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); c.title = `RAM của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
+      if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', usageOf(use))); c.title = `RAM và CPU của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
       const about = [a.type && a.type !== 'general-purpose' ? a.type : '', a.model, a.steps ? `${a.steps} bước` : '', a.tokens ? fmtTok(a.tokens) : ''].filter(Boolean).join(' · '); if (about) n.append(el('div', 'mmeta dim', about));
     });
     kidsOf(a.id).forEach(k => addAgent(k, depth + 1));
@@ -168,8 +183,8 @@ function drawMap(t) {
   const busy = a => a.state === 'run' || kidsOf(a.id).some(busy);
   kidsOf(null).filter(a => !hide.has(a.id)).sort((a, b) => busy(b) - busy(a)).forEach(a => addAgent(a, 0));
   for (const c of [...t.cmds.values()].filter(c => !c.owner && c.on && c.text && (c.bg || r?.use?.has(c.id)))) {
-    const kb = r?.use?.get(c.id) || 0;
-    put_(c.id, [Math.round(kb / 2048), c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mtop'); h.append(stateIcon('proc'), el('code', '', c.text.split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); n.append(h, el('div', 'mmeta dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
+    const n_ = r?.use?.get(c.id), kb = n_?.kb || 0;
+    put_(c.id, [Math.round(kb / 2048), Math.round(n_?.cpu || 0), n_?.card, c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mtop'); h.append(stateIcon('proc'), el('code', '', c.text.split('\n')[0]), el('b', '', usageOf(n_))); n.append(h, el('div', 'mmeta dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
   }
   for (const [k, n] of M.nodes) if (k !== 'main' && !want.some(w => w[0] === k)) { n.remove(); M.nodes.delete(k); }
   let at = M.right.firstChild?.classList.contains('mcount') ? M.right.firstChild : M.right.insertBefore(el('div', 'mcount'), M.right.firstChild);
