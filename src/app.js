@@ -359,17 +359,18 @@ function fitIn(body) {
 }
 function makePane(i) {
   const s = el('section', 'pane');
-  s.append(el('div', 'phead'), el('div', 'body'));
+  // khung chính (thanh tab và nội dung); bảng Agent và RAM nếu mở là một khung riêng bên phải
+  const main = el('div', 'pmain'), body = el('div', 'body'); main.append(el('div', 'phead'), body); s.append(main);
   s.addEventListener('mousedown', () => { if (active !== i) { active = i; save(); paint(); } }, true);
   s.addEventListener('dragover', e => { if (dragId) { e.preventDefault(); s.classList.add('over'); } });
   s.addEventListener('dragleave', () => s.classList.remove('over'));
   s.addEventListener('drop', e => { s.classList.remove('over'); if (dragId) { e.preventDefault(); show(dragId, i); } });
-  sizer.observe(s.lastChild);
+  sizer.observe(body);
   return s;
 }
 function iconBtn(d, label, fn) { const b = el('button', 'icon'); b.title = label; b.setAttribute('aria-label', label); b.append(svg(d)); b.onclick = () => fn(b); return b; }
 function fillPane(s, p, i) {
-  const [head, body] = s.children;
+  const [head, body] = s.firstChild.children, side = p && curTerm(p)?.map?.el; for (const m of s.querySelectorAll(':scope > .map')) if (m !== side) m.remove(); if (side && side.parentNode !== s) s.append(side);
   head.hidden = !p; head.replaceChildren();
   if (!p) {
     const e = el('div', 'empty');

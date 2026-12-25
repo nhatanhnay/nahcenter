@@ -112,10 +112,10 @@ function buildMap(t) {
   const top = el('div', 'maphead'), grip = el('div', 'grip'), sum = el('div', 'msum'), wrap = el('div', 'mwrap'), cv = el('div', 'mcv'), left = el('div', 'mleft'), right = el('div', 'mright');
   top.append(el('h3', '', 'Agent và RAM'), el('span', 'grow'), iconBtn(ICON.x, 'Đóng', () => toggleMap(t)));
   const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); lines.setAttribute('class', 'medges'); lines.setAttribute('aria-hidden', 'true');
-  cv.append(lines, left, right); wrap.append(cv); e.append(grip, top, sum, wrap); t.host.append(e);
+  cv.append(lines, left, right); wrap.append(cv); e.append(grip, top, sum, wrap); t.host.closest('.pane')?.append(e);
   grip.onpointerdown = d => {
     grip.setPointerCapture(d.pointerId); const x0 = d.clientX, w0 = e.offsetWidth;
-    grip.onpointermove = m => { mapWidth = Math.max(360, Math.min(t.host.clientWidth - 380, w0 + x0 - m.clientX)); e.style.width = mapWidth + 'px'; };
+    grip.onpointermove = m => { mapWidth = Math.max(360, Math.min(e.parentNode.clientWidth - 488, w0 + x0 - m.clientX)); e.style.width = mapWidth + 'px'; };
     grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; nah.save({ mapWidth }); };
   };
   const watch = new ResizeObserver(() => edges(t)); wrap.onscroll = () => edges(t);
