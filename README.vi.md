@@ -105,6 +105,8 @@ nah --ram           so RAM của VS Code và Nah Center đang chạy
 
 Nút **Thêm project** có sẵn: chọn folder trong WSL, chọn folder Windows, và danh sách folder mở gần đây trong VS Code.
 
+Muốn hỏi chuyện không liên quan project nào thì chọn **Chat thường, không cần project** ở cùng menu. Phiên chạy trong folder `nah-chat` ở folder home của bạn, file Claude tạo ra cũng nằm ở đó.
+
 Muốn gõ `nah .` ngay trong WSL, mở WSL ở folder nahcenter (`/mnt/c/...`) và chạy một lần:
 
 ```bash

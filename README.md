@@ -118,6 +118,8 @@ nah ../web ../api   add several folders at once
 nah --ram           compare the RAM used by VS Code and Nah Center
 ```
 
+For a chat that has nothing to do with a project, pick **Chat thường, không cần project** in the same menu as **Thêm project**. It runs in a `nah-chat` folder in your home folder.
+
 To use `nah .` from inside WSL, open WSL in the nahcenter folder (`/mnt/c/...`) and run this once:
 
 ```bash

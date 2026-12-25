@@ -3,7 +3,7 @@ const call = ch => (...a) => ipcRenderer.invoke(ch, ...a);
 const tell = ch => (...a) => ipcRenderer.send(ch, ...a);
 const on = ch => fn => { ipcRenderer.on(ch, (_e, ...a) => fn(...a)); };
 contextBridge.exposeInMainWorld('nah', {
-  init: call('init'), pick: call('pick'), recent: call('recent'), describe: call('describe'), branches: call('branches'), confirm: call('confirm'),
+  init: call('init'), pick: call('pick'), recent: call('recent'), describe: call('describe'), loose: call('loose'), branches: call('branches'), confirm: call('confirm'),
   save: tell('save'), touched: tell('touched'), attention: tell('attention'), notify: tell('notify'), unnotify: tell('unnotify'), onGoto: on('goto'), onTick: on('tick'), onWebOpen: on('web:open'), onWebKey: on('web:key'),
   openUrl: tell('open-url'), reveal: tell('reveal'), code: tell('code'),
   spawn: call('pty:spawn'), write: tell('pty:write'), resize: tell('pty:resize'), kill: tell('pty:kill'),

@@ -262,7 +262,7 @@ function nextNeed() {
   }
 }
 const save = () => nah.save({
-  projects: projects.map(p => ({ id: p.id, path: p.path, name: p.name,
+  projects: projects.map(p => ({ id: p.id, path: p.path, name: p.name, loose: p.loose,
     chats: p.started ? p.terms.filter(t => t.kind === 'chat' && t.sid).map(({ sid, title, custom, model, mode, effort, hold }) => ({ sid, title, custom, model, mode, effort, hold: hold || undefined })) : p.chats,
     curSid: p.started ? curTerm(p)?.sid : p.curSid })), layout: { slots, active }, shellId,
   collapsed: document.body.classList.contains('collapsed'),
@@ -377,7 +377,7 @@ function fillPane(s, p, i) {
       e.append(el('h1', '', 'Chưa có project nào'));
       const t = el('p'); t.append('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ ', el('code', '', 'nah .'), ' trong terminal.');
       const b = el('button', 'primary', 'Thêm project'); b.onclick = () => addMenu(b);
-      e.append(t, b);
+      const c = el('button', 'ghost', 'Chat thường'); c.onclick = looseChat; e.append(t, b, c);
     } else e.append(el('p', '', 'Bấm hoặc kéo một project từ cột trái vào ô này.'));
     body.replaceChildren(e); return;
   }
@@ -471,7 +471,7 @@ function paint() {
     const st = p.terms.find(t => t.status === s), ct = curTerm(p);
     const own = t => t && (t.custom || t.title);
     const line = st && (s === 'need' ? st.line : own(st) || st.line);
-    const sub = p.missing ? 'Không tìm thấy folder' : s === 'idle' ? (own(ct) || p.branch || p.path) : LABEL[s] + (line ? ': ' + line : '');
+    const sub = p.missing ? 'Không tìm thấy folder' : s === 'idle' ? (own(ct) || p.branch || (p.loose ? 'Không gắn với project nào' : p.path)) : LABEL[s] + (line ? ': ' + line : '');
     const n = r.querySelector('.sub'); if (n.textContent !== sub) n.textContent = sub;
     r.setAttribute('aria-label', `${p.name}${LABEL[s] ? ', ' + LABEL[s] : ''}`); projRam(r, p);
   });
@@ -514,11 +514,15 @@ setInterval(paintUsage, 30000);
 
 // ================= khởi động =================
 async function pick(distro) { addProjects(await nah.pick(distro)); }
+// ở cùng nơi với project đang mở, vì Windows và WSL đăng nhập riêng
+async function looseChat() {
+  const now = activeProject(), d = await nah.loose(now ? placeOf(now) : accts['']?.email || !distros.length ? '' : distros[0]); if (d.error) return toast(d.error);
+  addProjects([d]); const p = activeProject(), t = curTerm(p); if (t && (t.kind !== 'chat' || t.sid || t.working)) newChat(p);
+}
 async function addMenu(anchor = $('#add')) {
   const have = new Set(projects.map(p => norm(p.path))), recent = (await nah.recent()).filter(r => !have.has(norm(r.path))).slice(0, 12);
-  if (!distros.length && !recent.length) return pick();
   openMenu(anchor, [
-    ...distros.map(d => [`Chọn folder trong WSL (${d})`, () => pick(d)]), ['Chọn folder trên Windows', () => pick()],
+    ...distros.map(d => [`Chọn folder trong WSL (${d})`, () => pick(d)]), ['Chọn folder trên Windows', () => pick()], null, ['Chat thường, không cần project', looseChat],
     ...(recent.length ? [null, { title: 'Mở gần đây trong VS Code' }, ...recent.map(r => [r.name, async () => addProjects(await nah.describe([r.path])), r.sub])] : []),
   ]);
 }

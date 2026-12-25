@@ -249,6 +249,14 @@ ipcMain.handle('recent', async () => {
   return [...seen.values()].sort((a, b) => b.time - a.time).slice(0, 25);
 });
 ipcMain.handle('describe', (_, list) => describe(list));
+// chat thường: Claude Code luôn cần một folder để đứng, nên dùng riêng nah-chat trong folder home. File Claude tạo ra cũng nằm ở đó.
+ipcMain.handle('loose', async (_, distro) => {
+  try {
+    const home = distro ? (await wsl.probe(distro))?.home : os.homedir(); if (!home) return { error: `Không gọi được WSL (${distro}).` };
+    const dir = distro ? wsl.toUnc(distro, home + '/nah-chat') : path.join(home, 'nah-chat'); await fs.promises.mkdir(dir, { recursive: true });
+    return { ...(await describe([dir]))[0], name: 'Trò chuyện', loose: true };
+  } catch (e) { return { error: `Không tạo được folder nah-chat: ${e.message}` }; }
+});
 ipcMain.handle('branches', (_, list) => Promise.all(list.map(branchOf)));
 ipcMain.handle('pick', async (_, distro) => {
   const at = distro ? { defaultPath: wsl.toUnc(distro, (await wsl.probe(distro))?.home || '/home') } : {};
