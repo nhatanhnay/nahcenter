@@ -16,7 +16,7 @@ let version = '', autoUpdate = true, fresh_ = { state: '' };
 const SIZE = { text: [13, 10, 20], mono: [14, 10, 24] }, sizes = { text: 13, mono: 14 };      // [mặc định, nhỏ nhất, to nhất]
 function applySizes() {
   const css = document.documentElement.style; css.setProperty('--z', sizes.text / SIZE.text[0]); css.setProperty('--m', sizes.mono / SIZE.mono[0]);
-  for (const t of terms.values()) { if (t.x) t.x.options.fontSize = sizes.mono; if (t.ta) grow(t); }
+  for (const t of terms.values()) if (t.x) t.x.options.fontSize = sizes.mono;
   const t = curTerm(activeProject()); if (t?.x?.element) requestAnimationFrame(() => fitIn(t.host.parentElement)); else if (t?.kind === 'chat') { if (t.stick) scroll(t, true); wakeLog(t); }
 }
 function setSize(k, v) { const [, a, b] = SIZE[k]; sizes[k] = Math.max(a, Math.min(b, v)); applySizes(); nah.save({ sizes: { ...sizes } }); }

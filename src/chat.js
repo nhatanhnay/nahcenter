@@ -158,6 +158,7 @@ function brief(p, tool) {
 const strip = s => (s || '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/<\/?tool_use_error>/g, '').replace(/\r(?!\n)/g, '\n').trimEnd();
 function toolBody(p, v, clip) {
   const parts = [];
+  if (v.cmd === '' && !v.out) return parts;            // Claude còn đang viết lệnh, chưa có gì để hiện
   if (v.cmd != null) {
     const box = codeBox(lineRows(v.cmd, 'bash'), { clip: 8, wrap: true }); box.classList.add('cmd');
     const o = strip(v.out); if (o) { const ob = codeBox(o.split('\n').map(l => ({ h: esc(l) })), { clip: 5, wrap: true }); ob.classList.add('out'); box.append(ob); }
@@ -231,7 +232,7 @@ function buildChat(t, p) {
   t.box.addEventListener('mousedown', e => { if (e.target === t.box || e.target === bar) { e.preventDefault(); ta.focus(); } });
   const din = el('div', 'din'); din.append(t.ac, t.ask, t.box); dock.append(din); const main = el('div', 'cmain'); main.append(t.log, dock); t.host.append(main);
 
-  ta.addEventListener('input', () => { grow(t); suggest(t); footer(t); });
+  ta.addEventListener('input', () => { suggest(t); footer(t); });
   ta.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== ta) t.ac.hidden = true; }, 150));
   ta.addEventListener('paste', e => {
     const files = [...e.clipboardData.items].filter(i => i.kind === 'file' && i.type.startsWith('image/')).map(i => i.getAsFile());
@@ -251,7 +252,7 @@ function buildChat(t, p) {
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); submit(t); }
     else if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey) { e.preventDefault(); const k = MODES.findIndex(m => m[0] === t.mode); setMode(t, MODES[(k + 1) % MODES.length][0]); }
     else if (e.key === 'Escape' && t.working) { e.preventDefault(); stopChat(t); }
-    else if (e.key === 'ArrowUp' && !ta.value && t.last) { e.preventDefault(); ta.value = t.last; grow(t); footer(t); }
+    else if (e.key === 'ArrowUp' && !ta.value && t.last) { e.preventDefault(); ta.value = t.last; footer(t); }
   });
   t.host.addEventListener('click', e => {
     const file = e.target.closest('code[data-f],span[data-f]'); if (file && !getSelection().toString()) return openAt(byId(t.pid), file.dataset.f, file.dataset.line, e);
@@ -270,7 +271,6 @@ function fitBar(bar) {
   if (!bar.clientWidth) return; bar.className = 'bar';
   for (let n = 1; n <= 7 && bar.scrollWidth > bar.clientWidth; n++) bar.classList.add('n' + n);
 }
-function grow(t) { t.ta.style.height = 'auto'; t.ta.style.height = Math.min(220, t.ta.scrollHeight) + 'px'; }
 const hasDraft = t => !!(t.ta.value.trim() || t.images.length || t.files.length);
 function scroll(t, force) { if (force) t.stick = true; if (t.stick && !t.quiet) t.log.scrollTop = t.log.scrollHeight; }
 function put(t, node) {
@@ -464,9 +464,9 @@ async function submit(t, given) {
   t.ac.hidden = true; closePal(t);
   const local = /^\/(model|resume|login|rc|remote-control|effort|rewind|undo|bookmarks|export|mcp|tasks)\s*$/.exec(text)?.[1];
   const eff = /^\/effort\s+(low|medium|high|xhigh|max|ultracode)(\s+off)?\s*$/.exec(text);
-  if (eff && (eff[1] === 'ultracode' || levelsOf(t).includes(eff[1]))) { if (given == null) t.ta.value = ''; grow(t); footer(t); return void (eff[1] === 'ultracode' ? setUltra(t, !eff[2]) : setEffort(t, eff[1])); }
+  if (eff && (eff[1] === 'ultracode' || levelsOf(t).includes(eff[1]))) { if (given == null) t.ta.value = ''; footer(t); return void (eff[1] === 'ultracode' ? setUltra(t, !eff[2]) : setEffort(t, eff[1])); }
   if (local) {
-    if (given == null) t.ta.value = ''; grow(t); footer(t);
+    if (given == null) t.ta.value = ''; footer(t);
     const more = { rewind: rewindList, undo: rewindList, bookmarks: markList, export: exportMenu, mcp: mcpMenu, tasks: x => x.map || toggleMap(x) }[local]; if (more) return more(t);
     if (local === 'effort') return t.eff.hidden ? toast('Model này không có mức effort.') : t.effIn.focus();
     if (local === 'model') modelMenu(t); else if (local === 'resume') historyMenu(p, t.bModel); else if (local === 'login') login(p); else remoteMenu(t);
@@ -474,14 +474,14 @@ async function submit(t, given) {
   }
   // file đính kèm được gửi thành dòng @đường-dẫn ở đầu tin, Claude Code tự đọc
   if (given == null && t.files.length) { const m = t.files.map(mention).join(' '); text = /^\//.test(text) ? `${text} ${m}` : text ? `${m}\n${text}` : m; }
-  const images = given == null ? t.images : []; if (given == null) { t.images = []; t.last = t.ta.value.trim(); t.ta.value = ''; t.files = []; drawThumbs(t); } grow(t);
+  const images = given == null ? t.images : []; if (given == null) { t.images = []; t.last = t.ta.value.trim(); t.ta.value = ''; t.files = []; drawThumbs(t); }
   t.goes = 0; dropHold(t); const uuid = crypto.randomUUID(), queued = t.working; t.sent.add(uuid);
   const b = bubble(t, text, images, uuid); if (queued) { b.classList.add('queued'); (t.queued ||= new Map()).set(uuid, b); }
   if (!t.sid && !t.title && text) t.title = text.split('\n')[0].slice(0, 60);
   setWorking(t, true, t.working ? t.activity : 'Đang nghĩ'); scroll(t, true);
   if (t.authFail) { t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null; }      // vừa đăng nhập lại đúng tài khoản cũ: mở lại phiên để nhận đăng nhập mới
   if (!await start_(t) || !await nah.chatSend(t.id, { uuid, text, images: images.map(({ type, data }) => ({ type, data })) })) {
-    setWorking(t, false); if (!t.err) { t.live = false; note(t, 'Chưa gửi được. Thử gửi lại.', 'bad'); } t.ta.value ||= text; grow(t); footer(t);
+    setWorking(t, false); if (!t.err) { t.live = false; note(t, 'Chưa gửi được. Thử gửi lại.', 'bad'); } t.ta.value ||= text; footer(t);
   }
 }
 function bubble(t, text, images = [], uuid) {
@@ -494,7 +494,7 @@ function bubble(t, text, images = [], uuid) {
   return put(t, b);
 }
 function stopChat(t) { t.stopping = true; nah.chatInterrupt(t.id); t.activity = 'Đang dừng'; busyText(t); }
-function takeHint(t) { const s = t.hint; if (!s) return; t.hint = ''; t.ta.value = s; t.ta.focus(); t.ta.setSelectionRange(s.length, s.length); grow(t); footer(t); }
+function takeHint(t) { const s = t.hint; if (!s) return; t.hint = ''; t.ta.value = s; t.ta.focus(); t.ta.setSelectionRange(s.length, s.length); footer(t); }
 function setWorking(t, on, act) {
   if (on) t.hint = '';
   if (on && !t.working) t.since0 = Date.now();
@@ -844,7 +844,7 @@ async function suggest(t) {
       const start = at - f[1].length - 1, ins = mention(x) + ' '; ta.value = ta.value.slice(0, start) + ins + ta.value.slice(at); ta.setSelectionRange(start + ins.length, start + ins.length); } }));
   }
   t.ac.hidden = !items.length; if (!items.length) return;
-  t.acIdx = 0; t.acPick = i => { items[i].put(); t.ac.hidden = true; ta.focus(); grow(t); footer(t); };
+  t.acIdx = 0; t.acPick = i => { items[i].put(); t.ac.hidden = true; ta.focus(); footer(t); };
   t.ac.replaceChildren(...items.map((it, i) => { const b = btn('acr', null, () => t.acPick(i)); b.tabIndex = -1; b.onmousedown = e => e.preventDefault(); b.append(el('span', '', it.text), el('span', 'dim', it.sub)); return b; }));
   moveAc(t, 0);
 }
@@ -862,7 +862,7 @@ function attach(t, list) {
     else if (f.path) { const r = where(p, f.path).rel; if (!t.files.includes(r)) t.files.push(r); }
     else note(t, `${f.name} nằm ở WSL khác, Claude trong phiên này không đọc được.`, 'bad');
   }
-  drawThumbs(t); grow(t); footer(t); t.ta.focus();
+  drawThumbs(t); footer(t); t.ta.focus();
 }
 async function addImage(t, blob, name = 'Ảnh đã dán') {
   try {

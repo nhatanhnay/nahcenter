@@ -92,13 +92,13 @@ function palKey(t, e) {
   if (e.key === 'Tab' && x.r.cmd && !e.shiftKey) { e.preventDefault(); return putCmd(t, x.r.cmd); }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); runPal(t, x.r, x.e); }
 }
-function putCmd(t, c) { closePal(t); const rest = t.pal.typed ? '' : t.ta.value; t.ta.value = `/${c.name} ${rest}`; t.ta.focus(); t.ta.setSelectionRange(c.name.length + 2, c.name.length + 2); grow(t); footer(t); }
+function putCmd(t, c) { closePal(t); const rest = t.pal.typed ? '' : t.ta.value; t.ta.value = `/${c.name} ${rest}`; t.ta.focus(); t.ta.setSelectionRange(c.name.length + 2, c.name.length + 2); footer(t); }
 function runPal(t, r, e) {
   if (r.slide) return;
-  if (/^(effort|model)$/.test(r.cmd?.name)) { const typed = t.pal.typed; closePal(t, true); if (typed) { t.ta.value = ''; grow(t); } return void submit(t, '/' + r.cmd.name); }      // hai lệnh này có nút riêng trên thanh
+  if (/^(effort|model)$/.test(r.cmd?.name)) { const typed = t.pal.typed; closePal(t, true); if (typed) t.ta.value = ''; return void submit(t, '/' + r.cmd.name); }      // hai lệnh này có nút riêng trên thanh
   if (r.flip) { const v = !r.on(); e.setAttribute('aria-checked', v); return void r.flip(v); }        // bật tắt thì giữ bảng mở
   if (r.cmd && r.cmd.argumentHint && !/^\[|^<optional/.test(r.cmd.argumentHint)) return putCmd(t, r.cmd);      // lệnh cần tham số
-  const typed = t.pal.typed; closePal(t, true); if (typed) { t.ta.value = ''; grow(t); footer(t); }
+  const typed = t.pal.typed; closePal(t, true); if (typed) { t.ta.value = ''; footer(t); }
   if (r.cmd) submit(t, '/' + r.cmd.name); else r.act();
 }
 async function setUltra(t, v) {
@@ -139,7 +139,7 @@ function forkAt(t, uuid, replace) {
   const n = newChat(p, { model: t.model, effort: t.effort, mode: t.mode, title: before ? t.title : '', fork: before ? { sid: t.sid, at: before } : null }, true);
   p.terms.pop(); const at = p.terms.indexOf(t); p.terms.splice(at + 1, 0, n);
   if (replace) { dispose(t); p.terms.splice(at, 1); }
-  p.cur = p.terms.indexOf(n); n.ta.value = text; save(); render(); grow(n); footer(n); focusActive();
+  p.cur = p.terms.indexOf(n); n.ta.value = text; save(); render(); footer(n); focusActive();
   if (replace) toast('Hội thoại đầy đủ vẫn nằm trong Phiên cũ.');
 }
 

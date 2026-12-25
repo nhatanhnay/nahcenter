@@ -201,7 +201,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .din{max-width:820px;margin:0 auto;position:relative}
 .box,.ask{background:#2b2b2b;border:1px solid #454545;border-radius:10px}
 .box:focus-within{border-color:#0078d4}.box.working{border-color:var(--run)}
-.box textarea{display:block;width:100%;resize:none;border:0;outline:0;background:none;color:var(--text);font:calc(13.5px*var(--z))/1.5 var(--ui);padding:12px 14px 6px;max-height:220px}
+.box textarea{display:block;width:100%;resize:none;border:0;outline:0;background:none;color:var(--text);font:calc(13.5px*var(--z))/1.5 var(--ui);padding:12px 14px 6px;field-sizing:content;max-height:220px}      /* cao theo chữ, trình duyệt tự tính nên phiên đang ẩn cũng đúng */
 .box textarea::placeholder,.say::placeholder{color:var(--faint)}
 .bar{display:flex;align-items:center;gap:3px;padding:3px 6px 6px}
 .pill{height:28px;padding:0 9px;border-radius:5px;font-size:calc(12.5px*var(--z));color:var(--text);white-space:nowrap}.pill .dim{margin-left:6px;color:var(--dim)}.pill:hover{background:#3c3c3c}
