@@ -375,7 +375,7 @@ function fillPane(s, p, i) {
     const e = el('div', 'empty');
     if (!projects.length) {
       e.append(el('h1', '', 'Chưa có project nào'));
-      const t = el('p'); t.append('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ ', el('code', '', 'nah .'), ' trong Warp.');
+      const t = el('p'); t.append('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ ', el('code', '', 'nah .'), ' trong terminal.');
       const b = el('button', 'primary', 'Thêm project'); b.onclick = () => addMenu(b);
       e.append(t, b);
     } else e.append(el('p', '', 'Bấm hoặc kéo một project từ cột trái vào ô này.'));

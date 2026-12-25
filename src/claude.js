@@ -75,14 +75,14 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     if (chats.has(id)) return { ok: true };
     let query;
     try { ({ query } = await sdk()); }
-    catch { return { error: 'Thiếu thư viện Claude Agent SDK. Mở Warp ở folder nahcenter, chạy "npm install" rồi mở lại Nah Center.' }; }
+    catch { return { error: 'Thiếu thư viện Claude Agent SDK. Mở terminal ở folder nahcenter, chạy "npm install" rồi mở lại Nah Center.' }; }
 
     const w = wsl.parse(cwd);
     let inWsl = {};
     if (w) {
       let p = await wsl.probe(w.distro);
       if (p && !p.bin) p = await wsl.probe(w.distro, true);      // có thể vừa mới cài xong
-      if (!p) return { error: `Không gọi được WSL (${w.distro}). Thử mở ${w.distro} trong Warp một lần rồi quay lại.` };
+      if (!p) return { error: `Không gọi được WSL (${w.distro}). Thử mở ${w.distro} trong terminal một lần rồi quay lại.` };
       if (!p.bin) return { error: `Chưa có Claude Code trong WSL (${w.distro}).`, install: true };
       if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${w.dir} (${w.distro})` };
       inWsl = { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: o => wsl.spawnClaude(w, p.bin, o) };

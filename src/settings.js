@@ -60,7 +60,7 @@ async function checkNow() {
 nah.onUpdate(s => { fresh_ = s; drawUpdate(); });
 $('#update').onclick = async () => {
   if (fresh_.install && !await nah.confirm('Cập nhật Nah Center?', 'Lần này phải cài thêm thư viện nên mất vài phút. App sẽ tắt rồi tự mở lại khi xong.', 'Cập nhật')) return;
-  if (!await nah.updateApply()) toast('Không tìm thấy Node.js để cập nhật. Đóng app rồi gõ nah trong Warp.');
+  if (!await nah.updateApply()) toast('Không tìm thấy Node.js để cập nhật. Đóng app rồi gõ nah trong terminal.');
 };
 function tellUpdated(u) { if (u?.error) toast('Lần cập nhật vừa rồi chưa xong, đang chạy bản cũ.'); else if (u?.news?.length) toast(`Đã cập nhật: ${u.news[0]}${u.news.length > 1 ? ` và ${u.news.length - 1} thay đổi khác` : ''}`); }
 
