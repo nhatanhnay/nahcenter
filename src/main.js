@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
 const { spawn } = require('child_process');
+const { Readable } = require('stream');
 const pty = require('node-pty');
 const wsl = require('./wsl');
 
@@ -154,7 +155,7 @@ function createWindow() {
     title: 'Nah Center', backgroundColor: '#181818', show: false, icon: path.join(__dirname, 'icon.ico'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#181818', symbolColor: '#cccccc', height: 40 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, webviewTag: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, webviewTag: true, plugins: true },      // plugins: khung xem PDF có sẵn của Chromium
   });
   if (maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
@@ -162,6 +163,7 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   guardWeb(win.webContents);
+  win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame && WEB.test(e.url)) { e.preventDefault(); send('web:open', 0, e.url); } });      // link trong trang HTML đang xem
   win.on('focus', () => { win.flashFrame(false); toasts.clearAll(); });
   win.on('close', e => {
     if (!forceClose && touched > 0) {
@@ -279,22 +281,65 @@ function front() { if (!win) return; if (win.isMinimized()) win.restore(); win.s
 const chats = require('./claude')({ send, getWin: () => win, env: cleanEnv, isDir: isDirA, onUsage });
 const uriPath = p => encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F');
 // file Claude nhắc tới có thể là đường dẫn đầy đủ, tương đối, hoặc chỉ mỗi tên
+async function here(cwd, file) {
+  const w = wsl.parse(cwd);
+  if (/^~[\\/]/.test(file)) file = (w ? (await wsl.probe(w.distro))?.home || '/root' : os.homedir()) + file.slice(1);
+  const f = w && /^([a-z]):[\\/]|^[\\/]{2}wsl/i.test(file) && wsl.inside(file, w.distro) || file, inner = w && path.posix.resolve(w.dir, f);
+  return { w, inner, full: w ? wsl.toUnc(w.distro, inner) : path.resolve(cwd, f) };
+}
 async function locate(cwd, file) {
-  const w = wsl.parse(cwd), ok = f => fs.promises.stat(f).then(s => s.isFile(), () => false);
-  const at = f => { const inner = w && path.posix.resolve(w.dir, f); return { w, inner, full: w ? wsl.toUnc(w.distro, inner) : path.resolve(cwd, f) }; };
-  const win = w && /^([a-z]):[\\/]|^[\\/]{2}wsl/i.test(file) && wsl.inside(file, w.distro), first = at(win || file);
+  const ok = f => fs.promises.stat(f).then(s => s.isFile(), () => false), first = await here(cwd, file);
   if (await ok(first.full)) return first;
   const base = file.split(/[\\/]/).pop();
   const hit = (await chats.findFile(cwd, file.replace(/\\/g, '/'), base)); if (!hit) return null;
-  const second = at(hit); return await ok(second.full) ? second : null;
+  const second = await here(cwd, hit); return await ok(second.full) ? second : null;
 }
-const IMAGE = { png: 'png', jpg: 'jpeg', jpeg: 'jpeg', gif: 'gif', webp: 'webp', bmp: 'bmp', svg: 'svg+xml', avif: 'avif', ico: 'x-icon' };
-ipcMain.handle('image', async (_, cwd, file) => {
-  const type = IMAGE[file.split('.').pop().toLowerCase()], f = type && await locate(cwd, file);
-  if (!f) return { error: `Không tìm thấy ảnh ${file}` };
-  if ((await fs.promises.stat(f.full)).size > 60e6) return { error: 'Ảnh lớn hơn 60 MB, hãy mở bằng VS Code.' };
-  return { file: f.inner || f.full, url: `data:image/${type};base64,${(await fs.promises.readFile(f.full)).toString('base64')}` };
+// ---------- xem file ngay trong app ----------
+const KIND = {
+  image: { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp', svg: 'image/svg+xml', avif: 'image/avif', ico: 'image/x-icon' },
+  video: { mp4: 'video/mp4', m4v: 'video/mp4', webm: 'video/webm', mov: 'video/mp4', mkv: 'video/x-matroska', ogv: 'video/ogg' },
+  audio: { mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac' },
+  pdf: { pdf: 'application/pdf' }, page: { html: 'text/html', htm: 'text/html' }, doc: { md: 'text/plain', markdown: 'text/plain', mdx: 'text/plain' },
+};
+const MIME = { ...Object.assign({}, ...Object.values(KIND)), css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', txt: 'text/plain' };
+const extOf = f => path.extname(f).slice(1).toLowerCase(), kindOf = f => Object.keys(KIND).find(k => KIND[k][extOf(f)]);
+// chỉ giao cho app khác những loại chắc chắn là tài liệu hay media; file chạy được thì không bao giờ mở thẳng
+const OUT = new Set([...Object.keys(KIND).filter(k => k !== 'page').flatMap(k => Object.keys(KIND[k])), 'html', 'htm', 'avi', 'wmv', 'flv', 'docx', 'doc', 'odt', 'rtf', 'xlsx', 'xls', 'ods', 'csv', 'tsv', 'pptx', 'ppt', 'odp', 'txt', 'zip', '7z', 'rar', 'psd', 'ai', 'fig']);
+// giao diện chỉ đọc được file main.js vừa cấp mã; trang HTML đọc thêm được file cùng folder với nó
+const passes = new Map();
+function pass(full, dir) { const id = require('crypto').randomBytes(12).toString('hex'); passes.set(id, { full, dir: dir && path.dirname(full) }); if (passes.size > 60) passes.delete(passes.keys().next().value); return `nahfile://${id}/${encodeURIComponent(path.basename(full))}`; }
+protocol.registerSchemesAsPrivileged([{ scheme: 'nahfile', privileges: { standard: true, secure: true, stream: true } }]);
+async function serveFile(req) {
+  const u = new URL(req.url), g = passes.get(u.hostname), no = c => new Response('', { status: c }); if (!g) return no(404);
+  let full = g.full;
+  if (g.dir) { full = path.resolve(g.dir, '.' + path.sep + decodeURIComponent(u.pathname).replace(/^\/+/, '')); const r = path.relative(g.dir, full); if (r.startsWith('..') || path.isAbsolute(r)) return no(403); }
+  const st = await fs.promises.stat(full).catch(() => null); if (!st?.isFile()) return no(404);
+  const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || ''); let a = 0, b = st.size - 1;
+  if (m) { if (m[1]) { a = +m[1]; if (m[2]) b = Math.min(b, +m[2]); } else a = Math.max(0, st.size - m[2]); if (a > b) return new Response('', { status: 416, headers: { 'Content-Range': `bytes */${st.size}` } }); }
+  const type = MIME[extOf(full)] || 'application/octet-stream', head = { 'Content-Type': type + (/^text|json/.test(type) ? '; charset=utf-8' : ''), 'Accept-Ranges': 'bytes', 'Content-Length': String(Math.max(0, b - a + 1)), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
+  if (m) head['Content-Range'] = `bytes ${a}-${b}/${st.size}`;
+  return new Response(st.size ? Readable.toWeb(fs.createReadStream(full, { start: a, end: b })) : '', { status: m ? 206 : 200, headers: head });
+}
+const TEXT_MAX = 2e6;
+ipcMain.handle('view', async (_, cwd, file) => {
+  const f = await locate(cwd, file);
+  if (!f) { const d = await here(cwd, file); return await isDirA(d.full) ? { dir: d.full } : { error: `Không tìm thấy file ${file}` }; }
+  const st = await fs.promises.stat(f.full), kind = kindOf(f.full), r = { file: f.inner || f.full, size: st.size, kind: kind || 'text', open: OUT.has(extOf(f.full)) };
+  if (['image', 'video', 'audio', 'pdf', 'page'].includes(kind)) r.url = pass(f.full, kind === 'page');
+  if (!kind || kind === 'page' || kind === 'doc') {
+    const h = await fs.promises.open(f.full); try { const n = Math.min(st.size, TEXT_MAX), b = Buffer.alloc(n); await h.read(b, 0, n, 0); if (!b.subarray(0, 8000).includes(0)) { r.text = b.toString('utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n'); if (st.size > n) r.cut = n; } } finally { await h.close(); }
+  }
+  return r;
 });
+const misses = new Map();
+ipcMain.handle('exist', async (_, cwd, list) => {
+  const all = (await chats.filesOf(cwd).catch(() => [])), names = new Set(), paths = new Set(all); for (const f of all) names.add(f.slice(f.lastIndexOf('/') + 1));
+  const out = await Promise.all(list.slice(0, 400).map(async f => { const s = f.replace(/\\/g, '/').replace(/^\.\//, ''); if (paths.has(s) || (!s.includes('/') && names.has(s))) return f; const h = await here(cwd, f); return fs.promises.stat(h.full).then(x => x.isFile() ? f : null, () => null); }));
+  const lost = list.filter((f, i) => !out[i] && !/[\\/]/.test(f) && !(misses.get(cwd + f) > Date.now()));
+  const more = lost.length ? await chats.findNames(cwd, lost).catch(() => new Set()) : new Set(); for (const f of lost) if (!more.has(f)) misses.set(cwd + f, Date.now() + 60000);
+  return [...out.filter(Boolean), ...more];
+});
+ipcMain.on('open-out', async (_, cwd, file, folder) => { const f = await locate(cwd, file); if (!f) return; if (folder || !OUT.has(extOf(f.full))) shell.showItemInFolder(f.full); else shell.openPath(f.full); });
 ipcMain.handle('open-file', async (_, cwd, file, line) => {
   const at = Number(line) > 0 ? Number(line) : 1, f = await locate(cwd, file); if (!f) return false;
   const { w, inner, full } = f;
@@ -337,6 +382,7 @@ else {
   });
   app.whenReady().then(() => {
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+    protocol.handle('nahfile', serveFile);
     shells = findShells();
     try { setupUsage(); } catch (e) { console.error('usage:', e.message); }
     createWindow();

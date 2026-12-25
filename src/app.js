@@ -132,7 +132,7 @@ const THEME = {       // màu terminal của VS Code
 function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
   const x = new Terminal({
     theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: 14, lineHeight: 1.1,
-    scrollback: 8000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
+    scrollback: 3000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
     ...(win ? { windowsPty: { backend: 'conpty', buildNumber: build } } : {}),
   });
   const fit = new FitAddon.FitAddon();
@@ -411,7 +411,7 @@ function fillPane(s, p, i) {
   if (t) {
     if (body.firstChild !== t.host || body.children.length > 1) {
       const top = t.log?.scrollTop; body.replaceChildren(t.host);
-      if (t.kind === 'chat') { if (t.stick) scroll(t); else t.log.scrollTop = top; } else if (t.x?.element) requestAnimationFrame(() => fitIn(body));
+      if (t.kind === 'chat') { if (t.stick) scroll(t); else t.log.scrollTop = top; wakeLog(t); } else if (t.x?.element) requestAnimationFrame(() => fitIn(body));
     }
     if (t.kind === 'chat') { openChat(t); drawMapButton(t); if (t.map) drawMap(t); } else t.sync?.();
   }

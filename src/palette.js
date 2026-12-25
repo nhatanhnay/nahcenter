@@ -148,7 +148,7 @@ function decorate(t, s, uuid) {
 }
 function markList(t) {
   const l = marks[t.sid] || [];
-  openMenu(t.bSlash, l.length ? [{ title: 'Câu trả lời đã lưu trong phiên này' }, ...l.map(m => [m.text, () => { const s = t.col.querySelector(`[data-uuid="${m.uuid}"]`); if (!s) return toast('Câu trả lời này nằm ở phần cũ, chưa hiện trong khung chat.'); s.scrollIntoView({ block: 'center' }); s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash'); }])] : [{ title: 'Chưa lưu câu trả lời nào', sub: 'Rê chuột vào một câu trả lời rồi bấm biểu tượng đánh dấu.' }]);
+  openMenu(t.bSlash, l.length ? [{ title: 'Câu trả lời đã lưu trong phiên này' }, ...l.map(m => [m.text, () => { const s = t.col.querySelector(`[data-uuid="${m.uuid}"]`); if (!s) return toast('Câu trả lời này nằm ở phần cũ, chưa hiện trong khung chat.'); bring(s); }])] : [{ title: 'Chưa lưu câu trả lời nào', sub: 'Rê chuột vào một câu trả lời rồi bấm biểu tượng đánh dấu.' }]);
 }
 async function exportText(t) {
   const p = byId(t.pid), h = await nah.chatHistory(t.sid, p.path, true), out = [`# ${label(t)}`, `${p.name}, ${new Date().toLocaleString('vi-VN')}`];

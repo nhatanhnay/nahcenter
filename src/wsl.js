@@ -114,6 +114,6 @@ async function rename(w, sid, title) {
   if (f && fs.existsSync(f)) await fsp.appendFile(f, JSON.stringify({ type: 'custom-title', customTitle: title, sessionId: sid }) + '\n');
 }
 
-const find = ({ distro, dir }, name) => run(['-d', distro, '--cd', dir, '--exec', 'find', '.', '-maxdepth', '8', '-name', 'node_modules', '-prune', '-o', '-type', 'f', '-name', name.replace(/[[\]*?\\]/g, '\\$&'), '-print'], { timeout: 15000 });
+const find = ({ distro, dir }, ...names) => run(['-d', distro, '--cd', dir, '--exec', 'find', '.', '-maxdepth', '8', '-name', 'node_modules', '-prune', '-o', '-type', 'f', '(', ...names.flatMap((n, i) => [...(i ? ['-o'] : []), '-name', n.replace(/[[\]*?\\]/g, '\\$&')]), ')', '-print'], { timeout: 15000 });
 
 module.exports = { shell, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, loginArgs, git, listSessions, titleOf, store, rename };

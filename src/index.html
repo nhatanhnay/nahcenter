@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: nahfile:; media-src nahfile:; frame-src nahfile:">
 <title>Nah Center</title>
 <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
 <link rel="stylesheet" href="../node_modules/@highlightjs/cdn-assets/styles/vs2015.min.css">
@@ -24,7 +24,7 @@
 </div>
 <div id="webs"></div>
 <div id="menu" role="menu" hidden></div>
-<div id="viewer" role="dialog" aria-label="Xem ảnh" tabindex="-1" hidden></div>
+<div id="viewer" role="dialog" aria-label="Xem file" tabindex="-1" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
 <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
@@ -33,10 +33,12 @@
 <script src="../node_modules/dompurify/dist/purify.min.js"></script>
 <script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
 <script src="app.js"></script>
+<script src="lazy.js"></script>
 <script src="chat.js"></script>
 <script src="map.js"></script>
 <script src="palette.js"></script>
 <script src="docs.js"></script>
 <script src="web.js"></script>
+<script src="view.js"></script>
 </body>
 </html>

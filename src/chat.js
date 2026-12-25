@@ -35,9 +35,7 @@ function md(node, text) {
     const b = btn('icon copy', null, () => { navigator.clipboard.writeText(raw); b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1200); }, 'Chép đoạn này');
     b.append(svg(CI.copy)); c.parentNode.append(b);
   }
-  // link ảnh, và tên file ảnh viết trong `mã`, đều bấm xem được
-  for (const a of node.querySelectorAll('a[href]')) { const h = a.getAttribute('href'), f = !/^[a-z]{2,}:/i.test(h) || h.startsWith('file:') ? hrefFile(h) : null; if (f && PIC.test(f.file)) a.dataset.pic = f.file; }
-  for (const c of node.querySelectorAll(':not(pre) > code')) if (PIC.test(c.textContent) && !/[\n*]/.test(c.textContent) && !c.closest('a')) c.dataset.pic = c.textContent;
+  swatches(node); findPaths(node);
 }
 const LANG = { ts: 'typescript', tsx: 'typescript', js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript', py: 'python', rs: 'rust', go: 'go', java: 'java', kt: 'kotlin', c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', hpp: 'cpp', cs: 'csharp', rb: 'ruby', php: 'php', swift: 'swift', sh: 'bash', bash: 'bash', ps1: 'bash', sql: 'sql', html: 'xml', xml: 'xml', vue: 'xml', svelte: 'xml', css: 'css', scss: 'scss', less: 'less', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', toml: 'ini', ini: 'ini', lua: 'lua', r: 'r' };
 const langOf = f => LANG[/\.(\w+)$/.exec(f || '')?.[1]?.toLowerCase()] || '';
@@ -49,45 +47,10 @@ function where(p, file) {
   const i = rel.lastIndexOf('/');
   return { base: rel.slice(i + 1), dir: i > 0 ? rel.slice(0, i) : '', rel };
 }
-const PIC = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i;
-async function openAt(p, file, line) {
-  if (PIC.test(file)) return preview(p, file);
-  if (!await nah.openFile(p.path, file, line)) toast(`Không tìm thấy ${where(p, file).rel}`);
-}
 let toastTimer = 0;
 function toast(text) { const n = $('#toast'); n.textContent = text; n.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { n.hidden = true; }, 4000); }
 
-// ---------- xem ảnh ----------
-const hrefFile = h => { const m = /^(?:file:\/\/)?(.+?)(?:(?::|#L?)(\d+)(?:[-:].*)?)?$/.exec(h || ''); if (!m) return null; try { return { file: decodeURIComponent(m[1]), line: m[2] }; } catch { return { file: m[1], line: m[2] }; } };
-let shown = null;                       // { p, list, i }
-async function preview(p, file) {
-  const t = curTerm(p), list = [];      // mọi ảnh trong hội thoại, để bấm trái phải
-  for (const a of t?.host.querySelectorAll('[data-pic]') || []) if (!list.includes(a.dataset.pic)) list.push(a.dataset.pic);
-  if (!list.includes(file)) list.push(file);
-  shown = { p, list, i: list.indexOf(file) }; await drawPic();
-}
-async function drawPic() {
-  const { p, list, i } = shown, file = list[i], v = $('#viewer'), im = v.querySelector('img'), r = await nah.image(p.path, file);
-  if (!shown || shown.list[shown.i] !== file) return;
-  if (r.error) { if (v.hidden) { shown = null; return toast(r.error); } im.removeAttribute('src'); } else im.src = r.url;
-  im.hidden = !!r.error; im.alt = file; v.classList.remove('full'); v.querySelector('.vmsg').textContent = r.error || '';
-  v.querySelector('.vname').textContent = where(p, r.file || file).rel; v.querySelector('.vpos').textContent = list.length > 1 ? `${i + 1} / ${list.length}` : '';
-  v.querySelectorAll('.vnav').forEach(b => { b.hidden = list.length < 2; });
-  im.onload = () => { v.querySelector('.vsize').textContent = `${im.naturalWidth} × ${im.naturalHeight}`; };
-  v.hidden = false; v.focus();
-}
-function closePic() { $('#viewer').hidden = true; $('#viewer img').removeAttribute('src'); shown = null; focusActive(); }
-function setupViewer() {
-  const v = $('#viewer'), go = d => { shown.i = (shown.i + d + shown.list.length) % shown.list.length; drawPic(); };
-  const top = el('div', 'vtop'), stage = el('div', 'vstage'), im = el('img');
-  top.append(el('span', 'vname'), el('span', 'dim vsize'), el('span', 'dim vpos'), el('span', 'grow'), btn('ghost', 'Mở trong VS Code', () => nah.openFile(shown.p.path, shown.list[shown.i])), iconBtn(ICON.x, 'Đóng (Esc)', closePic));
-  const nav = (d, path, name) => { const b = btn('icon vnav ' + (d < 0 ? 'l' : 'r'), null, () => go(d), name); b.append(svg(path)); return b; };
-  stage.append(nav(-1, 'M10 3.5L5.5 8l4.5 4.5', 'Ảnh trước'), im, el('p', 'vmsg'), nav(1, 'M6 3.5L10.5 8 6 12.5', 'Ảnh sau')); v.append(top, stage);
-  im.onclick = () => v.classList.toggle('full');                       // vừa khung <-> kích thước thật
-  stage.onclick = e => { if (e.target === stage) closePic(); };
-  v.onkeydown = e => { if (e.key === 'Escape') closePic(); else if (e.key === 'ArrowLeft' && shown.list.length > 1) go(-1); else if (e.key === 'ArrowRight' && shown.list.length > 1) go(1); else return; e.preventDefault(); e.stopPropagation(); };
-}
-setupViewer();
+const hrefFile = h => { const m = /^(?:file:\/\/(?:\/(?=[a-z]:))?)?(.+?)(?:(?::|#L?)(\d+)(?:[-:].*)?)?$/i.exec(h || ''); if (!m) return null; try { return { file: decodeURIComponent(m[1]), line: m[2] }; } catch { return { file: m[1], line: m[2] }; } };
 
 // ---------- hộp mã ----------
 function codeBox(rows, { clip = 6, file, p, line, wrap } = {}) {
@@ -105,11 +68,11 @@ function codeBox(rows, { clip = 6, file, p, line, wrap } = {}) {
   let open = rows.length <= clip + 2;
   draw(open ? Math.min(rows.length, MAX) : clip);
   if (!open) {
-    const b = btn('more', '', () => { open = !open; draw(open ? Math.min(rows.length, MAX) : clip); text(); });
+    const b = btn('more', '', () => { open = !open; const s = b.closest('.step'); if (s) s.keep = open; draw(open ? Math.min(rows.length, MAX) : clip); text(); });
     const text = () => { b.textContent = open ? 'Thu gọn' : `Còn ${rows.length - clip} dòng`; };
     text(); foot.append(b);
   }
-  if (file) foot.append(el('span', 'grow'), btn('more', 'Mở trong VS Code', () => openAt(p, file, line)));
+  if (file) foot.append(el('span', 'grow'), btn('more', 'Mở trong VS Code', () => nah.openFile(p.path, file, line)));
   box.append(pre); if (foot.childNodes.length) box.append(foot);
   return box;
 }
@@ -202,9 +165,10 @@ function drawTool(t, tool) {
   const p = byId(t.pid), v = toolView(p, tool); v.path = tool.input?.file_path || tool.input?.notebook_path;
   const s = tool.step, r = tool.result;
   s.className = 'step tool ' + (tool.denied ? 'skip' : r ? (r.error ? 'bad' : 'ok') : t.working || !tool.old ? 'on' : 'skip');
+  if (s.cold) return;                                 // xa màn hình: lazy.js sẽ gọi lại khi cuộn tới
   const head = el('div', 'thead'); head.append(el('span', 'verb', v.verb));
   if (v.w) {
-    const pic = PIC.test(v.w.base), fb = btn('file', v.w.base, e => { e.stopPropagation(); openAt(p, v.path, v.line); }, pic ? `Xem ${v.w.rel}` : `Mở ${v.w.rel} trong VS Code`); if (pic) fb.dataset.pic = v.path;
+    const fb = btn('file', v.w.base, e => { e.stopPropagation(); openAt(p, v.path, v.line, e); }, `Xem ${v.w.rel} (Ctrl+bấm: mở trong VS Code)`); fb.dataset.f = v.path;
     head.append(fb); if (v.w.dir) head.append(el('span', 'dim', v.w.dir)); }
   else if (v.main) head.append(el('span', v.mono ? 'main mono' : 'main', v.main));
   if (v.sub) head.append(el('span', 'dim', v.sub));
@@ -279,13 +243,13 @@ function buildChat(t, p) {
     else if (e.key === 'ArrowUp' && !ta.value && t.last) { e.preventDefault(); ta.value = t.last; grow(t); footer(t); }
   });
   t.host.addEventListener('click', e => {
-    const pic = e.target.closest('code[data-pic]'); if (pic) return openAt(byId(t.pid), pic.dataset.pic);
+    const file = e.target.closest('code[data-f],span[data-f]'); if (file && !getSelection().toString()) return openAt(byId(t.pid), file.dataset.f, file.dataset.line, e);
     const own = e.target.closest('.me img'); if (own) return own.classList.toggle('big');
     const a = e.target.closest('a'); if (!a) return;
     e.preventDefault();
     const h = a.getAttribute('href') || '';
     if (/^https?:/i.test(h)) return openLink(byId(t.pid), h, e);
-    const f = hrefFile(h); if (f) openAt(byId(t.pid), f.file, f.line);
+    const f = hrefFile(h); if (f) openAt(byId(t.pid), f.file, f.line, e);
   });
   t.host.addEventListener('contextmenu', e => { const h = e.target.closest('a')?.getAttribute('href'); if (/^https?:/i.test(h || '')) { e.preventDefault(); openLink(byId(t.pid), h, e, true); } });
   t.focus = () => { if (!t.ask.hidden) t.ask.focus(); else ta.focus(); };
@@ -303,7 +267,7 @@ function put(t, node) {
 const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite']);
 function fold(t) {
   const run = t.run || []; t.run = [];
-  const tools = run.filter(x => x.step.isConnected); if (tools.length < 2) return;
+  const tools = run.filter(x => t.col.contains(x.step)); if (tools.length < 2) return;
   const n = {}, bad = tools.filter(x => x.result?.error && !x.denied).length, no = tools.filter(x => x.denied).length;
   for (const x of tools) { const k = { Read: 'read', Bash: 'run', PowerShell: 'run', Grep: 'find', Glob: 'find', WebSearch: 'web', WebFetch: 'web', TaskCreate: 'plan', TaskUpdate: 'plan', TaskList: 'plan', TaskGet: 'plan' }[x.name] || 'other'; n[k] = (n[k] || 0) + 1; }
   const text = [n.read && `đọc ${n.read} file`, n.find && `tìm ${n.find} lần`, n.run && `chạy ${n.run} lệnh`, n.web && `tra web ${n.web} lần`, n.plan && 'cập nhật danh sách việc', n.other && `dùng ${n.other} công cụ khác`].filter(Boolean).join(', ');
@@ -396,7 +360,7 @@ async function loadHistory(t) {
   for (const a of t.agents.values()) if (a.state === 'run') a.state = 'stop';
   t.cmds.clear();
   for (const tool of t.tools.values()) if (!tool.result) { tool.old = true; drawTool(t, tool); }
-  fold(t); t.quiet = false; scroll(t, true); requestAnimationFrame(() => scroll(t, true));
+  fold(t); t.quiet = false; scroll(t, true); wakeLog(t); requestAnimationFrame(() => scroll(t, true));
 }
 function start_(t) {
   if (t.live) return Promise.resolve(true);
@@ -462,7 +426,7 @@ function bubble(t, text, images = [], uuid) {
   if (uuid && !/^\//.test(text || '')) { t.trail.push({ uuid, prompt: text || '' }); const r = btn('icon back', null, () => rewindMenu(t, uuid, r), 'Quay về trước tin nhắn này'); r.append(svg('M5.5 3L2.5 6l3 3M2.5 6h7a4 4 0 010 8H6')); b.append(r); } else if (uuid) t.trail.push({ uuid });
   if (images.length) { const r = el('div', 'pics'); for (const i of images) { const im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name || 'Ảnh đính kèm'; r.append(im); } b.append(r); }
   const [files, rest] = splitFiles(text || '');
-  if (files.length) { const r = el('div', 'mfiles'), p = byId(t.pid); for (const f of files) { const c = btn('fchip', null, () => openAt(p, f), f); c.append(svg(FILE_ICON), el('span', '', f.split('/').pop())); if (PIC.test(f)) c.dataset.pic = f; r.append(c); } b.append(r); }
+  if (files.length) { const r = el('div', 'mfiles'), p = byId(t.pid); for (const f of files) { const c = btn('fchip', null, () => openAt(p, f), f); c.append(svg(FILE_ICON), el('span', '', f.split('/').pop())); c.dataset.f = f; r.append(c); } b.append(r); }
   if (rest) b.append(el('div', 'mtext', rest));
   return put(t, b);
 }
@@ -528,19 +492,26 @@ function onSystem(t, m) {
 function textStep(t, kind) {
   const s = step(t, kind);
   if (kind === 'think') {
-    s.lastChild.append(btn('thinkb', 'Suy nghĩ', () => { if (s.dataset.has) s.classList.toggle('open'); }), el('div', 'md small'));
-    return { kind, step: s, body: s.lastChild.lastChild, text: '' };
+    const b = { kind, step: s, body: el('div', 'md small'), text: '' };
+    s.lastChild.append(btn('thinkb', 'Suy nghĩ', () => { if (s.dataset.has) { s.classList.toggle('open'); drawText(b); } }), b.body); return b;
   }
-  s.lastChild.classList.add('md'); return { kind, step: s, body: s.lastChild, text: '' };
+  s.lastChild.classList.add('md'); const b = { kind, step: s, body: s.lastChild, text: '' };
+  watch(t, s, { holder: b.body, draw: () => drawText(b), guess: () => tall(b.text), busy: () => !b.sealed, words: () => b.text }); return b;
 }
-function drawText(b) { if (b.kind === 'think') { b.step.dataset.has = b.text.trim() ? '1' : ''; } md(b.body, b.text); }
+function drawText(b) {
+  if (b.kind === 'think') { b.step.dataset.has = b.text.trim() ? '1' : ''; if (!b.step.classList.contains('open')) return b.body.replaceChildren(); }      // đang gập thì khỏi dựng
+  if (b.step.cold) { b.step.style.height = b.step.guess() + 'px'; return; }
+  md(b.body, b.text);
+}
 function later(t, b) { if (b.timer) return; b.timer = setTimeout(() => { b.timer = 0; drawText(b); scroll(t); }, 70); }
 function seal(t, b, text) { clearTimeout(b.timer); b.timer = 0; b.sealed = true; b.text = text; if (!text.trim() && b.kind !== 'think') return b.step.remove(); if (!text.trim()) return b.step.remove(); drawText(b); scroll(t); }
 function toolStep(t, id, name, input) {
   let x = t.tools.get(id);
   if (!x) {
     if (LOUD.has(name)) fold(t);
-    x = { id, name, input, step: step(t, 'tool') }; t.tools.set(id, x); if (!LOUD.has(name)) (t.run ||= []).push(x);
+    x = { id, name, input, step: step(t, 'tool') }; t.tools.set(id, x);
+    watch(t, x.step, { holder: x.step.lastChild, draw: () => drawTool(t, x), guess: () => LOUD.has(name) ? 190 : 120, busy: () => !x.result && !x.old, words: () => x.input.file_path ? `\`${x.input.file_path}\`` : '' });
+    if (!LOUD.has(name)) (t.run ||= []).push(x);
   } else x.input = input;
   if (isAgent(name)) agentSeen(t, id, input, { old: t.quiet }); else if ((name === 'Bash' || name === 'PowerShell') && !t.quiet) cmdSeen(t, id, input, null);
   mapChanged(t); drawTool(t, x); return x;
@@ -572,7 +543,7 @@ function onAssistant(t, m, old) {
       const kind = c.type === 'text' ? 'text' : 'think', text = c.text ?? c.thinking ?? '';
       if (kind === 'text' && msg.model === '<synthetic>' && /^No response requested/.test(text)) continue;
       const b = !old && [...t.blocks.values()].find(b => b.kind === kind && !b.sealed);
-      const s = b || (text.trim() ? textStep(t, kind) : null); if (s) { seal(t, s, text); if (kind === 'text' && s.step.isConnected && msg.model !== '<synthetic>') { s.step.raw = text; decorate(t, s.step, m.uuid); } }
+      const s = b || (text.trim() ? textStep(t, kind) : null); if (s) { seal(t, s, text); if (kind === 'text' && t.col.contains(s.step) && msg.model !== '<synthetic>') { s.step.raw = text; decorate(t, s.step, m.uuid); } }
       if (m.error) t.failed = true;
     } else if (c.type === 'tool_use') { const x = toolStep(t, c.id, c.name, c.input || {}); if (!old) act(t, brief(byId(t.pid), x)); }
   }

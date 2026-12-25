@@ -266,6 +266,11 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     const w = wsl.parse(cwd); if (!w) return pick(walk(cwd));
     return pick((await wsl.find(w, base)).split('\n').map(f => f.replace(/^\.\//, '')).filter(Boolean));
   }
+  // tên trần mà git bỏ qua (ảnh, video sinh ra): quét folder một lượt cho cả nhóm
+  async function findNames(cwd, names) {
+    const w = wsl.parse(cwd), all = w ? (await wsl.find(w, ...names.slice(0, 20))).split('\n') : walk(cwd);
+    return new Set(all.map(f => f.slice(f.lastIndexOf('/') + 1).trim()).filter(f => names.includes(f)));
+  }
   require('./guides')({ ipcMain, filesOf });
-  return { findFile, stopAll: () => { ram.stop(); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
+  return { findFile, filesOf, findNames, stopAll: () => { ram.stop(); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
 };

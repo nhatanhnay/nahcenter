@@ -196,6 +196,5 @@ function edges(t) {
 }
 function jump(t, id) {
   const s = t.tools.get(id)?.step; if (!s?.isConnected) return;
-  s.closest('.fold')?.classList.add('open'); s.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
+  bring(s, matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth');
 }
