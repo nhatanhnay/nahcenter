@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('nah', {
   openUrl: tell('open-url'), reveal: tell('reveal'), code: tell('code'),
   spawn: call('pty:spawn'), write: tell('pty:write'), resize: tell('pty:resize'), kill: tell('pty:kill'),
   chatStart: call('chat:start'), chatSend: call('chat:send'), chatAnswer: call('chat:answer'), chatInterrupt: call('chat:interrupt'),
-  chatModel: call('chat:model'), chatMode: call('chat:mode'), chatEffort: call('chat:effort'), chatStop: tell('chat:stop'), chatRemote: call('chat:remote'), chatFlags: call('chat:flags'), ramAll: call('ram:all'), chatState: call('chat:state'), chatRewind: call('chat:rewind'), chatStyle: call('chat:style'),
+  chatModel: call('chat:model'), chatMode: call('chat:mode'), chatEffort: call('chat:effort'), chatStop: tell('chat:stop'), chatRemote: call('chat:remote'), chatFlags: call('chat:flags'), ramAll: call('ram:all'), acctStatus: call('acct:status'), acctLogout: call('acct:logout'), chatState: call('chat:state'), chatRewind: call('chat:rewind'), chatStyle: call('chat:style'),
   chatMcp: call('chat:mcp'), chatMcpSet: call('chat:mcpset'), saveText: call('save-text'), chatStopTask: call('chat:stoptask'), chatRam: call('chat:ram'),
   chatSessions: call('chat:sessions'), chatHistory: call('chat:history'), chatRename: call('chat:rename'),
   chatFiles: call('chat:files'), chatAttach: call('chat:attach'), chatPickFiles: call('chat:pickfiles'), openFile: call('open-file'), view: call('view'), exist: call('exist'), openOut: tell('open-out'),

@@ -40,7 +40,7 @@ function sections(t) {
     ]],
     ['Tài khoản', [
       { label: 'Usage chi tiết', find: 'usage cost', act: say('/usage') },
-      { label: 'Đổi tài khoản', sub: p.wsl ? `Cho mọi project trong WSL ${p.wsl}` : 'Cho mọi project Windows', value: t.account?.email || (t.account?.apiKeySource && t.account.apiKeySource !== 'none' ? 'API key' : ''), find: 'login logout account dang nhap', act: () => login(p) },
+      { label: 'Đổi tài khoản', sub: `Cho project ${p.name}`, value: acctOf(p).email || (acctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => acctMenu(p, t.bSlash) },
     ]],
     ['Lệnh', commands.map(c => ({ label: '/' + c.name, sub: c.description, find: '', cmd: c }))],
   ];
@@ -144,7 +144,7 @@ function forkAt(t, uuid, replace) {
 // ================= câu trả lời đã lưu, xuất =================
 function decorate(t, s, uuid) {
   if (!uuid || s.querySelector('.acts')) return; s.dataset.uuid = uuid; const text = () => s.querySelector('.md')?.innerText || '';
-  const a = el('div', 'acts'), c = btn('icon', null, () => { navigator.clipboard.writeText(s.raw || text()); c.classList.add('ok'); setTimeout(() => c.classList.remove('ok'), 1200); }, 'Chép câu trả lời'), b = btn('icon mk', null, () => { const l = marks[t.sid] ||= [], i = l.findIndex(m => m.uuid === uuid); i >= 0 ? l.splice(i, 1) : l.push({ uuid, text: text().replace(/\s+/g, ' ').slice(0, 120) }); if (!l.length) delete marks[t.sid]; nah.save({ marks }); show_(); }, 'Lưu câu trả lời');
+  const a = el('div', 'acts'), c = btn('icon', null, () => copyFrom(c, s.raw || text()), 'Chép câu trả lời'), b = btn('icon mk', null, () => { const l = marks[t.sid] ||= [], i = l.findIndex(m => m.uuid === uuid); i >= 0 ? l.splice(i, 1) : l.push({ uuid, text: text().replace(/\s+/g, ' ').slice(0, 120) }); if (!l.length) delete marks[t.sid]; nah.save({ marks }); show_(); }, 'Lưu câu trả lời');
   const show_ = () => { const on = !!(marks[t.sid] || []).find(m => m.uuid === uuid); b.setAttribute('aria-pressed', on); s.classList.toggle('marked', on); }; c.append(svg(CI.copy)); b.append(svg('M4.5 2.5h7v11L8 11l-3.5 2.5z')); a.append(c, b); s.append(a); show_();
 }
 function markList(t) {

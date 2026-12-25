@@ -32,12 +32,13 @@ function slim(m) {
 }
 
 module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
+  const accounts = require('./accounts')({ bundledCli, env });
   async function refreshUsage(c, force) {
     if (!force && Date.now() - (c.usageAt || 0) < 20000) return;
     c.usageAt = Date.now();
     try {
       const r = await c.q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
-      if (r.rate_limits) onUsage(r.rate_limits);
+      if (r.rate_limits) onUsage(r.rate_limits, `${c.wsl?.distro || ''}|${c.account}`);
     } catch {}                                 // API thử nghiệm: thiếu thì giữ số cũ
   }
   // 'summary' tính từ lượt trả lời gần nhất, không gọi thêm API
@@ -70,13 +71,13 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     if (!starting.has(o.id)) starting.set(o.id, begin(o).finally(() => starting.delete(o.id)));
     return starting.get(o.id);
   });
-  async function begin({ id, cwd, model, mode, effort, resume, forkAt, flags }) {
+  async function begin({ id, cwd, model, mode, effort, resume, forkAt, flags, account }) {
     if (chats.has(id)) return { ok: true };
     let query;
     try { ({ query } = await sdk()); }
     catch { return { error: 'Thiếu thư viện Claude Agent SDK. Mở Warp ở folder nahcenter, chạy "npm install" rồi mở lại Nah Center.' }; }
 
-    const w = wsl.parse(cwd);
+    const w = wsl.parse(cwd); let acc = {};
     let inWsl = {};
     if (w) {
       let p = await wsl.probe(w.distro);
@@ -84,9 +85,10 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
       if (!p) return { error: `Không gọi được WSL (${w.distro}). Thử mở ${w.distro} trong Warp một lần rồi quay lại.` };
       if (!p.bin) return { error: `Chưa có Claude Code trong WSL (${w.distro}).`, install: true };
       if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${w.dir} (${w.distro})` };
-      inWsl = { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: o => wsl.spawnClaude(w, p.bin, o) };
+      inWsl = { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: o => wsl.spawnClaude(w, p.bin, o, acc) };
     } else if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
-    const c = { id, cwd, wsl: w, queue: [], wake: null, asks: new Map(), closed: false, sid: forkAt ? null : resume, err: '' };
+    if (account) try { acc = accounts.vars(await accounts.dirOf(cwd, account)); } catch (e) { return { error: e.message }; }
+    const c = { id, cwd, account: account || '', wsl: w, queue: [], wake: null, asks: new Map(), closed: false, sid: forkAt ? null : resume, err: '' };
     async function* input() {
       while (!c.closed) {
         while (c.queue.length) yield c.queue.shift();
@@ -104,7 +106,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
         title: o.title, defaultToNo: !!o.defaultToNo, agent: !!o.agentID });
     });
     c.q = query({ prompt: input(), options: {
-      cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), CLAUDE_AGENT_SDK_CLIENT_APP: 'nahcenter/1.4' },
+      cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), ...(w ? {} : acc), CLAUDE_AGENT_SDK_CLIENT_APP: 'nahcenter/1.7' },
       ...(model && model !== 'default' ? { model } : {}), ...(effort ? { effort } : {}),
       ...inWsl, systemPrompt: { type: 'preset', preset: 'claude_code' }, tools: { type: 'preset', preset: 'claude_code' },
       stderr: d => { c.err = (c.err + String(d).replace(/\0/g, '')).slice(-1500); },
@@ -281,5 +283,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     return new Set(all.map(f => f.slice(f.lastIndexOf('/') + 1).trim()).filter(f => names.includes(f)));
   }
   require('./guides')({ ipcMain, filesOf });
-  return { findFile, filesOf, findNames, stopAll: () => { ram.stop(); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
+  ipcMain.handle('acct:status', (_, cwd, id) => accounts.status(cwd, id));
+  ipcMain.handle('acct:logout', (_, cwd, id) => accounts.logout(cwd, id));
+  return { accounts, findFile, filesOf, findNames, stopAll: () => { ram.stop(); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
 };

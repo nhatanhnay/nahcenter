@@ -73,6 +73,9 @@ const usageFile = () => path.join(app.getPath('userData'), 'usage.json');
 const claudeSettings = () => path.join(app.getPath('userData'), 'claude-settings.json');
 const slash = p => p.replace(/\\/g, '/');
 function readUsage() { try { return JSON.parse(fs.readFileSync(usageFile(), 'utf8')); } catch { return null; } }
+// usage theo từng tài khoản, khóa là "nơi|mã tài khoản"; file trên là của tài khoản mặc định phía Windows, do status line trong terminal ghi
+const usagesFile = () => path.join(app.getPath('userData'), 'usages.json');
+function readUsages() { let m = {}; try { m = JSON.parse(fs.readFileSync(usagesFile(), 'utf8')); } catch {} return m; }
 function setupUsage() {
   let own = {};
   try {
@@ -82,7 +85,7 @@ function setupUsage() {
   const command = `node "${slash(path.join(__dirname, 'usage-statusline.js'))}" "${slash(usageFile())}"`;
   fs.writeFileSync(claudeSettings(), JSON.stringify({ remoteControlAtStartup: loadState().remote !== false, statusLine: { ...own, type: 'command', command } }, null, 2));
   fs.unwatchFile(usageFile());
-  fs.watchFile(usageFile(), { interval: 2000 }, () => send('usage', readUsage()));
+  fs.watchFile(usageFile(), { interval: 2000 }, () => { const u = readUsage(); if (u) keepUsage('|', u); });
 }
 // Trong PowerShell, gõ "claude" như bình thường cũng được kèm file settings trên.
 // Lệnh con như "claude update" hay "claude mcp" được chuyển thẳng, không thêm gì.
@@ -200,7 +203,7 @@ ipcMain.handle('init', async () => {
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này
       claudeArgs: ['cmd', 'gitbash', 'default'].includes(id) ? `--settings "${slash(claudeSettings())}"` : '' })),
-    usage: readUsage(),
+    usages: readUsages(), accts: s.accts,
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
     add: await describe(pending.splice(0)),
@@ -273,11 +276,15 @@ ipcMain.on('code', (_, dir) => {
 });
 
 // số liệu lấy thẳng từ phiên chat, mới hơn số của status line nên ghi đè luôn
-function onUsage(r) {
+function keepUsage(key, u) {
+  const m = { ...readUsages(), [key]: u }; try { fs.writeFileSync(usagesFile(), JSON.stringify(m)); } catch {}
+  send('usage', key, u);
+}
+function onUsage(r, key) {
   const one = u => u && typeof u.utilization === 'number' ? { pct: u.utilization, reset: u.resets_at ? Date.parse(u.resets_at) / 1000 : 0, at: Date.now() } : undefined;
-  const old = readUsage() || {}, next = { five: one(r.five_hour) || old.five, week: one(r.seven_day) || old.week };
-  try { fs.writeFileSync(usageFile(), JSON.stringify(next)); } catch {}
-  send('usage', next);
+  const old = readUsages()[key] || {}, next = { five: one(r.five_hour) || old.five, week: one(r.seven_day) || old.week };
+  if (key === '|') try { fs.writeFileSync(usageFile(), JSON.stringify(next)); } catch {}
+  keepUsage(key, next);
 }
 const toasts = require('./toasts')({ getWin: () => win, enabled: () => loadState().notify !== false, go: id => { front(); send('goto', id); } });
 function front() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
@@ -352,13 +359,14 @@ ipcMain.handle('open-file', async (_, cwd, file, line) => {
   return true;
 });
 
-ipcMain.handle('pty:spawn', (_, { id, cwd, shellId, cols, rows, login }) => {
-  const w = wsl.parse(cwd), inner = w && (login ? wsl.loginArgs(w) : { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir] });
+ipcMain.handle('pty:spawn', async (_, { id, cwd, shellId, cols, rows, login, account }) => {
+  let acc = {}; if (account) try { acc = chats.accounts.vars(await chats.accounts.dirOf(cwd, account)); } catch (e) { return { error: e.message }; }
+  const w = wsl.parse(cwd), inner = w && (login ? wsl.loginArgs(w, acc) : { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir], env: wsl.passEnv(acc) });
   const cli = login && chats.bundledCli();
   const sh = inner ? { name: w.distro, ...inner } : cli ? { name: 'Đăng nhập', file: cli, args: ['auth', 'login'] } : shells.find(s => s.id === shellId) || shells[0];
   if (!sh) return { error: 'Không tìm thấy shell nào trên máy.' };
   if (!w && !isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
-  const env = { ...cleanEnv(), ...(inner?.env || {}), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
+  const env = { ...cleanEnv(), ...(w ? {} : acc), ...(inner?.env || {}), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
   env.NAH_CLAUDE_SETTINGS = claudeSettings();
   let p;
   try { p = pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd: w ? os.homedir() : cwd, env, cols, rows }); }

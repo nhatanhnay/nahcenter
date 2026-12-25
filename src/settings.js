@@ -33,13 +33,14 @@ addEventListener('wheel', e => {
   if (Math.abs(rolled) >= 80) { zoom(rolled < 0 ? 1 : -1); rolled = 0; }
 }, { capture: true, passive: false });
 function settingsMenu() {
-  const p = activeProject(), t = p && p.terms.find(x => x.kind === 'chat' && x.account), again = fn => () => { fn(); setTimeout(settingsMenu); }, sw = s => ({ check: s.label, on: s.on, flip: s.flip });
+  const p = activeProject(), again = fn => () => { fn(); setTimeout(settingsMenu); }, sw = s => ({ check: s.label, on: s.on, flip: s.flip });
   openMenu($('#gear'), [{ title: 'Cài đặt', sub: version ? `Nah Center ${version}` : '' },
     { step: 'Cỡ chữ', value: () => sizes.text, set: v => setSize('text', v), min: SIZE.text[1], max: SIZE.text[2] }, { step: 'Cỡ chữ code và terminal', value: () => sizes.mono, set: v => setSize('mono', v), min: SIZE.mono[1], max: SIZE.mono[2] }, null,
     { title: '', sub: 'Phiên mới bắt đầu ở chế độ' }, { chips: MODES.map(([v, n]) => [n, again(() => { newMode = v; nah.save({ newMode }); }), v === newMode]) },
     { title: '', sub: 'Khi bấm link web' }, { chips: [['ask', 'Hỏi'], ['app', 'Trong app'], ['web', 'Trình duyệt']].map(([v, n]) => [n, again(() => setLinks(v)), v === linkMode]) },
     null, ...Object.values(SWITCH).map(sw),
-    ...(p ? [null, ['Đổi tài khoản Claude', () => login(p), [t?.account?.email, p.wsl ? `WSL ${p.wsl}` : 'Windows'].filter(Boolean).join(', ')]] : [])]);
+    ...(p ? [null, { title: acctOf(p).email || (acctOf(p).key ? 'Đang dùng API key' : 'Chưa rõ tài khoản'), sub: ['Tài khoản của project ' + p.name, planName(acctOf(p).plan), p.wsl ? `WSL ${p.wsl}` : 'Windows'].filter(Boolean).join(', ') }, ['Đổi tài khoản…', () => acctMenu(p, $('#gear'))]] : [])]);
+  $('#menu .mh:last-of-type')?.classList.add('acct'); if (p && !acctOf(p).email) checkAccount(p, p.account || '').then(a => { if (a?.email && !$('#menu').hidden && $('#menu .mh.acct')) settingsMenu(); });
   $('#menu').classList.add('wide'); $('#menu').place();
 }
 $('#gear').onclick = settingsMenu;
@@ -71,3 +72,70 @@ function ramMenu() {
 }
 $('#ram').onclick = ramMenu;
 setInterval(() => { if (document.hasFocus() || Date.now() - ramAt > 28000) sampleAll(); }, 10000);      // không nhìn tới thì đo thưa hơn
+
+// ---------- tài khoản, chọn theo project ----------
+// accts: { nơi: [{ id, email, plan }] }; id '' là tài khoản mặc định, chung với VS Code và lệnh claude ở nơi đó
+let accts = {};
+const placeOf = p => p?.wsl || '', acctKey = p => `${placeOf(p)}|${p?.account || ''}`;
+const acctsAt = p => accts[placeOf(p)] ||= [{ id: '', email: '', plan: '' }];
+const acctOf = (p, id = p.account || '') => acctsAt(p).find(a => a.id === id) || acctsAt(p)[0];
+const planName = s => { s = (s || '').replace(/^claude\s+/i, ''); return s ? 'gói ' + s[0].toUpperCase() + s.slice(1) : ''; };
+const where_ = p => p.wsl ? `WSL ${p.wsl}` : 'Windows';
+function setAcct(p, id, info) {
+  const l = acctsAt(p), a = l.find(x => x.id === id); if (!a) l.push({ id, ...info }); else if (a.email === info.email && a.plan === info.plan && a.key === info.key) return; else Object.assign(a, info);
+  nah.save({ accts }); paintUsage();
+}
+// phiên vừa mở cho biết nó đang dùng tài khoản nào
+function sawAccount(p, r) { const id = p.account || ''; if (r?.email) setAcct(p, id, { email: r.email, plan: r.plan || acctOf(p, id).plan, key: false }); else if (!acctOf(p, id).email) checkAccount(p, id); }
+async function checkAccount(p, id) {
+  const r = await nah.acctStatus(p.path, id); if (!r) return null;
+  if (id === '' || acctsAt(p).some(a => a.id === id)) setAcct(p, id, { email: r.email, plan: r.plan, key: r.key }); return r;
+}
+function acctMenu(p, at) {
+  const now = p.account || '', cur = acctOf(p), all = acctsAt(p);
+  openMenu(at, [{ title: `Tài khoản cho project ${p.name}`, sub: `${where_(p)}. Mỗi project chọn riêng được.` },
+    ...all.map(a => [a.email || (a.key ? 'API key' : 'Chưa đăng nhập'), () => useAccount(p, a.id), [a.id ? '' : 'chung với VS Code', planName(a.plan)].filter(Boolean).join(', '), a.id === now]), null,
+    ['Thêm tài khoản khác…', () => login(p, [...crypto.getRandomValues(new Uint8Array(5))].map(x => (x % 36).toString(36)).join(''))],
+    [cur.email ? 'Đăng nhập lại tài khoản đang chọn' : 'Đăng nhập', () => login(p), now ? '' : 'Đổi luôn ở VS Code'],
+    ...(all.length > 1 ? [[`Dùng tài khoản đang chọn cho mọi project ${where_(p)}`, () => projects.filter(q => placeOf(q) === placeOf(p)).forEach(q => useAccount(q, now, true))]] : []),
+    ...(now ? [['Gỡ tài khoản đang chọn', () => dropAccount(p, now)]] : [])]);
+  $('#menu').classList.add('wide'); $('#menu').place();
+}
+function useAccount(p, id, quiet) {
+  if ((p.account || '') === id) return; p.account = id; save(); paintUsage(); relinked = quiet ? 1 : 0;
+  for (const t of p.terms) if (t.kind === 'chat' && (t.live || t.authFail)) { t.relink = true; relink(t); }
+  if (!p.terms.some(t => t.live || t.relink)) toast(`Project ${p.name} dùng ${acctOf(p).email || 'tài khoản mặc định'}`);
+}
+async function dropAccount(p, id) {
+  const a = acctOf(p, id), used = projects.filter(q => placeOf(q) === placeOf(p) && (q.account || '') === id);
+  if (!await nah.confirm(`Gỡ ${a.email || 'tài khoản này'}?`, `Đăng xuất tài khoản này khỏi Nah Center. ${used.length} project đang dùng nó sẽ quay về tài khoản mặc định. Lịch sử phiên vẫn còn.`, 'Gỡ')) return;
+  for (const q of used) useAccount(q, '', true); await nah.acctLogout(p.path, id);
+  accts[placeOf(p)] = acctsAt(p).filter(x => x.id !== id); delete usages[`${placeOf(p)}|${id}`]; nah.save({ accts }); paintUsage(); toast('Đã gỡ tài khoản.');
+}
+
+// ---------- đăng nhập ----------
+function login(p, id = p.account || '') { newTerm(p, { login: true, name: 'Đăng nhập', account: id }); }
+// Đăng nhập xong: tài khoản mới thì gán cho project này; đăng nhập lại thì nối lại mọi phiên đang dùng tài khoản đó.
+// Phiên đang chạy dở thì đợi xong lượt. Hội thoại giữ nguyên.
+let relinked = 0;
+async function loginDone(p, code, id = p.account || '') {
+  if (code) return toast('Chưa đăng nhập xong, vẫn dùng tài khoản cũ.');
+  const fresh = id && !acctsAt(p).some(a => a.id === id), r = await nah.acctStatus(p.path, id);
+  if (fresh) {
+    if (!r?.on) return toast('Chưa đăng nhập xong, vẫn dùng tài khoản cũ.');
+    const same = r.email && acctsAt(p).find(a => a.email === r.email); if (same) { nah.acctLogout(p.path, id); toast('Tài khoản này đã có sẵn trong danh sách.'); return useAccount(p, same.id); }
+    setAcct(p, id, { email: r.email, plan: r.plan, key: r.key }); return useAccount(p, id);
+  }
+  if (r) setAcct(p, id, { email: r.email, plan: r.plan, key: r.key });
+  delete usages[`${placeOf(p)}|${id}`]; paintUsage(); relinked = 0;
+  for (const t of terms.values()) {
+    const q = byId(t.pid); if (t.kind !== 'chat' || !q || placeOf(q) !== placeOf(p) || (q.account || '') !== id || !(t.live || t.authFail)) continue;
+    if (t.authFail) note(t, 'Đã đăng nhập. Gửi lại tin nhắn nhé.');
+    t.relink = true; relink(t);
+  }
+}
+async function relink(t) {
+  if (!t.relink || t.working || t.bgRun || t.asks.length) return;
+  t.relink = false; t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null;
+  if (await start_(t) && !relinked++) { const e = acctOf(byId(t.pid)).email; toast(e ? `Đang dùng tài khoản ${e}` : 'Đã nối lại phiên.'); }
+}

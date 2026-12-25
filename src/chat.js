@@ -12,6 +12,13 @@ const CI = {
   slash: 'M3 2.5h10a.5.5 0 01.5.5v10a.5.5 0 01-.5.5H3a.5.5 0 01-.5-.5V3a.5.5 0 01.5-.5zM9.6 5L6.4 11', up: 'M8 13V3.5M4 7l4-4 4 4', stop: 'M4.5 4.5h7v7h-7z', down: 'M4 6.5l4 4 4-4', copy: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7',
   remote: 'M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM5 11.2a4.5 4.5 0 010-6.4M11 4.8a4.5 4.5 0 010 6.4M3 13.2a7.3 7.3 0 010-10.4M13 2.8a7.3 7.3 0 010 10.4',
 };
+// chép xong thì icon đổi thành dấu tích xanh một lúc
+function copyFrom(b, text) {
+  navigator.clipboard.writeText(text).then(() => {
+    b.replaceChildren(svg('M3 8.5l3.4 3.4L13 5')); b.classList.add('ok'); clearTimeout(b.back);
+    b.back = setTimeout(() => { b.classList.remove('ok'); b.replaceChildren(svg(CI.copy)); }, 1500);
+  }, () => toast('Chưa chép được, thử lại nhé.'));
+}
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const btn = (cls, text, fn, title) => { const b = el('button', cls, text); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = fn; return b; };
 
@@ -32,7 +39,7 @@ function md(node, text) {
   for (const c of node.querySelectorAll('pre > code')) {
     const lang = /language-([\w+#-]+)/.exec(c.className)?.[1], raw = c.textContent;
     c.innerHTML = highlight(raw, lang);
-    const b = btn('icon copy', null, () => { navigator.clipboard.writeText(raw); b.classList.add('ok'); setTimeout(() => b.classList.remove('ok'), 1200); }, 'Chép đoạn này');
+    const b = btn('icon copy', null, () => copyFrom(b, raw), 'Chép đoạn này');
     b.append(svg(CI.copy)); c.parentNode.append(b);
   }
   swatches(node); findPaths(node);
@@ -371,7 +378,7 @@ function start_(t) {
   if (t.live) return Promise.resolve(true);
   return (t.starting ||= (async () => {
     const p = byId(t.pid);
-    const r = await nah.chatStart({ id: t.id, cwd: p.path, model: t.model, mode: t.mode, effort: t.effort, resume: t.sid || t.fork?.sid, forkAt: t.sid ? undefined : t.fork?.at, flags: { ...flags, ...(t.ultra ? { ultracode: true } : {}) } });
+    const r = await nah.chatStart({ id: t.id, cwd: p.path, model: t.model, mode: t.mode, effort: t.effort, account: p.account || '', resume: t.sid || t.fork?.sid, forkAt: t.sid ? undefined : t.fork?.at, flags: { ...flags, ...(t.ultra ? { ultracode: true } : {}) } });
     t.starting = null;
     if (!terms.has(t.id)) { nah.chatStop(t.id); return false; }
     if (r.error) {
@@ -381,7 +388,7 @@ function start_(t) {
         btn('ghost', 'Thử lại', () => { t.err.remove(); t.err = null; start_(t); }));
       return false;
     }
-    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.account = r.account; styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sampleAll, 800);
+    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.account = r.account; sawAccount(p, r.account); styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sampleAll, 800);
     if (r.models) { models = r.models; commands = r.commands; nah.save({ models, commands }); for (const q of terms.values()) if (q.kind === 'chat') footer(q); }
     if (r.mode && r.mode !== t.mode) { t.mode = r.mode; }
     footer(t);
@@ -727,25 +734,6 @@ async function setMode(t, v) {
   const r = await nah.chatMode(t.id, v); t.mode = r.mode || before; footer(t); save();
   if (r.error) note(t, `Không chuyển được chế độ: ${r.error}`, 'bad');
 }
-function login(p) { newTerm(p, { login: true, name: 'Đăng nhập' }); }
-// Đăng nhập xong: nối lại mọi phiên dùng chung chỗ đăng nhập đó (cùng một WSL, hoặc cùng Windows) để dùng tài khoản mới.
-// Phiên đang chạy dở thì đợi xong lượt. Hội thoại giữ nguyên.
-let relinked = 0;
-function loginDone(p, code) {
-  if (code) return toast('Chưa đăng nhập xong, vẫn dùng tài khoản cũ.');
-  usage = null; paintUsage(); relinked = 0;
-  for (const t of terms.values()) {
-    if (t.kind !== 'chat' || (byId(t.pid)?.wsl || '') !== (p.wsl || '') || !(t.live || t.authFail)) continue;
-    if (t.authFail) note(t, 'Đã đăng nhập. Gửi lại tin nhắn nhé.');
-    t.relink = true; relink(t);
-  }
-}
-async function relink(t) {
-  if (!t.relink || t.working || t.bgRun || t.asks.length) return;
-  t.relink = false; t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null;
-  if (await start_(t) && !relinked++) toast(t.account?.email ? `Đang dùng tài khoản ${t.account.email}` : 'Đã nối lại bằng tài khoản mới.');
-}
-
 // ---------- gợi ý @file và /lệnh ----------
 let acSeq = 0;
 async function suggest(t) {
