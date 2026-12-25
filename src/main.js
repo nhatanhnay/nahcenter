@@ -1,3 +1,4 @@
+const { T } = require('./i18n');
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -15,10 +16,12 @@ app.setPath('userData', DATA); app.setName('Nah Center');
 if (!fs.existsSync(path.join(DATA, 'state.json')) && fs.existsSync(path.join(OLD, 'state.json'))) try {
   fs.mkdirSync(DATA, { recursive: true });
   for (const f of ['usage.json', 'state.json']) if (fs.existsSync(path.join(OLD, f))) fs.copyFileSync(path.join(OLD, f), path.join(DATA, f));
-} catch (e) { console.error('dữ liệu cũ:', e.message); }
+} catch (e) { console.error(T('dữ liệu cũ:'), e.message); }
 // V8 ưu tiên ít RAM: đo được bớt khoảng 50 MB sau vài câu trả lời dài, vẽ một câu rất dài chậm thêm khoảng 20 ms
 app.commandLine.appendSwitch('js-flags', '--optimize-for-size');
 const stateFile = () => path.join(app.getPath('userData'), 'state.json');
+// ngôn ngữ: máy đã dùng từ trước thì giữ tiếng Việt, máy mới thì theo Windows. Đặt trước khi nạp các phần khác, vì có câu được dựng sẵn lúc nạp.
+{ const s = loadState(); if (!s.lang && !process.env.NAH_LANG) { s.lang = s.projects?.length || /^vi\b/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? 'vi' : 'en'; try { fs.mkdirSync(DATA, { recursive: true }); saveState({ lang: s.lang }); } catch {} } T.set(process.env.NAH_LANG || s.lang); }
 let win = null;
 let ready = false;
 let forceClose = false;
@@ -91,7 +94,7 @@ function setupUsage() {
 // Trong PowerShell, gõ "claude" như bình thường cũng được kèm file settings trên.
 // Lệnh con như "claude update" hay "claude mcp" được chuyển thẳng, không thêm gì.
 const PS_INIT = "function global:claude { $c = Get-Command claude -CommandType Application,ExternalScript -ErrorAction SilentlyContinue | Select-Object -First 1; "
-  + "if (-not $c) { Write-Error 'Không tìm thấy lệnh claude'; return }; $a = @($args); "
+  + T("if (-not $c) { Write-Error 'Không tìm thấy lệnh claude'; return }; $a = @($args); ")
   + "if ($a.Count -eq 0 -or $a[0] -notmatch '^[a-z][a-z-]*$') { $a = @('--settings', $env:NAH_CLAUDE_SETTINGS) + $a }; "
   + "if ($MyInvocation.ExpectingInput) { $input | & $c @a } else { & $c @a } }";
 
@@ -170,24 +173,24 @@ function createWindow() {
   win.on('close', e => {
     const st = loadState(), back = atWork > 0 && st.keep !== false && chats.bridge.background() && !(updating && update.install); keepRun = back;      // cài lại thư viện thì tiến trình nền cũng phải tắt
     if (!forceClose && (touched > 0 || (atWork > 0 && !(back && st.keepAsk === false)))) {
-      const lost = [touched && `${touched} terminal`, atWork && !back && `${atWork} phiên Claude`].filter(Boolean).join(' và ');
+      const lost = [touched && T`${touched} terminal`, atWork && !back && T`${atWork} phiên Claude`].filter(Boolean).join(T(' và '));
       if (back) {
         const r = dialog.showMessageBoxSync(win, {
-          type: 'question', buttons: ['Để chạy ngầm', 'Dừng hết rồi đóng', 'Ở lại'], defaultId: 0, cancelId: 2, noLink: true,
-          message: `Claude đang làm dở ở ${atWork} phiên`,
-          detail: `Để chạy ngầm thì Claude làm tiếp khi app đã tắt, mở lại Nah Center là thấy kết quả.${lost ? ` ${lost} đang có việc sẽ bị dừng.` : ''}`,
+          type: 'question', buttons: [T('Để chạy ngầm'), T('Dừng hết rồi đóng'), T('Ở lại')], defaultId: 0, cancelId: 2, noLink: true,
+          message: T`Claude đang làm dở ở ${atWork} phiên`,
+          detail: T`Để chạy ngầm thì Claude làm tiếp khi app đã tắt, mở lại Nah Center là thấy kết quả.${lost ? T` ${lost} đang có việc sẽ bị dừng.` : ''}`,
         });
         if (r === 2) { e.preventDefault(); updating = false; return; } keepRun = r === 0;
       } else if (dialog.showMessageBoxSync(win, {
-        type: 'question', buttons: ['Đóng', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true, message: 'Đóng Nah Center?',
-        detail: `${lost} đang có việc sẽ bị dừng. Danh sách project và các phiên Claude vẫn được giữ.`,
+        type: 'question', buttons: [T('Đóng'), T('Ở lại')], defaultId: 1, cancelId: 1, noLink: true, message: T('Đóng Nah Center?'),
+        detail: T`${lost} đang có việc sẽ bị dừng. Danh sách project và các phiên Claude vẫn được giữ.`,
       }) === 1) { e.preventDefault(); updating = false; return; }
     }
     saveState({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
   });
   win.on('closed', () => { win = null; killAll(); });
   // giao diện lỗi giữa chừng thì nạp lại, phiên đang chạy không bị ảnh hưởng
-  win.webContents.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit' || !win || Date.now() - lastCrash < 20000) return; lastCrash = Date.now(); console.error('giao diện dừng:', d.reason); setTimeout(() => win?.reload(), 300); });
+  win.webContents.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit' || !win || Date.now() - lastCrash < 20000) return; lastCrash = Date.now(); console.error(T('giao diện dừng:'), d.reason); setTimeout(() => win?.reload(), 300); });
 }
 let lastCrash = 0, left = null;
 const leave = () => left ||= chats.bridge.leave(keepRun);
@@ -260,29 +263,30 @@ ipcMain.handle('describe', (_, list) => describe(list));
 // chat thường: Claude Code luôn cần một folder để đứng, nên dùng riêng nah-chat trong folder home. File Claude tạo ra cũng nằm ở đó.
 ipcMain.handle('loose', async (_, distro) => {
   try {
-    const home = distro ? (await wsl.probe(distro))?.home : os.homedir(); if (!home) return { error: `Không gọi được WSL (${distro}).` };
+    const home = distro ? (await wsl.probe(distro))?.home : os.homedir(); if (!home) return { error: T`Không gọi được WSL (${distro}).` };
     const dir = distro ? wsl.toUnc(distro, home + '/nah-chat') : path.join(home, 'nah-chat'); await fs.promises.mkdir(dir, { recursive: true });
-    return { ...(await describe([dir]))[0], name: 'Trò chuyện', loose: true };
-  } catch (e) { return { error: `Không tạo được folder nah-chat: ${e.message}` }; }
+    return { ...(await describe([dir]))[0], name: T('Trò chuyện'), loose: true };
+  } catch (e) { return { error: T`Không tạo được folder nah-chat: ${e.message}` }; }
 });
 ipcMain.handle('branches', (_, list) => Promise.all(list.map(branchOf)));
 ipcMain.handle('pick', async (_, distro) => {
   const at = distro ? { defaultPath: wsl.toUnc(distro, (await wsl.probe(distro))?.home || '/home') } : {};
   const r = await dialog.showOpenDialog(win, {
-    ...at, title: 'Chọn một hoặc nhiều folder project', buttonLabel: 'Thêm',
+    ...at, title: T('Chọn một hoặc nhiều folder project'), buttonLabel: T('Thêm'),
     properties: ['openDirectory', 'multiSelections'],
   });
   return r.canceled ? [] : describe(r.filePaths);
 });
 ipcMain.handle('confirm', async (_, message, detail, ok) => {
   const r = await dialog.showMessageBox(win, {
-    type: 'question', buttons: [ok, 'Hủy'], defaultId: 1, cancelId: 1, noLink: true, message, detail,
+    type: 'question', buttons: [ok, T('Hủy')], defaultId: 1, cancelId: 1, noLink: true, message, detail,
   });
   return r.response === 0;
 });
+ipcMain.on('lang', e => { e.returnValue = T.lang(); });
 ipcMain.on('save', (_, patch) => {
-  saveState(patch); if ('remote' in patch) try { setupUsage(); } catch {}
-  if (patch.notify) toasts.show({ id: 'thu', title: 'Thông báo đã bật', body: 'Khi bạn ở app khác, Nah Center báo ở đây lúc một phiên cần bạn hoặc vừa xong.', test: true });
+  saveState(patch); if (patch.lang && patch.lang !== T.lang()) { T.set(patch.lang); chats.bridge.lang(); win?.reload(); return; } if ('remote' in patch) try { setupUsage(); } catch {}
+  if (patch.notify) toasts.show({ id: 'thu', title: T('Thông báo đã bật'), body: T('Khi bạn ở app khác, Nah Center báo ở đây lúc một phiên cần bạn hoặc vừa xong.'), test: true });
   else if (patch.notify === false) toasts.clearAll();
 });
 ipcMain.on('touched', (_, n, work) => { touched = n; atWork = work || 0; });
@@ -376,7 +380,7 @@ async function serveFile(req) {
 const TEXT_MAX = 2e6;
 ipcMain.handle('view', async (_, cwd, file) => {
   const f = await locate(cwd, file);
-  if (!f) { const d = await here(cwd, file); return await isDirA(d.full) ? { dir: d.full } : { error: `Không tìm thấy file ${file}` }; }
+  if (!f) { const d = await here(cwd, file); return await isDirA(d.full) ? { dir: d.full } : { error: T`Không tìm thấy file ${file}` }; }
   const st = await fs.promises.stat(f.full), kind = kindOf(f.full), r = { file: f.inner || f.full, size: st.size, mtime: st.mtimeMs, kind: kind || 'text', open: OUT.has(extOf(f.full)) };
   if (['image', 'video', 'audio', 'pdf', 'page'].includes(kind)) r.url = pass(f.full, kind === 'page');
   if (!kind || kind === 'page' || kind === 'doc') {
@@ -411,13 +415,13 @@ ipcMain.handle('acct:cmd', async (_, place, shellId) => {
 ipcMain.handle('pty:spawn', (_, { id, cwd, shellId, cols, rows }) => {
   const w = wsl.parse(cwd), inner = w && { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir] };
   const sh = inner ? { name: w.distro, ...inner } : shells.find(s => s.id === shellId) || shells[0];
-  if (!sh) return { error: 'Không tìm thấy shell nào trên máy.' };
-  if (!w && !isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
+  if (!sh) return { error: T('Không tìm thấy shell nào trên máy.') };
+  if (!w && !isDir(cwd)) return { error: T`Folder không còn ở đây: ${cwd}` };
   const env = { ...cleanEnv(), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
   env.NAH_CLAUDE_SETTINGS = claudeSettings();
   let p;
   try { p = pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd: w ? os.homedir() : cwd, env, cols, rows }); }
-  catch (e) { return { error: `Không mở được ${sh.name}: ${e.message}` }; }
+  catch (e) { return { error: T`Không mở được ${sh.name}: ${e.message}` }; }
   p.distro = w?.distro || ''; ptys.set(id, p);
   let buf = '', timer = null;
   const flush = () => { timer = null; const d = buf; buf = ''; if (d) send('pty:data', id, d); };

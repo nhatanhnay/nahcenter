@@ -1,4 +1,5 @@
 // Nối app với tiến trình nền (host.js). Không mở được tiến trình nền thì chạy Claude ngay trong app như trước, chỉ là tắt app thì phiên dừng.
+const { T } = require('./i18n');
 const net = require('net'), fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const host = require('./host');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -10,16 +11,16 @@ module.exports = function bridge({ data, env, version, onEvent, onUsage }) {
   function dial(h, peek) {
     return new Promise(ok => {
       const sock = net.connect(h.pipe), wait = new Map(); let n = 0, up = false; const t = setTimeout(() => sock.destroy(), 4000);
-      const c = { pid: h.pid, sock, call: (call, args = []) => new Promise((yes, no) => { if (sock.destroyed) return no(new Error('mất nối')); wait.set(++n, { yes, no }); sock.write(JSON.stringify({ n, call, args }) + '\n'); }) };
-      sock.on('connect', () => sock.write(JSON.stringify({ token: h.token, peek }) + '\n')); sock.on('error', () => {});
+      const c = { pid: h.pid, sock, call: (call, args = []) => new Promise((yes, no) => { if (sock.destroyed) return no(new Error(T('mất nối'))); wait.set(++n, { yes, no }); sock.write(JSON.stringify({ n, call, args }) + '\n'); }) };
+      sock.on('connect', () => sock.write(JSON.stringify({ token: h.token, peek, lang: T.lang() }) + '\n')); sock.on('error', () => {});
       host.lines(sock, m => {
         if (m.hi) { up = true; clearTimeout(t); c.proto = m.proto; return ok(c); }
         if (m.ev) return event(m.ev, ...m.args);
         const w = wait.get(m.n); if (!w) return; wait.delete(m.n); 'no' in m ? w.no(new Error(m.no)) : w.yes(m.ok);
       });
       sock.on('close', () => {
-        clearTimeout(t); if (!up) return ok(null); for (const w of wait.values()) w.no(new Error('mất nối')); wait.clear();
-        if (conn === c) { conn = null; if (!c.bye) for (const id of [...mine]) event('chat:end', id, 'Tiến trình nền của Nah Center vừa tắt. Gửi tin nhắn để tiếp tục.'); }
+        clearTimeout(t); if (!up) return ok(null); for (const w of wait.values()) w.no(new Error(T('mất nối'))); wait.clear();
+        if (conn === c) { conn = null; if (!c.bye) for (const id of [...mine]) event('chat:end', id, T('Tiến trình nền của Nah Center vừa tắt. Gửi tin nhắn để tiếp tục.')); }
       });
     });
   }
@@ -51,7 +52,7 @@ module.exports = function bridge({ data, env, version, onEvent, onUsage }) {
   }
   async function call(name, args) {
     if (name === 'chat:stop') { mine.delete(args[0]); if (!conn && !local) return; }
-    if (name === 'chat:start') { if (args[0].resume && await inOld(args[0].resume)) return { error: 'Phiên này đang chạy nốt bằng bản Nah Center trước. Đợi nó xong rồi bấm Thử lại.', old: true }; mine.add(args[0].id); }
+    if (name === 'chat:start') { if (args[0].resume && await inOld(args[0].resume)) return { error: T('Phiên này đang chạy nốt bằng bản Nah Center trước. Đợi nó xong rồi bấm Thử lại.'), old: true }; mine.add(args[0].id); }
     try { return await (await get()).call(name, args); }
     catch (e) { if (/^chat:(start|send)$/.test(name)) return name === 'chat:send' ? false : { error: e.message }; return name === 'chat:history' ? { error: e.message, messages: [] } : /^chat:(sessions|pics|mcp)$/.test(name) ? [] : { error: e.message }; }
   }
@@ -61,6 +62,7 @@ module.exports = function bridge({ data, env, version, onEvent, onUsage }) {
     async live() { mine.clear(); if (!conn && !local) { const h = read(); if (!h || process.env.NAH_LOCAL) return []; if (h.proto !== host.PROTO) return []; const c = await dial(h); if (!c) { fs.rmSync(host.info(data), { force: true }); return []; } conn = c; wasPid = c.pid; } return (await get()).call('host:loose').catch(() => []); },
     done() { try { const l = JSON.parse(fs.readFileSync(host.done(data), 'utf8')); fs.rmSync(host.done(data), { force: true }); return l; } catch { return []; } },
     chats: async () => conn || local ? (conn || local).call('host:chats').catch(() => []) : [],
+    lang: () => { conn?.call('host:lang', [T.lang()]).catch(() => {}); },
     pid: () => conn?.pid || 0, background: () => !!conn,
     // tắt app. keep: phiên đang dở chạy tiếp ngầm; không thì dừng hết
     async leave(keep) { if (local) { local.eng.stopAll(); return; } if (!conn) return; const c = conn; c.bye = true; if (!keep) await Promise.race([c.call('host:stop').catch(() => {}), sleep(1500)]); conn = null; c.sock.end(); },

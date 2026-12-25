@@ -1,6 +1,7 @@
 'use strict';
 // CPU, ổ đĩa và card của cả máy, 2 giây một số. Chỉ đo khi cửa sổ đang hiện.
 // CPU đọc thẳng từ hệ thống. Ổ đĩa và card mỗi thứ một tiến trình nhỏ in số liên tục, nhẹ hơn nhiều so với cứ 2 giây lại mở một cái mới.
+const { T } = require('./i18n');
 const os = require('os'), fs = require('fs'), { spawn } = require('child_process');
 const WIN = process.platform === 'win32', EVERY = 2;
 const kids = new Map(), again = new Map();      // tên: tiến trình đang chạy, và lúc được thử lại
@@ -28,7 +29,7 @@ function perfReader() {
     cols.forEach((c, i) => {
       const x = parseFloat(v[i]), m = /PhysicalDisk\(([^)]*)\)\\(.+)$/i.exec(c); if (!m || !(x >= 0)) return;
       if (/read/i.test(m[2])) read = x; else if (/write/i.test(m[2])) write = x;
-      else { const d = { name: m[1].replace(/^\d+\s*/, '') || 'ổ ' + m[1], busy: Math.max(0, Math.min(100, 100 - x)) }; if (/^_total$/i.test(m[1])) all = d; else if (!top || d.busy > top.busy) top = d; }
+      else { const d = { name: m[1].replace(/^\d+\s*/, '') || T`ổ ${m[1]}`, busy: Math.max(0, Math.min(100, 100 - x)) }; if (/^_total$/i.test(m[1])) all = d; else if (!top || d.busy > top.busy) top = d; }
     });
     top ||= all && { ...all, name: '' }; return top && { ...top, read, write };      // ổ bận nhất, như Task Manager xếp từng ổ
   };

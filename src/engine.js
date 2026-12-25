@@ -1,5 +1,6 @@
 // Phần chạy Claude: mỗi phiên là một tiến trình Claude Code do Agent SDK mở, dùng chung đăng nhập, cài đặt và lịch sử với Claude Code trên máy (~/.claude).
 // File này không dùng gì của Electron, vì nó thường chạy trong tiến trình nền riêng (host.js) để phiên sống tiếp khi app đã tắt.
+const { T } = require('./i18n');
 const path = require('path');
 const fs = require('fs');
 const wsl = require('./wsl');
@@ -98,7 +99,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
   // Remote Control: phiên hiện trong claude.ai/code và app Claude trên điện thoại.
   // SDK có hàm này nhưng chưa ghi trong tài liệu, nên lỗi ở đây không được làm hỏng phiên.
   async function remote(c, on, name) {
-    if (!c?.q.enableRemoteControl) return { state: 'failed', detail: 'Bản Claude Code này chưa hỗ trợ.' };
+    if (!c?.q.enableRemoteControl) return { state: 'failed', detail: T('Bản Claude Code này chưa hỗ trợ.') };
     try {
       const r = await c.q.enableRemoteControl(on, name || undefined);
       const url = (JSON.stringify(r || {}).match(/https:\/\/claude\.ai\/code\/[^"\\]*/g) || []).find(u => /session/.test(u));
@@ -117,18 +118,18 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
     const old = resume && !forkAt && [...chats.values()].find(c => c.sid === resume && !c.seen && c.init); if (old) return adopt(old, id);      // đang chạy dở từ trước: nối vào, không mở thêm phiên thứ hai
     let query;
     try { ({ query } = await sdk()); }
-    catch { return { error: 'Thiếu thư viện Claude Agent SDK. Mở terminal ở folder nahcenter, chạy "npm install" rồi mở lại Nah Center.' }; }
+    catch { return { error: T('Thiếu thư viện Claude Agent SDK. Mở terminal ở folder nahcenter, chạy "npm install" rồi mở lại Nah Center.') }; }
 
     const w = wsl.parse(cwd);
     let inWsl = {};
     if (w) {
       let p = await wsl.probe(w.distro);
       if (p && !p.bin) p = await wsl.probe(w.distro, true);      // có thể vừa mới cài xong
-      if (!p) return { error: `Không gọi được WSL (${w.distro}). Thử mở ${w.distro} trong terminal một lần rồi quay lại.` };
-      if (!p.bin) return { error: `Chưa có Claude Code trong WSL (${w.distro}).`, install: true };
-      if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${w.dir} (${w.distro})` };
+      if (!p) return { error: T`Không gọi được WSL (${w.distro}). Thử mở ${w.distro} trong terminal một lần rồi quay lại.` };
+      if (!p.bin) return { error: T`Chưa có Claude Code trong WSL (${w.distro}).`, install: true };
+      if (!await isDir(cwd)) return { error: T`Folder không còn ở đây: ${w.dir} (${w.distro})` };
       inWsl = { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: o => wsl.spawnClaude(w, p.bin, o) };
-    } else if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
+    } else if (!await isDir(cwd)) return { error: T`Folder không còn ở đây: ${cwd}` };
     const c = { id, cwd, wsl: w, queue: [], wake: null, asks: new Map(), closed: false, sid: forkAt ? null : resume, err: '', seen: true, turn: false, since: 0, bg: 0, tail: [], stream: [], sealed: 0, tasks: new Map(), queued: new Set(), began: new Map(), ultra: flags?.ultracode };
     async function* input() {
       while (!c.closed) {
@@ -168,7 +169,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       if (chats.get(c.id) === c) { clearTimeout(c.off); chats.delete(c.id); if (c.away) onIdle({ sid: c.sid, cwd: c.cwd, at: Date.now(), bad: true, text: error }); send('chat:end', c.id, error); }
     })();
     try {
-      const init = await Promise.race([c.q.initializationResult(), new Promise((_, no) => setTimeout(no, 60000, new Error('Claude Code không phản hồi sau 60 giây.')))]);
+      const init = await Promise.race([c.q.initializationResult(), new Promise((_, no) => setTimeout(no, 60000, new Error(T('Claude Code không phản hồi sau 60 giây.'))))]);
       c.pid = Number(init.pid) || 0;
       // luôn đặt rõ, vì Claude Code tự có chế độ mặc định riêng; không được (gói hay model chưa hỗ trợ) thì về hỏi trước
       const ask = await setMode(c, mode || 'default'), real = ask.mode || (await setMode(c, 'default')).mode || 'default';
@@ -224,7 +225,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
     try { await chats.get(id)?.q.applyFlagSettings({ effortLevel }); return {}; } catch (e) { return { error: e.message }; }
   });
   handle('chat:stop', (id) => stop(id));
-  const tell = f => async (id, ...a) => { const c = chats.get(id); if (!c) return { error: 'Phiên chưa chạy.' }; try { return await f(c, ...a) ?? {}; } catch (e) { return { error: e.message }; } };
+  const tell = f => async (id, ...a) => { const c = chats.get(id); if (!c) return { error: T('Phiên chưa chạy.') }; try { return await f(c, ...a) ?? {}; } catch (e) { return { error: e.message }; } };
   handle('chat:flags', tell((c, s) => { if ('ultracode' in s) c.ultra = s.ultracode; return c.q.applyFlagSettings(s); }));
   handle('chat:state', tell(async c => (await c.q.getSettings()).applied));
   handle('chat:rewind', tell((c, uuid, dryRun) => c.q.rewindFiles(uuid, { dryRun })));
@@ -249,7 +250,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       const { getSessionMessages } = await sdk();
       const w = wsl.parse(cwd);
       const all = (await getSessionMessages(sid, w ? { sessionStore: await wsl.store(w) } : { dir: cwd })).filter(m => !m.parent_tool_use_id);
-      const end = before ? all.findIndex(m => m.uuid === before) : all.length; if (end < 0) return { error: 'Không tìm thấy chỗ nối.', messages: [] };
+      const end = before ? all.findIndex(m => m.uuid === before) : all.length; if (end < 0) return { error: T('Không tìm thấy chỗ nối.'), messages: [] };
       let from = full ? 0 : Math.max(0, end - 400);
       for (let i = from; i > Math.max(0, from - 200); i--) if (asked(all[i])) { from = i; break; }      // cắt ở một tin bạn nhắn, để không lệnh nào lìa khỏi kết quả của nó
       return { cut: from, messages: all.slice(from, end).map(({ type, uuid, message, origin, is_meta }) => ({ type, uuid, message: light(message), origin, is_meta })) };

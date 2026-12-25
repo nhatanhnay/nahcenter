@@ -2,7 +2,7 @@
 // Bấm link: hỏi mở ở đâu. Và tab trang web ngay trong project (tiện xem localhost).
 // Trang chạy trong tiến trình riêng, không chạm được vào app; main.js giữ phần chặn.
 const WI = { back: 'M10 3L5 8l5 5', fwd: 'M6 3l5 5-5 5', reload: 'M12.8 8.6A4.9 4.9 0 118 3.1c1.7 0 3.1.8 4 2M12.6 2.4v3h-3', out: 'M9.5 3H13v3.5M13 3L7.5 8.5M11 9.5V13H3V5h3.5' };
-const LINKS = { ask: 'Hỏi mỗi lần', app: 'Mở trong Nah Center', web: 'Mở bằng trình duyệt' };
+const LINKS = { ask: T('Hỏi mỗi lần'), app: T('Mở trong Nah Center'), web: T('Mở bằng trình duyệt') };
 let linkMode = 'ask';
 function setLinks(v) { linkMode = v; nah.save({ links: v }); }
 
@@ -12,13 +12,13 @@ function openLink(p, url, e, ask) {
   const go = v => v === 'app' ? openWeb(p, url) : nah.openUrl(url);
   if (!ask && linkMode !== 'ask') return go(linkMode);
   let keep = linkMode !== 'ask';
-  const pick = v => () => { if (keep ? linkMode !== v : linkMode !== 'ask') { setLinks(keep ? v : 'ask'); if (keep) toast('Đã nhớ. Đổi lại ở nút /, mục "Khi bấm link".'); } go(v); };
+  const pick = v => () => { if (keep ? linkMode !== v : linkMode !== 'ask') { setLinks(keep ? v : 'ask'); if (keep) toast(T('Đã nhớ. Đổi lại ở nút /, mục "Khi bấm link".')); } go(v); };
   const at = { getBoundingClientRect: () => ({ left: e.clientX, top: e.clientY - 4, bottom: e.clientY + 6 }) };
-  openMenu(at, [{ title: nice(url) }, [LINKS.app, pick('app')], [LINKS.web, pick('web')], ['Chép link', () => navigator.clipboard.writeText(url)],
-    null, { check: 'Lần sau làm luôn, không hỏi', on: () => keep, flip: v => { keep = v; } }]);
+  openMenu(at, [{ title: nice(url) }, [LINKS.app, pick('app')], [LINKS.web, pick('web')], [T('Chép link'), () => navigator.clipboard.writeText(url)],
+    null, { check: T('Lần sau làm luôn, không hỏi'), on: () => keep, flip: v => { keep = v; } }]);
 }
 function linkMenu(t) {
-  openMenu(t.bSlash, [{ title: 'Khi bấm link', sub: 'Chuột phải vào link thì luôn được chọn' }, ...Object.entries(LINKS).map(([v, n]) => [n, () => setLinks(v), '', v === linkMode])]);
+  openMenu(t.bSlash, [{ title: T('Khi bấm link'), sub: T('Chuột phải vào link thì luôn được chọn') }, ...Object.entries(LINKS).map(([v, n]) => [n, () => setLinks(v), '', v === linkMode])]);
 }
 
 function openWeb(p, url) {
@@ -32,19 +32,19 @@ function newWeb(p, url) {
   const host = el('div', 'host web'), bar = el('div', 'wbar'), addr = el('input', 'say'), spot = el('div', 'wspot'), wv = document.createElement('webview');
   const t = { id: 'w' + nextId++, kind: 'web', pid: p.id, host, spot, wv, url, status: 'idle', name: nice(url).split('/')[0], title: '', line: '', used: false };
   const ib = (d, title, fn) => { const b = btn('icon', null, fn, title); b.append(svg(d)); return b; };
-  const back = ib(WI.back, 'Trang trước (Alt+←)', () => wv.goBack()), fwd = ib(WI.fwd, 'Trang sau (Alt+→)', () => wv.goForward());
-  const load = ib(WI.reload, 'Tải lại (Ctrl+R)', () => t.busy ? wv.stop() : again());
-  addr.value = url; addr.spellcheck = false; addr.setAttribute('aria-label', 'Địa chỉ');
+  const back = ib(WI.back, T('Trang trước (Alt+←)'), () => wv.goBack()), fwd = ib(WI.fwd, T('Trang sau (Alt+→)'), () => wv.goForward());
+  const load = ib(WI.reload, T('Tải lại (Ctrl+R)'), () => t.busy ? wv.stop() : again());
+  addr.value = url; addr.spellcheck = false; addr.setAttribute('aria-label', T('Địa chỉ'));
   bar.append(back, fwd, load, addr, ib(WI.out, LINKS.web, () => nah.openUrl(t.url))); host.append(bar, spot);
   // webview gỡ khỏi trang là tải lại từ đầu, nên nó nằm ở lớp riêng và chỉ xếp chồng đúng lên chỗ trống của tab
   wv.setAttribute('partition', 'persist:web'); wv.setAttribute('allowpopups', ''); wv.className = 'off'; wv.src = url; $('#webs').append(wv);
   webSizer.observe(spot);
 
-  const state = () => { let b = false, f = false; try { b = wv.canGoBack(); f = wv.canGoForward(); } catch {} back.disabled = !b; fwd.disabled = !f; load.replaceChildren(svg(t.busy ? ICON.x : WI.reload)); load.title = t.busy ? 'Dừng tải' : 'Tải lại (Ctrl+R)'; };
+  const state = () => { let b = false, f = false; try { b = wv.canGoBack(); f = wv.canGoForward(); } catch {} back.disabled = !b; fwd.disabled = !f; load.replaceChildren(svg(t.busy ? ICON.x : WI.reload)); load.title = t.busy ? T('Dừng tải') : T('Tải lại (Ctrl+R)'); };
   const at = u => { t.url = u; if (document.activeElement !== addr) addr.value = u; state(); };
   const again = () => { if (t.fail) { t.fail = ''; spot.replaceChildren(); placeWebs(); wv.loadURL(t.url).catch(() => {}); } else wv.reload(); };
   const fail = (text, code) => {
-    t.fail = text; const b = el('div', 'empty'), go = btn('primary', 'Thử lại', again), out = btn('ghost', LINKS.web, () => nah.openUrl(t.url));
+    t.fail = text; const b = el('div', 'empty'), go = btn('primary', T('Thử lại'), again), out = btn('ghost', LINKS.web, () => nah.openUrl(t.url));
     const row = el('div', 'wrow'); row.append(go, out); b.append(el('h1', '', text), el('p', '', nice(t.url) + (code ? ` (${code})` : '')), row); spot.replaceChildren(b); placeWebs();
   };
   wv.addEventListener('did-start-loading', () => { t.busy = true; state(); });
@@ -55,15 +55,15 @@ function newWeb(p, url) {
   wv.addEventListener('did-fail-load', e => {
     if (!e.isMainFrame || e.errorCode === -3) return;                 // -3: tự hủy vì chuyển sang trang khác
     if (e.validatedURL) at(e.validatedURL);
-    fail(e.errorCode === -102 ? 'Chưa có gì chạy ở địa chỉ này' : e.errorCode === -105 ? 'Không tìm thấy địa chỉ này' : e.errorCode === -106 ? 'Đang mất mạng' : 'Không mở được trang', e.errorDescription);
+    fail(e.errorCode === -102 ? T('Chưa có gì chạy ở địa chỉ này') : e.errorCode === -105 ? T('Không tìm thấy địa chỉ này') : e.errorCode === -106 ? T('Đang mất mạng') : T('Không mở được trang'), e.errorDescription);
   });
-  wv.addEventListener('render-process-gone', () => fail('Trang này vừa bị dừng'));
+  wv.addEventListener('render-process-gone', () => fail(T('Trang này vừa bị dừng')));
   wv.addEventListener('focus', () => closeMenu());
   addr.onfocus = () => addr.select();
   addr.onkeydown = e => {
     if (e.key === 'Escape') { addr.value = t.url; wv.focus(); }
     if (e.key !== 'Enter' || e.isComposing) return;
-    const u = webUrl(addr.value); if (!u) return toast('Địa chỉ này chưa đúng.');
+    const u = webUrl(addr.value); if (!u) return toast(T('Địa chỉ này chưa đúng.'));
     t.url = u; if (t.fail) again(); else wv.loadURL(u).catch(() => {}); wv.focus();
   };
   t.addr = addr; t.again = again; t.focus = () => t.fail ? addr.focus() : wv.focus(); t.gone = () => { webSizer.unobserve(spot); wv.remove(); };

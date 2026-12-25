@@ -1,5 +1,6 @@
 // Các file hướng dẫn Claude Code đọc: CLAUDE.md, rules, skills... Liệt kê, đọc và ghi.
 // Quy tắc file nào được đọc lúc nào: https://code.claude.com/docs/en/memory
+const { T } = require('./i18n');
 const path = require('path');
 const os = require('os');
 const fsp = require('fs').promises;
@@ -53,29 +54,29 @@ module.exports = function guides({ ipcMain, filesOf }) {
     for (let d = P.dirname(root); d !== P.dirname(d); d = P.dirname(d)) for (const n of ['CLAUDE.md', 'CLAUDE.local.md']) { const f = P.join(d, n); if (await has(f)) start.push(f); }
     const agents = P.join(root, 'AGENTS.md'), hasAgents = names.has('AGENTS.md');
     if (!start.length && hasAgents) start.push(agents);
-    if (!start.includes(main[0]) && !start.includes(main[1])) add('start', main[0], 'chưa có, bấm để tạo', true);
-    for (const f of start) add('start', f, f === main[2] ? 'chỉ mình bạn' : inside(P, root, f) ? '' : 'từ folder cha');
+    if (!start.includes(main[0]) && !start.includes(main[1])) add('start', main[0], T('chưa có, bấm để tạo'), true);
+    for (const f of start) add('start', f, f === main[2] ? T('chỉ mình bạn') : inside(P, root, f) ? '' : T('từ folder cha'));
     const user = W.claude ? P.join(W.claude, 'CLAUDE.md') : null, imp = new Map();
     for (const f of [...start, ...(user ? [user] : [])]) await imports(W, f, imp);
-    for (const [f, by] of imp) if (!by.startsWith(W.claude || '\0')) add('start', f, `gọi từ ${P.basename(by)}`);
+    for (const [f, by] of imp) if (!by.startsWith(W.claude || '\0')) add('start', f, T`gọi từ ${P.basename(by)}`);
     const scoped = async f => /^---[\s\S]*?^paths\s*:/m.test((await text(W, f) || '').slice(0, 3000));
-    for (const f of await mdIn(W, P.join(root, '.claude', 'rules'))) await scoped(f) ? add('need', f, 'khi đụng tới đúng loại file') : add('start', f);
+    for (const f of await mdIn(W, P.join(root, '.claude', 'rules'))) await scoped(f) ? add('need', f, T('khi đụng tới đúng loại file')) : add('start', f);
     // 2. đọc khi cần
     const files = await filesOf(cwd);
-    for (const f of files) if (/(^|\/)(CLAUDE(\.local)?|AGENTS)\.md$/.test(f) && f.includes('/') && !f.startsWith('.claude/')) add('need', P.join(root, f), 'khi làm việc trong folder này');
-    for (const [d, n] of [['skills', 'skill'], ['agents', 'agent'], ['commands', 'lệnh']]) for (const f of await mdIn(W, P.join(root, '.claude', d))) if (d !== 'skills' || P.basename(f) === 'SKILL.md') add('need', f, n);
+    for (const f of files) if (/(^|\/)(CLAUDE(\.local)?|AGENTS)\.md$/.test(f) && f.includes('/') && !f.startsWith('.claude/')) add('need', P.join(root, f), T('khi làm việc trong folder này'));
+    for (const [d, n] of [['skills', 'skill'], ['agents', 'agent'], ['commands', T('lệnh')]]) for (const f of await mdIn(W, P.join(root, '.claude', d))) if (d !== 'skills' || P.basename(f) === 'SKILL.md') add('need', f, n);
     // 3. dùng chung
-    if (user) { const u = await has(user); add('user', user, u ? '' : 'chưa có, bấm để tạo', !u); for (const [f, by] of imp) add('user', f, `gọi từ ${P.basename(by)}`); }
+    if (user) { const u = await has(user); add('user', user, u ? '' : T('chưa có, bấm để tạo'), !u); for (const [f, by] of imp) add('user', f, T`gọi từ ${P.basename(by)}`); }
     if (W.claude) {
       for (const f of await mdIn(W, P.join(W.claude, 'rules'))) add('user', f);
-      for (const f of await mdIn(W, P.join(W.claude, 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'), 'memory'), 1)) add('user', f, 'Claude tự ghi nhớ cho project này');
+      for (const f of await mdIn(W, P.join(W.claude, 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'), 'memory'), 1)) add('user', f, T('Claude tự ghi nhớ cho project này'));
     }
     // cài đặt JSON: quyền, hook, MCP
-    for (const [f, n] of [[P.join(root, '.claude', 'settings.local.json'), 'chỉ mình bạn'], [P.join(root, '.claude', 'settings.json'), 'chung cho project'], [P.join(root, '.mcp.json'), 'MCP server'], ...(W.claude ? [[P.join(W.claude, 'settings.json'), 'mọi project']] : [])]) { const u = await has(f); add('conf', f, u ? n : `${n}, chưa có`, !u); }
+    for (const [f, n] of [[P.join(root, '.claude', 'settings.local.json'), T('chỉ mình bạn')], [P.join(root, '.claude', 'settings.json'), T('chung cho project')], [P.join(root, '.mcp.json'), 'MCP server'], ...(W.claude ? [[P.join(W.claude, 'settings.json'), T('mọi project')]] : [])]) { const u = await has(f); add('conf', f, u ? n : T`${n}, chưa có`, !u); }
     // 4. .md khác
     for (const f of files.filter(f => /\.md$/i.test(f) && !f.startsWith('.claude/')).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)).slice(0, 60)) {
       const full = P.join(root, f), b = P.basename(f);
-      add('other', full, /^claude(\.local)?\.md$/i.test(b) && !/^CLAUDE(\.local)?\.md$/.test(b) ? 'cần đổi tên thành CLAUDE.md để được đọc' : f === 'AGENTS.md' ? 'bị bỏ qua vì đã có CLAUDE.md' : '');
+      add('other', full, /^claude(\.local)?\.md$/i.test(b) && !/^CLAUDE(\.local)?\.md$/.test(b) ? T('cần đổi tên thành CLAUDE.md để được đọc') : f === 'AGENTS.md' ? T('bị bỏ qua vì đã có CLAUDE.md') : '');
     }
     allowed.set(cwd, new Set(all.filter(x => !inside(P, root, x.file)).map(x => x.file)));
     return all;
@@ -87,22 +88,22 @@ module.exports = function guides({ ipcMain, filesOf }) {
     return inside(W.P, W.root, f) || allowed.get(cwd)?.has(f) ? { f, disk: W.fs(f) } : null;
   }
   ipcMain.handle('guide:read', async (_, cwd, file) => {
-    const a = await at(cwd, file); if (!a) return { error: 'File này nằm ngoài project.' };
+    const a = await at(cwd, file); if (!a) return { error: T('File này nằm ngoài project.') };
     try {
-      const st = await fsp.stat(a.disk); if (st.size > 2e6) return { error: 'File lớn hơn 2 MB, hãy mở bằng VS Code.' };
-      const s = await fsp.readFile(a.disk, 'utf8'); if (s.includes('\0')) return { error: 'Đây không phải file chữ.' };
+      const st = await fsp.stat(a.disk); if (st.size > 2e6) return { error: T('File lớn hơn 2 MB, hãy mở bằng VS Code.') };
+      const s = await fsp.readFile(a.disk, 'utf8'); if (s.includes('\0')) return { error: T('Đây không phải file chữ.') };
       return { text: s.replace(/^\ufeff/, '').replace(/\r\n/g, '\n'), crlf: /\r\n/.test(s), bom: s.startsWith('\ufeff'), mtime: st.mtimeMs };
-    } catch (e) { return e.code === 'ENOENT' ? { missing: true, text: '', mtime: 0 } : { error: `Không đọc được file: ${e.message}` }; }
+    } catch (e) { return e.code === 'ENOENT' ? { missing: true, text: '', mtime: 0 } : { error: T`Không đọc được file: ${e.message}` }; }
   });
   ipcMain.handle('guide:stat', async (_, cwd, file) => { const a = await at(cwd, file); return a ? fsp.stat(a.disk).then(s => s.mtimeMs, () => 0) : 0; });
   ipcMain.handle('guide:write', async (_, cwd, file, { text: s, crlf, bom, mtime, force }) => {
-    const a = await at(cwd, file); if (!a) return { error: 'File này nằm ngoài project.' };
+    const a = await at(cwd, file); if (!a) return { error: T('File này nằm ngoài project.') };
     try {
       const now = await fsp.stat(a.disk).then(x => x.mtimeMs, () => 0);
       if (!force && now !== mtime) return { conflict: true };
       if (!now) await fsp.mkdir(path.dirname(a.disk), { recursive: true });
       await fsp.writeFile(a.disk, (bom ? '\ufeff' : '') + (crlf ? s.replace(/\n/g, '\r\n') : s));
       return { mtime: (await fsp.stat(a.disk)).mtimeMs };
-    } catch (e) { return { error: `Không lưu được: ${e.message}` }; }
+    } catch (e) { return { error: T`Không lưu được: ${e.message}` }; }
   });
 };

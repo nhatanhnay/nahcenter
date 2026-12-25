@@ -2,6 +2,7 @@
 // Ghi lại tên và icon của Nah Center vào đó, một lần cho mỗi bản Electron, rồi chạy app bằng "Nah Center.exe".
 // Phải đổi cả tên file: Windows nhớ tên cũ theo đường dẫn, nên electron.exe đã từng chạy thì vẫn hiện "Electron" mãi.
 // Không được thì thôi, app vẫn chạy bằng electron.exe.
+const { T } = require('../src/i18n');
 const fs = require('fs');
 const path = require('path');
 const NAME = 'Nah Center', REV = 1;
@@ -13,7 +14,7 @@ module.exports = async (exe, root) => {
     if (did === 'moi') fs.rmSync(own, { force: true });      // vừa ghi lại electron.exe thì bản tên cũ đã lỗi thời
     if (!fs.existsSync(own)) try { fs.linkSync(exe, own); } catch { fs.copyFileSync(exe, own); }      // cùng một file trên đĩa, không tốn thêm chỗ
     return own;
-  } catch (e) { console.log('Chưa đổi được tên file chạy:', e.message); return fs.existsSync(own) ? own : exe; }
+  } catch (e) { console.log(T('Chưa đổi được tên file chạy:'), e.message); return fs.existsSync(own) ? own : exe; }
 };
 // 'san': đã ghi từ trước, 'moi': vừa ghi xong, false: chưa ghi được
 async function dress(exe, root) {
@@ -22,7 +23,7 @@ async function dress(exe, root) {
   try { const m = JSON.parse(fs.readFileSync(mark, 'utf8')); if (m.want === want && m.size === st.size) return 'san'; } catch {}
   // đang chạy thì file bị khóa: để lần mở sau
   try { fs.renameSync(exe, exe + '.cu'); fs.renameSync(exe + '.cu', exe); fs.closeSync(fs.openSync(exe, 'r+')); } catch { return false; }
-  console.log('Đang đặt tên và icon cho app (chỉ lần đầu)…');
+  console.log(T('Đang đặt tên và icon cho app (chỉ lần đầu)…'));
   try {
     const { NtExecutable, NtExecutableResource, Resource, Data } = await import('resedit');
     const pe = NtExecutable.from(fs.readFileSync(exe), { ignoreCert: true }), res = NtExecutableResource.from(pe);
@@ -35,5 +36,5 @@ async function dress(exe, root) {
     try { fs.renameSync(tmp, exe); } catch (e) { fs.renameSync(exe + '.cu', exe); throw e; }
     fs.rmSync(exe + '.cu', { force: true });
     fs.writeFileSync(mark, JSON.stringify({ want, size: fs.statSync(exe).size })); return 'moi';
-  } catch (e) { fs.rmSync(tmp, { force: true }); console.log('Chưa đổi được tên trong Task Manager:', e.message); return false; }
+  } catch (e) { fs.rmSync(tmp, { force: true }); console.log(T('Chưa đổi được tên trong Task Manager:'), e.message); return false; }
 }

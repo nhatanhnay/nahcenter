@@ -3,9 +3,9 @@
 // Agent phụ chạy chung một tiến trình với phiên, nên không có con số RAM hay CPU riêng cho từng agent.
 // Thứ đo được riêng là các lệnh mỗi agent đang chạy; phần còn lại là phần dùng chung của Claude Code.
 let mapShare = 0.5, mapTop = 0;                    // bảng rộng bằng nửa khung; mapTop là phần cao của RAM và agent khi bạn kéo vạch chia
-const fmtMB = kb => kb >= 1048576 * 0.95 ? `${(kb / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: kb >= 10485760 ? 0 : 1 })} GB` : `${Math.round(kb / 1024).toLocaleString('vi-VN')} MB`;
-const fmtTok = n => n >= 1000 ? `${(n / 1000).toLocaleString('vi-VN', { maximumFractionDigits: n >= 100000 ? 0 : 1 })}k token` : `${n || 0} token`;
-const fmtMs = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} giây` : s < 3600 ? `${Math.floor(s / 60)} phút ${s % 60 ? s % 60 + ' giây' : ''}`.trim() : `${Math.floor(s / 3600)} giờ ${Math.floor(s % 3600 / 60)} phút`; };
+const fmtMB = kb => kb >= 1048576 * 0.95 ? `${(kb / 1048576).toLocaleString(LOC.num, { maximumFractionDigits: kb >= 10485760 ? 0 : 1 })} GB` : `${Math.round(kb / 1024).toLocaleString(LOC.num)} MB`;
+const fmtTok = n => n >= 1000 ? T`${(n / 1000).toLocaleString(LOC.num, { maximumFractionDigits: n >= 100000 ? 0 : 1 })}k token` : T`${n || 0} token`;
+const fmtMs = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? T`${s} giây` : s < 3600 ? T`${Math.floor(s / 60)} phút ${s % 60 ? s % 60 + T(' giây') : ''}`.trim() : T`${Math.floor(s / 3600)} giờ ${Math.floor(s % 3600 / 60)} phút`; };
 const isAgent = n => n === 'Agent' || n === 'Task';
 const running = t => [...t.agents.values()].filter(a => a.state === 'run');
 
@@ -64,7 +64,7 @@ function trackSub(t, m) {
       a.steps++; a.act = brief(byId(t.pid), { name: c.name, input: c.input || {} });
       if (c.name === 'Bash' || c.name === 'PowerShell') cmdSeen(t, c.id, c.input || {}, a.id);
       if (isAgent(c.name)) agentSeen(t, c.id, c.input, { parent: a.id });
-    } else if (c.type === 'text' && c.text.trim()) a.act = 'Đang viết kết quả';
+    } else if (c.type === 'text' && c.text.trim()) a.act = T('Đang viết kết quả');
   } else for (const c of Array.isArray(m.message?.content) ? m.message.content : []) if (c.type === 'tool_result') trackResult(t, c.tool_use_id, m.tool_use_result, textOf(c.content), c.is_error);
   mapChanged(t);
 }
@@ -84,10 +84,10 @@ function split(t, m) {
   return { total: root.kb + cmd + rest, core: root.kb, cmd, rest, other, use, cpu: m.procs.some(x => x.cpu != null) ? all.cpu : null, card: all.card, mem: m.total, free: m.free };
 }
 // "120 MB · 12% · card" của một lệnh
-const usageOf = n => n?.kb ? [fmtMB(n.kb), n.cpu >= 0.05 ? pctOf(n.cpu) : '', n.card ? 'card' : ''].filter(Boolean).join(' · ') : '…';
+const usageOf = n => n?.kb ? [fmtMB(n.kb), n.cpu >= 0.05 ? pctOf(n.cpu) : '', n.card ? T('card') : ''].filter(Boolean).join(' · ') : '…';
 function procName(cmd) {
   const w = cmd.split(/\s+/).filter(x => x && !x.startsWith('-')).map(x => x.replace(/\\/g, '/').split('/').pop().replace(/\.(exe|cmd|js|mjs|cjs)$/i, ''));
-  return (/^(node|python3?|bash|sh|npx|npm|uvx?|bun|deno|cmd|powershell|pwsh)$/i.test(w[0] || '') ? w.find((x, i) => i && !/^(exec|run|c|index|main|cli|server)$/i.test(x)) || w[0] : w[0] || 'tiến trình').slice(0, 40);
+  return (/^(node|python3?|bash|sh|npx|npm|uvx?|bun|deno|cmd|powershell|pwsh)$/i.test(w[0] || '') ? w.find((x, i) => i && !/^(exec|run|c|index|main|cli|server)$/i.test(x)) || w[0] : w[0] || T('tiến trình')).slice(0, 40);
 }
 let sampling = false;
 async function sample(t) {
@@ -103,7 +103,7 @@ setInterval(() => {
 // nút trên đầu khung: số agent đang chạy và tổng RAM
 function drawMapButton(t) {
   const b = t.bMap; if (!b) return;
-  const n = running(t).length, s = [n ? `${n} agent` : 'Agent', t.ram?.total ? fmtMB(t.ram.total) : ''].filter(Boolean).join(' · ');
+  const n = running(t).length, s = [n ? T`${n} agent` : 'Agent', t.ram?.total ? fmtMB(t.ram.total) : ''].filter(Boolean).join(' · ');
   if (b.lastChild.textContent !== s) b.lastChild.textContent = s; b.classList.toggle('live', n > 0); b.setAttribute('aria-pressed', !!t.map);
 }
 let mapTick = 0;
@@ -112,9 +112,9 @@ function mapChanged(t) { if (mapTick) return; mapTick = setTimeout(() => { mapTi
 // ================= bảng =================
 function toggleMap(t) { if (t.map) { const v = t.map.out.view; if (outsOf(t).cur) outsOf(t).cur.pos = v.stage.scrollTop; putIn(v, el('i')); t.map.el.remove(); t.map.watch.disconnect(); t.map = null; drawMapButton(t); scroll(t); return t.focus(); } buildMap(t); drawMap(t); drawOuts(t); outsChanged(t); if (outsOf(t).cur) pickSide(t, outsOf(t).cur); sample(t); drawMapButton(t); scroll(t); }
 function buildMap(t) {
-  const e = el('aside', 'map'); e.setAttribute('aria-label', 'Hoạt động'); e.style.width = `calc(${mapShare * 100}% - 4px)`;
+  const e = el('aside', 'map'); e.setAttribute('aria-label', T('Hoạt động')); e.style.width = `calc(${mapShare * 100}% - 4px)`;
   const top = el('div', 'maphead'), grip = el('div', 'grip'), sum = el('div', 'msum'), wrap = el('div', 'mwrap'), cv = el('div', 'mcv'), left = el('div', 'mleft'), right = el('div', 'mright');
-  top.append(el('h3', '', 'Hoạt động'), el('span', 'grow'), iconBtn(ICON.x, 'Đóng', () => toggleMap(t)));
+  top.append(el('h3', '', T('Hoạt động')), el('span', 'grow'), iconBtn(ICON.x, T('Đóng'), () => toggleMap(t)));
   const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); lines.setAttribute('class', 'medges'); lines.setAttribute('aria-hidden', 'true');
   const upper = el('div', 'mupper'), bar = el('div', 'hgrip'); if (mapTop) upper.style.height = mapTop * 100 + '%';
   cv.append(lines, left, right); wrap.append(cv); upper.append(top, sum, wrap);
@@ -134,7 +134,7 @@ function buildMap(t) {
 // biểu tượng trạng thái nằm ở đầu nhánh
 const AICON = { ok: 'M4.6 8.3l2.3 2.3 4.5-4.8', old: 'M4.6 8.3l2.3 2.3 4.5-4.8', bad: 'M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8', stop: 'M6 6h4v4H6z', proc: 'M4.8 5.6L7.2 8l-2.4 2.4M8.6 10.6h2.8' };
 function stateIcon(state) { const i = el('span', 'mico'); if (AICON[state]) i.append(svg(AICON[state])); i.title = STATE[state] || ''; return i; }
-const STATE = { run: 'Đang chạy', ok: 'Xong', bad: 'Lỗi', stop: 'Đã dừng', old: 'Xong' };
+const STATE = { run: T('Đang chạy'), ok: T('Xong'), bad: T('Lỗi'), stop: T('Đã dừng'), old: T('Xong') };
 function drawMap(t) {
   const M = t.map, r = t.ram, run = running(t), all = [...t.agents.values()];
   // tổng quan
@@ -142,15 +142,15 @@ function drawMap(t) {
   const inWsl = !!byId(t.pid).wsl, stats = el('div', 'mstats');
   const stat = (name, v, more, title) => { const e = el('div', 'mstat'), n = el('div'); n.append(el('b', '', v)); if (more) n.append(el('span', 'dim', more)); e.append(el('span', 'dim', name), n); e.title = title || ''; stats.append(e); };
   M.sum.className = 'msum ' + (inWsl ? 'wsl' : 'win'); M.sum.replaceChildren(stats);
-  if (!r?.total) stat('RAM', '–', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : 'đang đo');
+  if (!r?.total) stat('RAM', '–', !t.live ? T('phiên chưa chạy') : r?.none ? T('không đo được với bản Claude Code này') : T('đang đo'));
   else {
-    stat('RAM', fmtMB(r.total), '', `${inWsl ? 'WSL' : 'Windows'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`);
-    stat('CPU', r.cpu === null ? '–' : pctOf(r.cpu), '', 'Phần của phiên này trong toàn bộ CPU của máy, tính cả các lệnh Claude đang chạy');
+    stat('RAM', fmtMB(r.total), '', T`${inWsl ? 'WSL' : 'Windows'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`);
+    stat('CPU', r.cpu === null ? '–' : pctOf(r.cpu), '', T('Phần của phiên này trong toàn bộ CPU của máy, tính cả các lệnh Claude đang chạy'));
     // Card là của cả máy, Windows cũng dùng, nên chỉ hiện khi chính phiên này có lệnh đang mở card.
     // Driver không cho biết riêng từng tiến trình trong WSL chiếm bao nhiêu, nên VRAM vẫn là của cả card và ghi rõ như vậy.
-    if (r.card) for (const c of cards_) stat(`Card - ${c.name}`, c.total ? heavy(c.mem) : pctOf(c.use), c.total ? `/ ${roomy(c.total)} VRAM, tính cả card` : 'tính cả card', `Phiên này có lệnh đang dùng card. VRAM là của cả card, gồm cả phần Windows đang dùng.\nCard đang chạy ${pctOf(c.use)}${c.temp ? `, ${c.temp}°C` : ''}`);
-    const parts = [['core', inWsl ? 'WSL' : 'Windows', r.core], ['cmd', 'Code', r.cmd], ['rest', 'MCP và khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
-    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = `Claude Code chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = 'Các lệnh và code Claude đang chạy'; if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
+    if (r.card) for (const c of cards_) stat(T`Card - ${c.name}`, c.total ? heavy(c.mem) : pctOf(c.use), c.total ? T`/ ${roomy(c.total)} VRAM, tính cả card` : T('tính cả card'), T`Phiên này có lệnh đang dùng card. VRAM là của cả card, gồm cả phần Windows đang dùng.\nCard đang chạy ${pctOf(c.use)}${c.temp ? `, ${c.temp}°C` : ''}`);
+    const parts = [['core', inWsl ? 'WSL' : 'Windows', r.core], ['cmd', 'Code', r.cmd], ['rest', T('MCP và khác'), r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
+    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = T`Claude Code chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = T('Các lệnh và code Claude đang chạy'); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
     M.sum.append(bar, key);
   }
   // thẻ phiên chính
@@ -159,24 +159,24 @@ function drawMap(t) {
     n.className = 'mn main' + (t.working ? ' run' : '');
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('viewBox', '0 0 48 48'); g.setAttribute('class', 'gauge');
     g.innerHTML = `<circle cx="24" cy="24" r="21"/><circle class="v" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="${pct} 100"/><text x="24" y="28">${pct}%</text>`;
-    const w = el('div', 'mwho'); w.append(el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model), effortName(t.effort || t.effortNow), t.used0 ? `ngữ cảnh ${fmtTok(t.used0)}` : 'ngữ cảnh còn trống'].join(' · '))); n.append(g, w);
-    n.title = 'Vòng tròn là phần ngữ cảnh đã dùng';
+    const w = el('div', 'mwho'); w.append(el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model), effortName(t.effort || t.effortNow), t.used0 ? T`ngữ cảnh ${fmtTok(t.used0)}` : T('ngữ cảnh còn trống')].join(' · '))); n.append(g, w);
+    n.title = T('Vòng tròn là phần ngữ cảnh đã dùng');
   });
   // nhánh bên phải: agent, rồi các lệnh của phiên chính
   const want = [], put_ = (key, sig, fill) => want.push([key, sig, fill]);
-  const count_ = el('div', 'mcount', all.length ? [live ? `${live} agent đang chạy` : '', done ? `${done} đã xong` : ''].filter(Boolean).join(', ') : '');
+  const count_ = el('div', 'mcount', all.length ? [live ? T`${live} agent đang chạy` : '', done ? T`${done} đã xong` : ''].filter(Boolean).join(', ') : '');
   const kidsOf = id => all.filter(a => (t.agents.has(a.parent) ? a.parent : null) === id);
   const finished = kidsOf(null).filter(a => a.state !== 'run'), hide = !M.old && finished.length > 5 ? new Set(finished.slice(0, -3).map(a => a.id)) : new Set();
-  if (hide.size) put_('more', [hide.size], n => { n.className = 'mn more'; n.append(btn('more', `Xem ${hide.size} agent đã xong trước đó`, () => { M.old = true; drawMap(t); })); });
+  if (hide.size) put_('more', [hide.size], n => { n.className = 'mn more'; n.append(btn('more', T`Xem ${hide.size} agent đã xong trước đó`, () => { M.old = true; drawMap(t); })); });
   const addAgent = (a, depth) => {
     const cmds = [...t.cmds.values()].filter(c => c.owner === a.id && c.on && (c.text || c.desc)), use = cmds.map(c => r?.use?.get(c.id)).filter(Boolean).reduce((a, b) => ({ kb: a.kb + b.kb, cpu: a.cpu + b.cpu, card: a.card || b.card }), { kb: 0, cpu: 0, card: false }), kb = use.kb;
     put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), Math.round(use.cpu), use.card, cmds.map(c => c.id).join()], n => {
       n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.setProperty('--d', depth); n.dataset.parent = a.parent || 'main';
-      const h = el('div', 'mtop'); h.append(stateIcon(a.state), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), 'Tới chỗ này trong hội thoại'), el('span', 'mt dim'));
-      if (a.state === 'run' && a.taskId) { const x = iconBtn(CI.stop, 'Dừng agent này', async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
-      n.append(h); if (['run', 'bad', 'stop'].includes(a.state)) n.append(el('div', 'mact', a.state === 'run' ? a.act || 'Đang nghĩ' : STATE[a.state]));
-      if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', usageOf(use))); c.title = `RAM và CPU của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
-      const about = [a.type && a.type !== 'general-purpose' ? a.type : '', a.model, a.steps ? `${a.steps} bước` : '', a.tokens ? fmtTok(a.tokens) : ''].filter(Boolean).join(' · '); if (about) n.append(el('div', 'mmeta dim', about));
+      const h = el('div', 'mtop'); h.append(stateIcon(a.state), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), T('Tới chỗ này trong hội thoại')), el('span', 'mt dim'));
+      if (a.state === 'run' && a.taskId) { const x = iconBtn(CI.stop, T('Dừng agent này'), async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
+      n.append(h); if (['run', 'bad', 'stop'].includes(a.state)) n.append(el('div', 'mact', a.state === 'run' ? a.act || T('Đang nghĩ') : STATE[a.state]));
+      if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', usageOf(use))); c.title = T`RAM và CPU của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
+      const about = [a.type && a.type !== 'general-purpose' ? a.type : '', a.model, a.steps ? T`${a.steps} bước` : '', a.tokens ? fmtTok(a.tokens) : ''].filter(Boolean).join(' · '); if (about) n.append(el('div', 'mmeta dim', about));
     });
     kidsOf(a.id).forEach(k => addAgent(k, depth + 1));
   };
@@ -185,7 +185,7 @@ function drawMap(t) {
   kidsOf(null).filter(a => !hide.has(a.id)).sort((a, b) => busy(b) - busy(a)).forEach(a => addAgent(a, 0));
   for (const c of [...t.cmds.values()].filter(c => !c.owner && c.on && c.text && (c.bg || r?.use?.has(c.id)))) {
     const n_ = r?.use?.get(c.id), kb = n_?.kb || 0;
-    put_(c.id, [Math.round(kb / 2048), Math.round(n_?.cpu || 0), n_?.card, c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mtop'); h.append(stateIcon('proc'), el('code', '', c.text.split('\n')[0]), el('b', '', usageOf(n_))); n.append(h, el('div', 'mmeta dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
+    put_(c.id, [Math.round(kb / 2048), Math.round(n_?.cpu || 0), n_?.card, c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mtop'); h.append(stateIcon('proc'), el('code', '', c.text.split('\n')[0]), el('b', '', usageOf(n_))); n.append(h, el('div', 'mmeta dim', c.bg ? T('Lệnh chạy nền') : T('Lệnh phiên chính đang chạy'))); n.title = c.text; });
   }
   for (const [k, n] of M.nodes) if (k !== 'main' && !want.some(w => w[0] === k)) { n.remove(); M.nodes.delete(k); }
   let at = M.right.firstChild?.classList.contains('mcount') ? M.right.firstChild : M.right.insertBefore(el('div', 'mcount'), M.right.firstChild);

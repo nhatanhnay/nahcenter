@@ -2,6 +2,8 @@
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const svg = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 16 16"><path d="${d}"/></svg>`; return t.content.firstChild; };
+// phần chữ viết sẵn trong index.html
+if (T.lang() !== 'vi') { for (const e of document.body.querySelectorAll('[title],[aria-label]')) for (const a of ['title', 'aria-label']) if (e.hasAttribute(a)) e.setAttribute(a, T(e.getAttribute(a))); for (const e of document.body.querySelectorAll('button>span')) if (e.childElementCount === 0) e.textContent = T(e.textContent); }
 const ICON = { book: 'M3 3.2c2-.7 3.8-.5 5 .6 1.2-1.1 3-1.3 5-.6v9.3c-2-.7-3.8-.5-5 .6-1.2-1.1-3-1.3-5-.6zM8 3.8v9.3', clock: 'M8 4.5V8l2.3 1.5M8 14A6 6 0 108 2a6 6 0 000 12z', x: 'M4 4l8 8M12 4l-8 8', plus: 'M8 3v10M3 8h10', dots: 'M3.5 8h.01M8 8h.01M12.5 8h.01' };
 
 let projects = [];               // {id,path,name,branch,missing,terms,cur}
@@ -19,7 +21,7 @@ const activeProject = () => byId(slots[active]);
 // run : đang in ra liên tục      need: có câu hỏi hoặc chuông, chờ bạn
 // done: vừa ngừng in, bạn chưa xem    idle: không có gì mới
 const RANK = { idle: 0, done: 1, run: 2, need: 3 };
-const LABEL = { need: 'Cần bạn', run: 'Đang chạy', done: 'Có kết quả mới', idle: '' };
+const LABEL = { need: T('Cần bạn'), run: T('Đang chạy'), done: T('Có kết quả mới'), idle: '' };
 const ASK = /\(y\/n\)|\[y\/n\]|\(yes\/no|do you want|would you like|proceed\?|❯\s*1\.|›\s*1\.|press (enter|any key)|password.*:\s*$/im;
 const statusOf = p => p.terms.reduce((s, t) => RANK[t.status] > RANK[s] ? t.status : s, 'idle');
 const visible = t => { const p = byId(t.pid); return slots.includes(t.pid) && curTerm(p) === t && document.hasFocus(); };
@@ -56,7 +58,7 @@ function label(t) {
 }
 function rename(t, tab) {
   const span = tab.querySelector('span'), inp = el('input');
-  inp.value = label(t); inp.setAttribute('aria-label', 'Tên terminal');
+  inp.value = label(t); inp.setAttribute('aria-label', T('Tên terminal'));
   let done = false;
   const end = ok => {
     if (done) return; done = true;
@@ -87,9 +89,9 @@ function ping(t) {
   if (t.status === 'idle') t.pinged = '';
   if (!p || !(need || (chat && t.status === 'done'))) return nah.unnotify(t.id);
   const a = chat && need && t.asks[0], cmd = a && /^(Bash|PowerShell)$/.test(a.name) && a.input.command, bad = !need && t.final?.bad;
-  const text = need ? [t.line || 'Có việc cần bạn xem', cmd].filter(Boolean).join('\n') : t.final?.text || '';
+  const text = need ? [t.line || T('Có việc cần bạn xem'), cmd].filter(Boolean).join('\n') : t.final?.text || '';
   if (!chat) { if (t.pinged === text) return; t.pinged = text; }
-  nah.notify({ id: t.id, need, title: `${p.name} ${need ? 'đang chờ bạn' : bad ? 'dừng vì lỗi' : 'đã xong'}`, body: [label(t), gloss(text)].filter(Boolean).join('\n') });
+  nah.notify({ id: t.id, need, title: `${p.name} ${need ? T('đang chờ bạn') : bad ? T('dừng vì lỗi') : T('đã xong')}`, body: [label(t), gloss(text)].filter(Boolean).join('\n') });
 }
 // vài chữ đầu của câu trả lời, bỏ ký hiệu markdown
 function gloss(s) {
@@ -190,7 +192,7 @@ nah.onData((id, d) => {
 nah.onExit((id, code) => {
   const t = terms.get(id); if (!t) return;
   t.dead = true; t.used = false; t.check = false; reportUsed();
-  t.x.write(`\r\n\x1b[90mShell đã thoát (mã ${code}). Nhấn Enter để mở lại.\x1b[0m\r\n`);
+  t.x.write(T`\r\n\x1b[90mShell đã thoát (mã ${code}). Nhấn Enter để mở lại.\x1b[0m\r\n`);
   setStatus(t, visible(t) ? 'idle' : 'done');
 });
 const busyTab = t => t.used || t.working || t.bgRun;
@@ -199,9 +201,9 @@ const reportUsed = () => { const all = [...terms.values()], n = [all.filter(t =>
 function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') { nah.chatStop(t.id); if (drafts[t.dkey]) { delete drafts[t.dkey]; nah.save({ drafts }); } } else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } else t.gone?.(); t.host.remove(); reportUsed(); }
 async function closeTerm(t) {
   const p = byId(t.pid);
-  if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(`Đóng "${label(t)}"?`, 'Claude đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.', 'Đóng phiên')) return; }
-  else if (t.kind === 'doc') { if (t.used && !await nah.confirm('Đóng mà chưa lưu?', 'Phần sửa chưa lưu sẽ mất.', 'Đóng, bỏ phần sửa')) return; }
-  else if (t.used && !await nah.confirm(`Đóng terminal "${label(t)}"?`, 'Lệnh đang chạy trong đó sẽ bị dừng.', 'Đóng terminal')) return;
+  if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(T`Đóng "${label(t)}"?`, T('Claude đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.'), T('Đóng phiên'))) return; }
+  else if (t.kind === 'doc') { if (t.used && !await nah.confirm(T('Đóng mà chưa lưu?'), T('Phần sửa chưa lưu sẽ mất.'), T('Đóng, bỏ phần sửa'))) return; }
+  else if (t.used && !await nah.confirm(T`Đóng terminal "${label(t)}"?`, T('Lệnh đang chạy trong đó sẽ bị dừng.'), T('Đóng terminal'))) return;
   const i = p.terms.indexOf(t); if (i < 0) return;
   dispose(t);
   p.terms.splice(i, 1);
@@ -240,7 +242,7 @@ function wakeLive(live, done) {
   for (const l of live) { const t = tabOf(l); if (t) openChat(t); }
   let n = 0; for (const d of done) { const t = tabOf(d); if (!t) continue; n++; if (!visible(t) && t.status === 'idle') { t.final = { bad: d.bad, text: d.text }; setStatus(t, 'done'); } }
   if (live.length || n) { save(); render(); }
-  if (n) toast(n === 1 ? 'Một phiên đã chạy xong lúc app tắt.' : `${n} phiên đã chạy xong lúc app tắt.`);
+  if (n) toast(n === 1 ? T('Một phiên đã chạy xong lúc app tắt.') : T`${n} phiên đã chạy xong lúc app tắt.`);
 }
 function wake() {
   for (const id of slots) {
@@ -256,7 +258,7 @@ function startProject(p) {
 }
 async function removeProject(p) {
   const n = p.terms.filter(busyTab).length;
-  if (n && !await nah.confirm(`Bỏ "${p.name}" khỏi Nah Center?`, `${n} tab đang có việc sẽ bị dừng. Folder và lịch sử Claude không bị xóa.`, 'Bỏ project')) return;
+  if (n && !await nah.confirm(T`Bỏ "${p.name}" khỏi Nah Center?`, T`${n} tab đang có việc sẽ bị dừng. Folder và lịch sử Claude không bị xóa.`, T('Bỏ project'))) return;
   p.terms.forEach(dispose);
   projects = projects.filter(q => q !== p);
   slots = slots.map(id => id === p.id ? null : id);
@@ -334,7 +336,7 @@ function openMenu(anchor, items) {
     else if (it instanceof Node) m.append(it);
     else if (it.check) { const b = item('mi', '', () => {}, it.on()); b.append(el('span', '', it.check)); b.setAttribute('role', 'menuitemcheckbox'); b.onclick = () => { const v = !it.on(); it.flip(v); b.setAttribute('aria-checked', v); }; m.append(b); }      // bật tắt, giữ bảng mở
     else if (it.step) {
-      const row = el('div', 'stepr'), v = el('b', '', it.value()), b = (d, path, name) => { const x = el('button'); x.append(svg(path)); x.title = name; x.setAttribute('aria-label', `${it.step}: ${name}`); x.onclick = () => { it.set(it.value() + d); draw(); m.place(); }; return x; }, less = b(-1, 'M3.5 8h9', 'nhỏ hơn'), more = b(1, 'M8 3.5v9M3.5 8h9', 'to hơn');
+      const row = el('div', 'stepr'), v = el('b', '', it.value()), b = (d, path, name) => { const x = el('button'); x.append(svg(path)); x.title = name; x.setAttribute('aria-label', `${it.step}: ${name}`); x.onclick = () => { it.set(it.value() + d); draw(); m.place(); }; return x; }, less = b(-1, 'M3.5 8h9', T('nhỏ hơn')), more = b(1, 'M8 3.5v9M3.5 8h9', T('to hơn'));
       const draw = () => { v.textContent = it.value(); less.disabled = it.value() <= it.min; more.disabled = it.value() >= it.max; }; draw(); row.append(el('span', '', it.step), less, v, more); m.append(row);
     }
     else if (it.chips) { const row = el('div', 'chips'); for (const [text, fn, on] of it.chips) row.append(item('', text, fn, on)); m.append(row); }
@@ -388,16 +390,16 @@ function fillPane(s, p, i) {
   if (!p) {
     const e = el('div', 'empty');
     if (!projects.length) {
-      e.append(el('h1', '', 'Chưa có project nào'));
-      const t = el('p'); t.append('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ ', el('code', '', 'nah .'), ' trong terminal.');
-      const b = el('button', 'primary', 'Thêm project'); b.onclick = () => addMenu(b);
-      const c = el('button', 'ghost', 'Chat thường'), row = el('div', 'srow'); c.onclick = looseChat; row.append(b, c); e.append(t, row); e.classList.add('start');
+      e.append(el('h1', '', T('Chưa có project nào')));
+      const t = el('p'); t.append(T('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ '), el('code', '', 'nah .'), T(' trong terminal.'));
+      const b = el('button', 'primary', T('Thêm project')); b.onclick = () => addMenu(b);
+      const c = el('button', 'ghost', T('Chat thường')), row = el('div', 'srow'); c.onclick = looseChat; row.append(b, c); e.append(t, row); e.classList.add('start');
       if (body.firstChild?.dataset?.page === 'none') return; e.dataset.page = 'none';
       nah.recent().then(list => {
-        if (!list.length) return; const box = el('div', 'starts'), h = el('div', 'shead'); h.append(el('span', '', 'Mở gần đây trong VS Code')); box.append(h); e.append(box);
+        if (!list.length) return; const box = el('div', 'starts'), h = el('div', 'shead'); h.append(el('span', '', T('Mở gần đây trong VS Code'))); box.append(h); e.append(box);
         for (const r of list.slice(0, 6)) { const x = el('button', 'recent'); x.title = r.path; x.append(el('span', '', r.name), el('span', 'dim', r.sub)); x.onclick = async () => addProjects(await nah.describe([r.path])); box.append(x); }
       });
-    } else e.append(el('p', '', 'Bấm hoặc kéo một project từ cột trái vào ô này.'));
+    } else e.append(el('p', '', T('Bấm hoặc kéo một project từ cột trái vào ô này.')));
     body.replaceChildren(e); return;
   }
   const title = el('span', 'title', p.name); title.title = p.path;
@@ -412,27 +414,27 @@ function fillPane(s, p, i) {
     b.onclick = () => { active = i; if (p.cur !== k) { p.cur = k; render(); } seen(); focusActive(); };
     b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
     b.onauxclick = e => { if (e.button === 1) closeTerm(t); };
-    const x = el('button', 'tx'); x.title = 'Đóng (Ctrl+Shift+W)'; x.setAttribute('aria-label', 'Đóng'); x.append(svg(ICON.x));
+    const x = el('button', 'tx'); x.title = T('Đóng (Ctrl+Shift+W)'); x.setAttribute('aria-label', T('Đóng')); x.append(svg(ICON.x));
     x.onclick = e => { e.stopPropagation(); closeTerm(t); };
     b.append(x); tabs.append(b);
   });
   head.append(tabs);
   const at = p.bar ||= { left: 0, free: false, on: 0 }, now = curTerm(p)?.id; if (at.on !== now) { at.on = now; at.free = false; }      // chuyển tab thì cuộn tới tab đó
   tabBar(tabs, { group: 'p' + p.id, zone: head, at, move: (key, i) => { const t = terms.get(+key) || terms.get(key); p.terms = p.terms.filter(x => x !== t); p.terms.splice(i, 0, t); p.cur = i; save(); render(); seen(); focusActive(); } }).see();
-  if (!p.missing) head.append(iconBtn(ICON.plus, 'Mở phiên Claude hoặc terminal mới', b => openMenu(b, [
+  if (!p.missing) head.append(iconBtn(ICON.plus, T('Mở phiên Claude hoặc terminal mới'), b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
     { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) }, null, { title: 'Terminal' },
     ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
-    ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
+    ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [T`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
   ])));
   head.append(el('span', 'grow'));
-  if (!p.missing) head.append(iconBtn(ICON.book, 'Sửa CLAUDE.md và file hướng dẫn (Ctrl+Shift+E)', () => openDocs(p)));
-  if (!p.missing) { const h = iconBtn(ICON.clock, 'Phiên Claude cũ (Ctrl+Shift+H)', b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
-  const dots = iconBtn(ICON.dots, 'Thêm lựa chọn', b => openMenu(b, [
-    hasCode && ['Mở trong VS Code', () => nah.code(p.path)],
-    ['Mở folder', () => nah.reveal(p.path)],
-    ['Chép đường dẫn', () => navigator.clipboard.writeText(p.wsl ? p.root : p.path)],
-    null, ['Bỏ khỏi Nah Center', () => removeProject(p)],
+  if (!p.missing) head.append(iconBtn(ICON.book, T('Sửa CLAUDE.md và file hướng dẫn (Ctrl+Shift+E)'), () => openDocs(p)));
+  if (!p.missing) { const h = iconBtn(ICON.clock, T('Phiên Claude cũ (Ctrl+Shift+H)'), b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
+  const dots = iconBtn(ICON.dots, T('Thêm lựa chọn'), b => openMenu(b, [
+    hasCode && [T('Mở trong VS Code'), () => nah.code(p.path)],
+    [T('Mở folder'), () => nah.reveal(p.path)],
+    [T('Chép đường dẫn'), () => navigator.clipboard.writeText(p.wsl ? p.root : p.path)],
+    null, [T('Bỏ khỏi Nah Center'), () => removeProject(p)],
   ].filter(v => v !== false)));
   dots.firstChild.style.cssText = 'stroke-width:2.2;stroke-linecap:round';
   head.append(dots);
@@ -447,12 +449,12 @@ function fillPane(s, p, i) {
   else {
     const e = el('div', 'empty');
     if (p.missing) {
-      e.append(el('p', '', `Không tìm thấy folder ${p.path}. Có thể nó đã bị đổi tên hoặc chuyển chỗ.`));
-      const b = el('button', 'primary', 'Bỏ khỏi Nah Center'); b.onclick = () => removeProject(p); e.append(b);
+      e.append(el('p', '', T`Không tìm thấy folder ${p.path}. Có thể nó đã bị đổi tên hoặc chuyển chỗ.`));
+      const b = el('button', 'primary', T('Bỏ khỏi Nah Center')); b.onclick = () => removeProject(p); e.append(b);
     } else {
       // vẽ lại khung thì giữ nguyên trang này, khỏi đọc lại danh sách phiên
       const key = `${p.id} ${p.branch}`; if (body.firstChild?.dataset?.page === key) return; e.dataset.page = key; e.classList.add('start');
-      const b = el('button', 'primary', 'Phiên Claude mới'), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); c.onclick = () => newTerm(p); row.append(b, c); e.append(startHead(p), row, recents(p));
+      const b = el('button', 'primary', T('Phiên Claude mới')), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); c.onclick = () => newTerm(p); row.append(b, c); e.append(startHead(p), row, recents(p));
     }
     body.replaceChildren(e);
   }
@@ -465,7 +467,7 @@ function renderList() {
     r.title = p.path + (i < 9 ? `  (Ctrl+${i + 1})` : '');
     if (p.missing) r.classList.add('missing');
     const txt = el('div', 'txt'); txt.append(el('div', 'name', p.name), el('div', 'sub'));
-    const x = iconBtn(ICON.x, `Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
+    const x = iconBtn(ICON.x, T`Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
     x.addEventListener('click', e => e.stopPropagation());
     r.append(el('span', 'ring', i + 1), txt, el('span', 'pram'), x);
     r.onclick = e => { if (!e.target.closest('.x')) show(p.id); };
@@ -493,21 +495,21 @@ function paint() {
     const st = p.terms.find(t => t.status === s), ct = curTerm(p);
     const own = t => t && (t.custom || t.title);
     const line = st && (s === 'need' ? st.line : own(st) || st.line);
-    const sub = p.missing ? 'Không tìm thấy folder' : s === 'idle' ? (own(ct) || p.branch || (p.loose ? 'Không gắn với project nào' : p.path)) : LABEL[s] + (line ? ': ' + line : '');
+    const sub = p.missing ? T('Không tìm thấy folder') : s === 'idle' ? (own(ct) || p.branch || (p.loose ? T('Không gắn với project nào') : p.path)) : LABEL[s] + (line ? ': ' + line : '');
     const n = r.querySelector('.sub'); if (n.textContent !== sub) n.textContent = sub;
     r.setAttribute('aria-label', `${p.name}${LABEL[s] ? ', ' + LABEL[s] : ''}`); projRam(r, p);
   });
   document.querySelectorAll('.tab').forEach(b => { const t = terms.get(b.dataset.t); if (!t) return;
     b.dataset.s = t.status; const sp = b.querySelector('span'), l = label(t);
     if (sp && sp.textContent !== l) sp.textContent = l;
-    b.title = l + (t.cmd ? `\nMở bằng: ${t.cmd}` : '') + '\nNhấp đúp để đổi tên';
+    b.title = l + (t.cmd ? T`\nMở bằng: ${t.cmd}` : '') + T('\nNhấp đúp để đổi tên');
   });
   [...$('#panes').children].forEach((s, i) => s.classList.toggle('active', i === active));
   const sum = $('#summary'); sum.replaceChildren();
-  for (const [k, w] of [['need', 'cần bạn'], ['run', 'đang chạy'], ['done', 'có kết quả mới']]) {
+  for (const [k, w] of [['need', T('cần bạn')], ['run', T('đang chạy')], ['done', T('có kết quả mới')]]) {
     if (!count[k]) continue; const sp = el('span', k); sp.append(el('b', '', count[k]), ' ' + w); sum.append(sp);
   }
-  if (!sum.children.length) sum.textContent = projects.length ? `${projects.length} project, không có gì chờ bạn` : 'Nah Center';
+  if (!sum.children.length) sum.textContent = projects.length ? T`${projects.length} project, không có gì chờ bạn` : 'Nah Center';
 }
 
 // ================= usage =================
@@ -515,20 +517,20 @@ let usages = {};
 function paintUsage() {
   const usage = usages[acctKey(activeProject())];      // Windows và WSL đăng nhập riêng nên usage cũng riêng
   const box = $('#usage'), now = Date.now(), rows = [];
-  for (const [key, name, short] of [['five', '5 giờ', '5h'], ['week', 'Tuần', '7d']]) {
+  for (const [key, name, short] of [['five', T('5 giờ'), '5h'], ['week', T('Tuần'), '7d']]) {
     const u = usage?.[key]; if (!u) continue;
     const over = u.reset && u.reset * 1000 <= now;      // cửa sổ đã qua: tính lại từ 0
     const pct = over ? 0 : Math.round(u.pct), d = new Date(u.reset * 1000);
-    const hm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-    const when = !u.reset ? '' : over ? 'đã làm mới' : d.toDateString() === new Date().toDateString() ? `làm mới ${hm}`
-      : `làm mới ${['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()]} ${hm}`;
+    const hm = d.toLocaleTimeString(LOC.time, { hour: '2-digit', minute: '2-digit' });
+    const when = !u.reset ? '' : over ? T('đã làm mới') : d.toDateString() === new Date().toDateString() ? T`làm mới ${hm}`
+      : T`làm mới ${[T('CN'), T('T2'), T('T3'), T('T4'), T('T5'), T('T6'), T('T7')][d.getDay()]} ${hm}`;
     const r = el('div', 'urow' + (pct >= 95 ? ' full' : pct >= 80 ? ' high' : '')), bar = el('div', 'ubar'), fill = el('i');
     fill.style.width = Math.min(100, pct) + '%'; bar.append(fill);
-    r.title = `Usage Claude, ${name}: đã dùng ${pct}%${when ? ', ' + when : ''}\nCập nhật lúc ${new Date(u.at).toLocaleString('vi-VN')}`;
+    r.title = T`Usage Claude, ${name}: đã dùng ${pct}%${when ? ', ' + when : ''}\nCập nhật lúc ${new Date(u.at).toLocaleString(LOC.time)}`;
     r.append(el('span', 'uname', name), el('span', 'ushort', short), el('span', 'uwhen', when), el('b', '', pct + '%'), bar);
     rows.push(r);
   }
-  if (!rows.length) rows.push(el('p', '', 'Usage Claude sẽ hiện sau câu trả lời đầu tiên.'));
+  if (!rows.length) rows.push(el('p', '', T('Usage Claude sẽ hiện sau câu trả lời đầu tiên.')));
   box.replaceChildren(...rows);
 }
 nah.onUsage((key, u) => { usages[key] = u; paintUsage(); });
@@ -544,8 +546,8 @@ async function looseChat() {
 async function addMenu(anchor = $('#add')) {
   const have = new Set(projects.map(p => norm(p.path))), recent = (await nah.recent()).filter(r => !have.has(norm(r.path))).slice(0, 12);
   openMenu(anchor, [
-    ...distros.map(d => [`Chọn folder trong WSL (${d})`, () => pick(d)]), ['Chọn folder trên Windows', () => pick()], null, ['Chat thường, không cần project', looseChat],
-    ...(recent.length ? [null, { title: 'Mở gần đây trong VS Code' }, ...recent.map(r => [r.name, async () => addProjects(await nah.describe([r.path])), r.sub])] : []),
+    ...distros.map(d => [T`Chọn folder trong WSL (${d})`, () => pick(d)]), [T('Chọn folder trên Windows'), () => pick()], null, [T('Chat thường, không cần project'), looseChat],
+    ...(recent.length ? [null, { title: T('Mở gần đây trong VS Code') }, ...recent.map(r => [r.name, async () => addProjects(await nah.describe([r.path])), r.sub])] : []),
   ]);
 }
 function toggleSide() { document.body.classList.toggle('collapsed'); save(); }
@@ -579,7 +581,7 @@ nah.onAdd(addProjects);
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);
-  projects = s.projects.map(p => ({ ...p, terms: [], cur: 0 })); drafts = s.drafts || {}; keepOn = s.keep; aliveSids = new Set((s.live || []).map(x => x.sid));
+  projects = s.projects.map(p => ({ ...p, ...(p.loose ? { name: T('Trò chuyện') } : {}), terms: [], cur: 0 })); drafts = s.drafts || {}; keepOn = s.keep; aliveSids = new Set((s.live || []).map(x => x.sid));
   // luôn chỉ một ô; bản cũ có thể đã lưu 2 hoặc 4 ô nên lấy ô đang dùng
   const last = s.layout?.slots?.[s.layout.active || 0];
   slots = [byId(last) ? last : projects[0]?.id ?? null];

@@ -1,4 +1,5 @@
 // Phần của phiên Claude nằm trong app: chuyển lệnh sang nơi chạy Claude (engine.js, thường ở tiến trình nền), đo RAM, tìm và đính kèm file.
+const { T } = require('./i18n');
 const { app, ipcMain, dialog } = require('electron'), os = require('os');
 const path = require('path');
 const fs = require('fs');
@@ -15,7 +16,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTer
   for (const c of CALLS) ipcMain.handle('chat:' + c, (_, ...a) => bridge.call('chat:' + c, a));
   ipcMain.on('chat:stop', (_, id) => bridge.call('chat:stop', [id]));
   ipcMain.handle('save-text', async (_, cwd, name, text) => {
-    const r = await dialog.showSaveDialog(getWin(), { title: 'Lưu hội thoại', defaultPath: path.join(cwd, name), filters: [{ name: 'Markdown', extensions: ['md', 'txt'] }] });
+    const r = await dialog.showSaveDialog(getWin(), { title: T('Lưu hội thoại'), defaultPath: path.join(cwd, name), filters: [{ name: 'Markdown', extensions: ['md', 'txt'] }] });
     if (r.canceled || !r.filePath) return ''; await fs.promises.writeFile(r.filePath, text); return path.basename(r.filePath);
   });
   // RAM của cả app và mọi phiên, đo một lượt cho mỗi nơi (Windows, từng WSL). at: distro của project đang mở.
@@ -76,7 +77,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTer
   }
   ipcMain.handle('chat:attach', (_, files, cwd) => attach(files, cwd));
   ipcMain.handle('chat:pickfiles', async (_, cwd) => {
-    const r = await dialog.showOpenDialog(getWin(), { title: 'Đính kèm file', buttonLabel: 'Đính kèm', defaultPath: cwd, properties: ['openFile', 'multiSelections'] });
+    const r = await dialog.showOpenDialog(getWin(), { title: T('Đính kèm file'), buttonLabel: T('Đính kèm'), defaultPath: cwd, properties: ['openFile', 'multiSelections'] });
     return r.canceled ? [] : attach(r.filePaths, cwd);
   });
   // tìm theo tên khi đường dẫn không khớp; file ảnh sinh ra thường bị .gitignore nên phải quét cả thư mục
