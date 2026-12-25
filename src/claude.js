@@ -203,12 +203,12 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
   ipcMain.handle('chat:ram', async (_, id) => { const c = chats.get(id); return c ? ram.measure(c.wsl?.distro, c.pid) : null; });
 
   // ---------- lịch sử ----------
-  ipcMain.handle('chat:sessions', async (_, cwd) => {
+  ipcMain.handle('chat:sessions', async (_, cwd, all) => {
     try {
       const w = wsl.parse(cwd);
-      if (w) return await wsl.listSessions(w);
+      if (w) return await wsl.listSessions(w, all);
       const { listSessions } = await sdk();
-      const l = await listSessions({ dir: cwd, limit: 60, includeWorktrees: false });
+      const l = await listSessions({ dir: cwd, limit: all ? undefined : 60, includeWorktrees: false });
       return l.filter(s => !s.archived).map(s => ({ sid: s.sessionId, title: s.customTitle || s.summary, time: s.lastModified }));
     } catch { return []; }
   });

@@ -360,9 +360,32 @@ function resume(p, s, blank) {
   if (at >= 0) { p.terms.pop(); p.terms.splice(at, 0, t); }
   p.cur = p.terms.indexOf(t); save(); render(); focusActive();
 }
+// Phiên cũ. Mở ra là các phiên gần đây; gõ thì tìm theo tên trong mọi phiên của project, không cần dấu.
 async function historyMenu(p, anchor) {
-  const list = await nah.chatSessions(p.path), cur = curTerm(p);
-  openMenu(anchor, list.length ? [{ title: 'Phiên gần đây' }, ...list.slice(0, 40).map(s => [s.title, () => resume(p, s, cur?.kind === 'chat' ? cur : null), ago(s.time)])] : [{ title: 'Project này chưa có phiên Claude nào' }]);
+  anchor = document.querySelector('.hist') || anchor;      // mở từ đâu cũng hiện dưới nút đồng hồ
+  const recent = await nah.chatSessions(p.path), cur = curTerm(p), m = $('#menu');
+  if (!recent.length) return openMenu(anchor, [{ title: 'Project này chưa có phiên Claude nào' }]);
+  const q = el('input', 'hq'), box = el('div', 'hl'); let all = null, loading = false;
+  q.placeholder = 'Tìm phiên cũ theo tên…'; q.setAttribute('aria-label', 'Tìm phiên cũ theo tên'); q.spellcheck = false;
+  const draw = () => {
+    const words = plainVi(q.value).split(/\s+/).filter(Boolean), good = [], rest = [];
+    if (words.length) for (const s of all || recent) { const n = ' ' + plainVi(s.title).replace(/[^\p{L}\p{N}]+/gu, ' '), raw = plainVi(s.title); if (words.every(w => n.includes(' ' + w))) good.push(s); else if (words.every(w => raw.includes(w))) rest.push(s); }
+    const hit = words.length ? [...good, ...rest] : recent.slice(0, 40);      // khớp từ đầu chữ thì đứng trước: gõ "anh" ra "ảnh" trước "thanh"
+    const rows = hit.slice(0, 100).map(s => { const b = el('button', 'mi'); b.setAttribute('role', 'menuitem'); b.title = s.title; b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); b.onclick = () => { closeMenu(); resume(p, s, cur?.kind === 'chat' ? cur : null); }; return b; });
+    const say = words.length && loading ? 'Đang tìm trong các phiên cũ hơn…' : !hit.length ? 'Không có phiên nào tên như vậy.' : hit.length > 100 ? `Còn ${hit.length - 100} phiên nữa, gõ thêm để lọc bớt.` : '';
+    box.replaceChildren(...rows, ...(say ? [el('div', 'mh', say)] : [])); box.scrollTop = 0;
+  };
+  q.oninput = async () => {
+    const first = !all && !loading && q.value.trim(); if (first) loading = true; draw(); if (!first) return;
+    const got = await nah.chatSessions(p.path, true); all = got.length ? got : recent; loading = false; if (q.isConnected) draw();
+  };
+  draw(); openMenu(anchor, [q, box]); m.classList.add('seek'); m.place(); q.focus();
+  m.onkeydown = e => {
+    if (e.isComposing) return; const at = document.activeElement, stops = [q, ...box.querySelectorAll('button')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); stops[(stops.indexOf(at) + (e.key === 'ArrowDown' ? 1 : stops.length - 1)) % stops.length].focus(); }
+    else if (e.key === 'Enter' && at === q) { e.preventDefault(); if (q.value.trim()) stops[1]?.click(); }
+    else if (at !== q && (e.key.length === 1 && e.key !== ' ' || e.key === 'Backspace') && !e.ctrlKey && !e.altKey && !e.metaKey) q.focus();      // đang ở danh sách mà gõ chữ thì gõ tiếp vào ô tìm
+  };
 }
 async function loadHistory(t) {
   const p = byId(t.pid), wait = note(t, 'Đang tải hội thoại…');

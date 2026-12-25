@@ -102,6 +102,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 #menu .chips button[aria-checked=true]{background:var(--btn);color:#ffffff;font-weight:500}
 #menu button:hover,#menu button:focus{background:#3f3f3f;outline:0}
 #menu hr{border:0;border-top:1px solid #454545;margin:5px}
+#menu.seek{width:min(400px,calc(100vw - 16px));padding:0;overflow:hidden;display:flex;flex-direction:column}.hq{border:0;border-bottom:1px solid #454545;background:none;outline:0;color:var(--text);font:inherit;padding:10px 15px;flex:none;user-select:text}.hq::placeholder{color:var(--faint)}.hl{overflow-y:auto;min-height:0;padding:5px}#menu.seek .mi .dim{flex:none}
 .xterm{height:100%}
 .xterm,.xterm .xterm-viewport,.xterm .xterm-scrollable-element{background:var(--pane)!important}
 .proj+.proj{margin-top:2px}

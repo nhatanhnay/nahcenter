@@ -130,7 +130,7 @@ New sessions start in Auto mode, as in Claude Code, where another model reviews 
 | Ctrl+Shift+J | Go to the next project that needs you |
 | Ctrl+Tab | Next tab in the project |
 | Ctrl+Shift+T / W | New tab / close tab |
-| Ctrl+Shift+H | Past Claude sessions |
+| Ctrl+Shift+H | Past Claude sessions, searchable by name |
 | Ctrl+Shift+E | Instruction files |
 | Ctrl+Shift+A | Agent map and RAM |
 | Ctrl+Shift+O | Add a project |

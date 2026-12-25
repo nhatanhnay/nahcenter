@@ -90,12 +90,13 @@ async function info(file, st) {
   return { title: lastOf(all, 'customTitle') || lastOf(all, 'aiTitle') || lastOf(all, 'lastPrompt'), side: /^\{[^\n]*"isSidechain":true/.test(head) };
 }
 const UUID = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.jsonl$/;
-async function listSessions(w) {
+async function listSessions(w, every) {
   const dir = await sessionDir(w); if (!dir) return [];
   const names = (await fsp.readdir(dir).catch(() => [])).filter(n => UUID.test(n));
   const all = await Promise.all(names.map(async n => { const f = path.join(dir, n), st = await fsp.stat(f).catch(() => null); return st && { f, st, sid: n.slice(0, -6) }; }));
-  const top = all.filter(Boolean).sort((a, b) => b.st.mtimeMs - a.st.mtimeMs).slice(0, 40);
-  const out = await Promise.all(top.map(async s => { const i = await info(s.f, s.st).catch(() => null); return i && i.title && !i.side && { sid: s.sid, title: i.title.split('\n')[0].slice(0, 200), time: s.st.mtimeMs }; }));
+  const top = all.filter(Boolean).sort((a, b) => b.st.mtimeMs - a.st.mtimeMs).slice(0, every ? Infinity : 40), out = [];
+  // đọc từng đợt, vì mỗi file là một lượt đi qua WSL
+  for (let i = 0; i < top.length; i += 40) out.push(...await Promise.all(top.slice(i, i + 40).map(async s => { const i = await info(s.f, s.st).catch(() => null); return i && i.title && !i.side && { sid: s.sid, title: i.title.split('\n')[0].slice(0, 200), time: s.st.mtimeMs }; })));
   return out.filter(Boolean);
 }
 async function titleOf(w, sid) {

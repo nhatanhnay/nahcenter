@@ -313,7 +313,7 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menu').
 const MODELS = [['Opus', 'opus'], ['Sonnet', 'sonnet'], ['Haiku', 'haiku'], ['Fable', 'fable']];
 // mỗi mục: null (gạch ngang), {title, sub}, {chips: [[chữ, hàm, đang chọn]]}, hoặc [chữ, hàm, dòng phụ, đang chọn]
 function openMenu(anchor, items) {
-  const m = $('#menu'); m.classList.remove('wide'); const back = m.contains(document.activeElement) || m.hidden; m.replaceChildren();
+  const m = $('#menu'); m.classList.remove('wide', 'seek'); const back = m.contains(document.activeElement) || m.hidden; m.replaceChildren();
   const item = (cls, text, fn, on) => { const b = el('button', cls, text); b.setAttribute('role', 'menuitem'); if (on !== undefined) b.setAttribute('aria-checked', !!on); b.onclick = () => { closeMenu(); fn(); }; return b; };
   for (const it of items) {
     if (!it) m.append(el('hr'));
