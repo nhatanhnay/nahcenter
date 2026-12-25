@@ -16,7 +16,9 @@ function newDocs(p) {
   find.placeholder = 'Tìm hoặc tạo file'; find.setAttribute('aria-label', find.placeholder); ta.spellcheck = false; ta.setAttribute('aria-label', 'Nội dung file'); view.hidden = true;
   const bView = btn('ghost', 'Xem trước', () => { view.hidden = !view.hidden; ta.hidden = !view.hidden; bView.textContent = view.hidden ? 'Xem trước' : 'Sửa tiếp'; if (!view.hidden) md(view, ta.value); else ta.focus(); });
   const bSave = btn('primary', 'Lưu', () => save_(), 'Lưu (Ctrl+S)'), bCode = btn('ghost', 'Mở trong VS Code', () => nah.openFile(p.path, t.file));
-  head.append(name, hint, el('span', 'grow'), bView, bCode, bSave); main.append(head, ta, view, foot); side.append(find, list); host.append(side, main);
+  // project chưa có CLAUDE.md: để Claude viết, hoặc tự viết
+  const none = el('div', 'dnone'); none.hidden = true;
+  head.append(name, hint, el('span', 'grow'), bView, bCode, bSave); main.append(head, none, ta, view, foot); side.append(find, list); host.append(side, main);
 
   const draft = () => t.drafts.get(t.file), dirty = d => d && d.now !== d.text;
   const item = f => t.items.find(i => i.file === f);
@@ -37,6 +39,23 @@ function newDocs(p) {
     }
     list.replaceChildren(...(out.length ? out : [el('p', 'dim', 'Không có file nào khớp.')])); drawState();
   }
+  let maker = null, watchId = 0;                     // phiên đang viết CLAUDE.md
+  const making = () => maker && terms.get(maker.id) === maker && (maker.working || maker.bgRun || maker.asks.length);
+  function drawNone(on) {
+    none.hidden = !on; main.classList.toggle('blank', on); if (!on) return; ta.hidden = true; foot.textContent = ''; const busy = making();
+    const go = busy ? btn('primary', 'Xem phiên đang viết', () => { p.cur = p.terms.indexOf(maker); render(); focusActive(); }) : btn('primary', 'Để Claude viết', make);
+    none.replaceChildren(el('h3', '', busy ? 'Claude đang viết CLAUDE.md' : 'Project này chưa có CLAUDE.md'),
+      el('p', 'dim', busy ? 'Viết xong thì nội dung hiện ở đây.' : 'Đây là file Claude đọc đầu mỗi phiên: project làm gì, chạy và kiểm tra thế nào, cần tuân theo gì. Claude có thể tự xem qua project rồi viết giúp, bạn sửa lại sau. Việc này tốn usage.'),
+      go, btn('ghost', 'Tự viết', () => { drawNone(false); ta.hidden = false; foot.textContent = 'File chưa có trên máy, sẽ được tạo khi bạn lưu.'; ta.focus(); }));
+  }
+  // lệnh /init của Claude Code, chạy trong một phiên riêng để bạn theo dõi được
+  function make() {
+    maker = newChat(p, { title: 'Viết CLAUDE.md' }); submit(maker, '/init'); drawNone(true); clearInterval(watchId); let quiet = 0;
+    watchId = setInterval(async () => {
+      if (terms.get(t.id) !== t) return clearInterval(watchId); quiet = making() ? 0 : quiet + 1; await t.sync();
+      if (!draft()?.missing || quiet > 2) { clearInterval(watchId); if (!none.hidden) drawNone(true); }      // viết xong, hoặc phiên dừng mà chưa có file
+    }, 2000);
+  }
   t.refresh = async () => { t.items = await nah.guideList(p.path); await drawList(); };
   t.open = async f => {
     if (!f) return; f = t.items.find(i => i.label === f)?.file || f; if (t.file && draft()) draft().pos = [ta.selectionStart, ta.scrollTop];
@@ -44,7 +63,7 @@ function newDocs(p) {
     if (!dirty(d)) { const r = await nah.guideRead(p.path, f); if (r.error) return toast(r.error); d = { ...r, now: r.missing && /\.json$/i.test(f) ? '{\n  \n}\n' : r.text, pos: d?.pos }; t.drafts.set(f, d); }
     t.file = f; const i = item(f); name.textContent = i?.label || f; name.title = f; hint.textContent = i?.note && !i.missing ? i.note : ''; foot.textContent = d.missing ? 'File chưa có trên máy, sẽ được tạo khi bạn lưu.' : '';
     ta.value = d.now; ta.hidden = false; view.hidden = true; bView.textContent = 'Xem trước'; bView.hidden = !/\.md$/i.test(f); main.classList.add('has');
-    ta.setSelectionRange(d.pos?.[0] || 0, d.pos?.[0] || 0); ta.scrollTop = d.pos?.[1] || 0; drawState(); if (visible(t)) ta.focus();
+    ta.setSelectionRange(d.pos?.[0] || 0, d.pos?.[0] || 0); ta.scrollTop = d.pos?.[1] || 0; drawState(); drawNone(!!(d.missing && !d.now && i?.missing && i.group === 'start')); if (visible(t)) t.focus();
   };
   async function save_(force) {
     const f = t.file, d = draft(); if (!d) return; const sent = d.now;
@@ -61,8 +80,8 @@ function newDocs(p) {
     drawState(); if (born) t.refresh();
   }
   // quay lại tab: nạp bản mới nếu Claude vừa sửa file mà bạn chưa sửa gì
-  t.sync = async () => { const f = t.file, d = draft(); if (!d || dirty(d)) return; const m = await nah.guideStat(p.path, f); if (m && m !== d.mtime && t.file === f && !dirty(d)) { await t.open(f); foot.textContent = 'Đã nạp bản mới nhất từ máy.'; } };
-  t.focus = () => t.file && !ta.hidden ? ta.focus() : find.focus();
+  t.sync = async () => { const f = t.file, d = draft(); if (!d || dirty(d)) return; const m = await nah.guideStat(p.path, f); if (m && m !== d.mtime && t.file === f && !dirty(d)) { const born = d.missing; if (born) await t.refresh(); await t.open(f); foot.textContent = born ? '' : 'Đã nạp bản mới nhất từ máy.'; } };
+  t.focus = () => t.file && !ta.hidden ? ta.focus() : (none.hidden ? find : none.querySelector('.primary')).focus();
   ta.oninput = () => { draft().now = ta.value; foot.textContent = ''; drawState(); };
   ta.onkeydown = e => { if (e.key === 'Tab' && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '  '); } };
   host.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyS') { e.preventDefault(); if (!bSave.disabled) save_(); } });

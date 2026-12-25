@@ -50,18 +50,35 @@ $('#gear').onclick = settingsMenu;
 // ---------- cập nhật ----------
 const updateText = () => ({ latest: 'Đang là bản mới nhất', new: 'Có bản mới', error: 'Chưa kiểm tra được', split: 'Cần cập nhật tay', dirty: 'Bạn có sửa code' }[fresh_.state] || '');
 function drawUpdate() {
-  const b = $('#update'); b.hidden = fresh_.state !== 'new'; if (b.hidden) return;
-  b.title = `Bản mới có:\n${fresh_.news.slice(0, 8).map(x => '- ' + x).join('\n')}\n\nBấm để cập nhật và mở lại app. Các phiên được giữ nguyên.${fresh_.install ? ' Lần này phải cài thêm thư viện nên mất vài phút.' : ''}`;
+  const b = $('#update'), n = busyChats().length; b.hidden = fresh_.state !== 'new'; if (b.hidden) return;
+  b.querySelector('span').textContent = !updWait ? 'Có bản mới, cập nhật' : n ? `Đợi ${n} phiên xong rồi cập nhật` : 'Sắp cập nhật…';
+  b.title = `Bản mới có:\n${fresh_.news.slice(0, 8).map(x => '- ' + x).join('\n')}\n\nBấm để cập nhật và mở lại app. Hội thoại được giữ nguyên.${fresh_.install ? ' Lần này phải cài thêm thư viện nên mất vài phút.' : ''}`;
 }
 async function checkNow() {
   toast('Đang hỏi GitHub…'); const s = await nah.updateCheck();
   toast({ latest: 'Đang là bản mới nhất.', new: 'Có bản mới. Bấm nút ở góc trái dưới để cập nhật.', none: 'Folder này không nối với GitHub nên không tự cập nhật được.', split: 'Lịch sử trên GitHub khác với máy này. Chạy: git fetch, rồi git reset --hard origin/main', dirty: 'Bạn có sửa code trong folder nahcenter nên app không tự ghi đè.', error: `Chưa kiểm tra được: ${s.why || 'không rõ lý do'}` }[s.state]);
 }
 nah.onUpdate(s => { fresh_ = s; drawUpdate(); });
+// App tắt thì Claude Code cũng tắt theo, nên có phiên đang chạy thì mặc định đợi chúng xong rồi mới cập nhật.
+let updWait = false, calmAt = 0;
+const busyChats = () => [...terms.values()].filter(t => t.kind === 'chat' && (t.working || t.bgRun || t.asks.length));
+function waitUpdate(on) { updWait = on; calmAt = 0; drawUpdate(); }
+async function applyUpdate() {
+  waitUpdate(false); const shell = [...terms.values()].some(t => t.kind === 'term' && t.used);      // terminal đang có việc thì main hỏi lại lúc đóng
+  if (!await nah.updateApply(!shell)) toast('Không tìm thấy Node.js để cập nhật. Đóng app rồi gõ nah trong terminal.');
+}
 $('#update').onclick = async () => {
-  if (fresh_.install && !await nah.confirm('Cập nhật Nah Center?', 'Lần này phải cài thêm thư viện nên mất vài phút. App sẽ tắt rồi tự mở lại khi xong.', 'Cập nhật')) return;
-  if (!await nah.updateApply()) toast('Không tìm thấy Node.js để cập nhật. Đóng app rồi gõ nah trong terminal.');
+  if (fresh_.install && !updWait && !await nah.confirm('Cập nhật Nah Center?', 'Lần này phải cài thêm thư viện nên mất vài phút. App sẽ tắt rồi tự mở lại khi xong.', 'Cập nhật')) return;
+  const n = busyChats().length; if (!n) return applyUpdate();
+  openMenu($('#update'), [{ title: `${n} phiên Claude đang chạy`, sub: 'Muốn cập nhật thì app phải tắt rồi mở lại.' },
+    updWait ? ['Thôi, không đợi nữa', () => waitUpdate(false)] : ['Đợi chạy xong rồi tự cập nhật', () => waitUpdate(true)], ['Cập nhật ngay', applyUpdate, 'Cắt ngang việc đang chạy']]);
 };
+setInterval(() => {
+  if (!updWait) return; if (fresh_.state !== 'new') return waitUpdate(false);
+  if (busyChats().length || [...terms.values()].some(t => t.kind === 'chat' && hasDraft(t))) calmAt = 0;      // đang gõ dở thì cũng đợi
+  else if (!calmAt) calmAt = Date.now(); else if (Date.now() - calmAt > 5000) return void applyUpdate();      // yên 5 giây, vì agent xong là Claude thường chạy tiếp
+  drawUpdate();
+}, 1000);
 function tellUpdated(u) { if (u?.error) toast('Lần cập nhật vừa rồi chưa xong, đang chạy bản cũ.'); else if (u?.news?.length) toast(`Đã cập nhật: ${u.news[0]}${u.news.length > 1 ? ` và ${u.news.length - 1} thay đổi khác` : ''}`); }
 
 // ---------- RAM ----------

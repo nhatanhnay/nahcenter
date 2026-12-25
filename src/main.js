@@ -285,7 +285,7 @@ function relaunch() {
   const node = which('node'); if (!node) return false;
   spawn(node, [path.join(ROOT, 'bin', 'nah.js'), `--cap-nhat=${process.pid}`, ...pending.map(f => `--folder=${f}`)], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: cleanEnv() }).unref(); return true;
 }
-ipcMain.handle('update:apply', () => { if (update.state !== 'new') return false; if (!which('node')) return false; updating = true; app.quit(); return true; });
+ipcMain.handle('update:apply', (_, sure) => { if (update.state !== 'new') return false; if (!which('node')) return false; updating = true; if (sure) forceClose = true; app.quit(); return true; });
 app.on('will-quit', () => { try { if (fs.readFileSync(up.pidFile, 'utf8') === String(process.pid)) fs.rmSync(up.pidFile, { force: true }); } catch {} if (updating) relaunch(); });
 async function justUpdated() { if (!seen) return null; if (seen === 'loi') return { error: true }; const r = await up.git(ROOT, 'log', '--format=%s', `${seen}..HEAD`); return r.ok ? { news: r.out.split('\n').filter(Boolean) } : null; }
 ipcMain.on('notify', (_, o) => toasts.show(o));
