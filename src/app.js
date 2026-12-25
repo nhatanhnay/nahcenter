@@ -370,7 +370,7 @@ function makePane(i) {
 function iconBtn(d, label, fn) { const b = el('button', 'icon'); b.title = label; b.setAttribute('aria-label', label); b.append(svg(d)); b.onclick = () => fn(b); return b; }
 function fillPane(s, p, i) {
   const [head, body] = s.firstChild.children, side = p && curTerm(p)?.map?.el; for (const m of s.querySelectorAll(':scope > .map')) if (m !== side) m.remove(); if (side && side.parentNode !== s) s.append(side);
-  head.hidden = !p; head.replaceChildren();
+  head.hidden = !p; head.classList.remove('tight'); head.replaceChildren();
   if (!p) {
     const e = el('div', 'empty');
     if (!projects.length) {
@@ -392,7 +392,7 @@ function fillPane(s, p, i) {
   if (p.branch) head.append(el('span', 'branch', p.branch));
   const tabs = el('div', 'tabs');
   p.terms.forEach((t, k) => {
-    const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = t.id;
+    const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = b.dataset.k = t.id; b.draggable = true;
     if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); b.append(el('span'));
     // tab đang chọn thì không dựng lại, để nhấp đúp đổi tên còn bắt được
     b.onclick = () => { active = i; if (p.cur !== k) { p.cur = k; render(); } seen(); focusActive(); };
@@ -403,7 +403,8 @@ function fillPane(s, p, i) {
     b.append(x); tabs.append(b);
   });
   head.append(tabs);
-  requestAnimationFrame(() => { const on = tabs.querySelector('.on'); if (on) { const a = on.getBoundingClientRect(), b = tabs.getBoundingClientRect(); if (a.right > b.right) tabs.scrollLeft += a.right - b.right; } });      // nhiều tab quá thì cuộn tới tab đang mở
+  const at = p.bar ||= { left: 0, free: false, on: 0 }, now = curTerm(p)?.id; if (at.on !== now) { at.on = now; at.free = false; }      // chuyển tab thì cuộn tới tab đó
+  tabBar(tabs, { group: 'p' + p.id, zone: head, at, move: (key, i) => { const t = terms.get(+key) || terms.get(key); p.terms = p.terms.filter(x => x !== t); p.terms.splice(i, 0, t); p.cur = i; save(); render(); seen(); focusActive(); } }).see();
   if (!p.missing) head.append(iconBtn(ICON.plus, 'Mở phiên Claude hoặc terminal mới', b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
     { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) }, null, { title: 'Terminal' },
@@ -537,9 +538,9 @@ function toggleSide() { document.body.classList.toggle('collapsed'); save(); }
 $('#add').onclick = () => addMenu();
 $('#collapse').onclick = toggleSide;
 $('#summary').onclick = nextNeed;
-addEventListener('dragover', e => { if (!dragId) e.preventDefault(); });
+addEventListener('dragover', e => { if (!dragId && !tabDrag) e.preventDefault(); });
 addEventListener('drop', async e => {
-  if (dragId) return; e.preventDefault();
+  if (dragId || tabDrag) return; e.preventDefault();
   const paths = [...e.dataTransfer.files].map(f => nah.pathOf(f)).filter(Boolean), dirs = await nah.describe(paths), t = curTerm(activeProject());
   addProjects(dirs);
   // file thả vào khung chat thì đính kèm

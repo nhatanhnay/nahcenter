@@ -44,17 +44,19 @@ function outsChanged(t) {
 // ---------- vẽ ----------
 function buildOuts(t) {
   const e = el('div', 'mout'), bar = el('div', 'otabs'), list = el('div', 'olist'), box = el('div', 'side'); bar.setAttribute('role', 'tablist'); e.append(bar, list, box);
-  t.map.out = { el: e, bar, list, view: makeViewer(box) }; return e;
+  const o = outsOf(t), at = o.bar ||= { left: 0, free: false };
+  const row = tabBar(bar, { group: 'o' + t.id, at, move: (key, i) => { const x = o.tabs.find(x => x.key === key); o.tabs = o.tabs.filter(y => y !== x); o.tabs.splice(i, 0, x); pickSide(t, x); } });
+  t.map.out = { el: e, bar, row, list, view: makeViewer(box) }; return e;
 }
 function drawOuts(t) {
   const O = t.map.out, o = outsOf(t), p = byId(t.pid); O.el.hidden = !o.list.length && !o.tabs.length; if (O.el.hidden) return;
   const tab = (name, x, title) => {
     const b = el('div', 'otab' + (o.cur === x ? ' on' : '')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', o.cur === x); b.tabIndex = 0; b.title = title; b.append(el('span', '', name));
     b.onclick = () => pickSide(t, x); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSide(t, x); } };
-    if (x) { const c = el('button', 'tx'); c.title = 'Đóng'; c.setAttribute('aria-label', `Đóng ${name}`); c.append(svg(ICON.x)); c.onclick = e => { e.stopPropagation(); closeSide(t, x); }; b.append(c); b.onauxclick = e => { if (e.button === 1) closeSide(t, x); }; }
+    if (x) { b.dataset.k = x.key; b.draggable = true; const c = el('button', 'tx'); c.title = 'Đóng'; c.setAttribute('aria-label', `Đóng ${name}`); c.append(svg(ICON.x)); c.onclick = e => { e.stopPropagation(); closeSide(t, x); }; b.append(c); b.onauxclick = e => { if (e.button === 1) closeSide(t, x); }; }
     else if (o.list.length) b.append(el('span', 'dim', o.list.length)); return b;
   };
-  const at = O.bar.scrollLeft; O.bar.replaceChildren(tab('Output', null, 'File Claude tạo, sửa, gửi hoặc nhắc tới trong phiên này'), ...o.tabs.map(x => tab(x.key.split(/[\\/]/).pop(), x, x.key))); O.bar.scrollLeft = at;
+  const left = O.bar.scrollLeft; O.bar.replaceChildren(tab('Output', null, 'File Claude tạo, sửa, gửi hoặc nhắc tới trong phiên này'), ...o.tabs.map(x => tab(x.key.split(/[\\/]/).pop(), x, x.key))); O.bar.scrollLeft = left; O.row.see();
   O.el.style.setProperty('--need', o.cur ? '54%' : `min(54%, calc(${o.list.length * 29 + 54}px * var(--z)))`);      // xem file thì cần hơn nửa bảng; danh sách ngắn thì nhường chỗ cho sơ đồ agent
   O.list.hidden = !!o.cur; O.view.box.hidden = !o.cur; if (o.cur) return;
   const sig = JSON.stringify(o.list.map(a => [a.key, a.kind])); if (O.list.dataset.sig === sig) return; O.list.dataset.sig = sig;
@@ -70,11 +72,10 @@ async function openSide(t, file, line) {
   if (!t.map) toggleMap(t); await pickSide(t, x, r);
 }
 async function pickSide(t, x, r) {
-  const o = outsOf(t), v = t.map.out.view; if (o.cur && !v.box.hidden) o.cur.pos = v.stage.scrollTop; o.cur = x; drawOuts(t);
+  const o = outsOf(t), v = t.map.out.view; if (o.cur && !v.box.hidden) o.cur.pos = v.stage.scrollTop; o.cur = x; o.bar.free = false; drawOuts(t);
   if (!x) { putIn(v, el('i')); return; }
   const p = byId(t.pid); r ||= await nah.view(p.path, x.file); if (o.cur !== x || !t.map) return;
   showIn(v, { p, file: x.file, line: x.line, r }); if (x.pos) v.stage.scrollTop = x.pos;
-  t.map.out.bar.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 function closeSide(t, x) { const o = outsOf(t), i = o.tabs.indexOf(x); o.tabs.splice(i, 1); if (o.cur === x) pickSide(t, o.tabs[Math.min(i, o.tabs.length - 1)] || null); else drawOuts(t); }
 // Claude vừa sửa file đang mở thì nạp lại, giữ nguyên chỗ đang đọc
