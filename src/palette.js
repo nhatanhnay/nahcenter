@@ -24,7 +24,8 @@ function sections(t) {
       ...(levels.length ? [{ label: 'Effort', value: '', find: 'effort suy nghi', slide: { levels, at: Math.max(0, levels.indexOf(level)), known: levels.includes(level), set: v => setEffort(t, v) } }] : []),
       ...(t.ultraOk !== false ? [{ label: 'Ultracode', sub: 'Chia việc lớn cho nhiều agent, tốn usage hơn', find: 'workflow', on: () => !!t.ultra, flip: v => setUltra(t, v) }] : []),
       ...(row?.supportsThinkingOff ? [{ label: 'Suy nghĩ trước khi trả lời', find: 'thinking', on: () => t.think !== false, flip: async v => { t.think = v; const r = await nah.chatFlags(t.id, { alwaysThinkingEnabled: v }); if (r.error) toast(r.error); } }] : []),
-      { label: 'Tự đổi model khi tin nhắn bị gắn cờ', sub: 'Tắt thì phiên sẽ tạm dừng', find: 'flagged switch models', on: () => flags.switchModelsOnFlag, flip: v => { flags = { ...flags, switchModelsOnFlag: v }; nah.save({ flags }); for (const x of terms.values()) if (x.kind === 'chat' && x.live) nah.chatFlags(x.id, flags); } },
+      SWITCH.hints,
+      SWITCH.flagged,
     ]],
     ['Tùy chỉnh', [
       { label: 'File hướng dẫn', sub: 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
@@ -34,7 +35,7 @@ function sections(t) {
       { label: 'Khi nào Claude cần hỏi bạn', value: MODES.find(m => m[0] === t.mode)?.[1] || '', find: 'permission mode auto plan', act: () => modeMenu(t) },
       { label: 'Remote Control', value: { connected: 'Đang bật', connecting: 'Đang nối', failed: 'Chưa bật được' }[t.rc?.state] || 'Tắt', find: 'remote', act: () => remoteMenu(t) },
       { label: 'Khi bấm link', value: LINKS[linkMode], find: 'link browser trinh duyet web', act: () => linkMenu(t) },
-      { label: 'Thông báo của Windows', sub: 'Khi bạn đang ở app khác', find: 'notification toast', on: () => notifyOn, flip: v => { notifyOn = v; nah.save({ notify: v }); } },
+      SWITCH.notify,
       { label: 'Agent và RAM', sub: 'Ctrl+Shift+A', find: 'agent ram tasks', act: () => t.map || toggleMap(t) },
     ]],
     ['Tài khoản', [

@@ -131,7 +131,7 @@ const THEME = {       // màu terminal của VS Code
 };
 function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
   const x = new Terminal({
-    theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: 14, lineHeight: 1.1,
+    theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: sizes.mono, lineHeight: 1.1,
     scrollback: 3000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
     ...(win ? { windowsPty: { backend: 'conpty', buildNumber: build } } : {}),
   });
@@ -312,11 +312,15 @@ window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menu').
 const MODELS = [['Opus', 'opus'], ['Sonnet', 'sonnet'], ['Haiku', 'haiku'], ['Fable', 'fable']];
 // mỗi mục: null (gạch ngang), {title, sub}, {chips: [[chữ, hàm, đang chọn]]}, hoặc [chữ, hàm, dòng phụ, đang chọn]
 function openMenu(anchor, items) {
-  const m = $('#menu'), back = m.contains(document.activeElement) || m.hidden; m.replaceChildren();
+  const m = $('#menu'); m.classList.remove('wide'); const back = m.contains(document.activeElement) || m.hidden; m.replaceChildren();
   const item = (cls, text, fn, on) => { const b = el('button', cls, text); b.setAttribute('role', 'menuitem'); if (on !== undefined) b.setAttribute('aria-checked', !!on); b.onclick = () => { closeMenu(); fn(); }; return b; };
   for (const it of items) {
     if (!it) m.append(el('hr'));
     else if (it.check) { const b = item('mi', '', () => {}, it.on()); b.append(el('span', '', it.check)); b.setAttribute('role', 'menuitemcheckbox'); b.onclick = () => { const v = !it.on(); it.flip(v); b.setAttribute('aria-checked', v); }; m.append(b); }      // bật tắt, giữ bảng mở
+    else if (it.step) {
+      const row = el('div', 'stepr'), v = el('b', '', it.value()), b = (d, path, name) => { const x = el('button'); x.append(svg(path)); x.title = name; x.setAttribute('aria-label', `${it.step}: ${name}`); x.onclick = () => { it.set(it.value() + d); draw(); m.place(); }; return x; }, less = b(-1, 'M3.5 8h9', 'nhỏ hơn'), more = b(1, 'M8 3.5v9M3.5 8h9', 'to hơn');
+      const draw = () => { v.textContent = it.value(); less.disabled = it.value() <= it.min; more.disabled = it.value() >= it.max; }; draw(); row.append(el('span', '', it.step), less, v, more); m.append(row);
+    }
     else if (it.chips) { const row = el('div', 'chips'); for (const [text, fn, on] of it.chips) row.append(item('', text, fn, on)); m.append(row); }
     else if (!Array.isArray(it)) { const h = el('div', 'mh', it.title); if (it.sub) h.append(el('span', 'dim', it.sub)); m.append(h); }
     else { const b = item('mi', '', it[1], it[3]); b.append(el('span', '', it[0])); if (it[2]) b.append(el('span', 'dim', it[2])); m.append(b); }
@@ -325,10 +329,10 @@ function openMenu(anchor, items) {
     if (!/^Arrow/.test(e.key)) return; e.preventDefault();
     const bs = [...m.querySelectorAll('button')], i = bs.indexOf(document.activeElement); bs[(i + (/Down|Right/.test(e.key) ? 1 : bs.length - 1)) % bs.length].focus();
   };
-  m.hidden = false; m.scrollTop = 0;
+  m.hidden = false; m.scrollTop = 0; m.place = () => {
   const r = anchor.getBoundingClientRect(), h = m.offsetHeight, up = r.bottom + 4 + h > innerHeight - 8 && r.top > innerHeight / 2;
   m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
-  m.style.top = (up ? Math.max(8, r.top - h - 6) : Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
+  m.style.top = (up ? Math.max(8, r.top - h - 6) : Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px'; }; m.place();
   (m.querySelector('[aria-checked=true]') || m.querySelector('button'))?.focus();
 }
 const closeMenu = () => { $('#menu').hidden = true; };
@@ -540,7 +544,7 @@ nah.onAdd(addProjects);
   const s = await nah.init(); await loaded;
   win = s.platform === 'win32'; build = s.build;
   usage = s.usage; paintUsage();
-  distros = s.distros; remoteOn = s.remote; newMode = s.newMode || 'default'; notifyOn = s.notify; linkMode = s.links || 'ask'; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
+  distros = s.distros; remoteOn = s.remote; newMode = s.newMode || 'default'; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);

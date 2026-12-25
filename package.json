@@ -1,6 +1,6 @@
 {
   "name": "nahcenter",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Nhiều project Claude Code trong một cửa sổ",
   "private": true,
   "main": "src/main.js",
@@ -19,6 +19,7 @@
     "dompurify": "3.5.2",
     "electron": "45.8.2",
     "marked": "18.4.4",
-    "node-pty": "1.1.0"
+    "node-pty": "1.1.0",
+    "resedit": "^3.1.1"
   }
 }

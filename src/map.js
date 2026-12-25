@@ -85,7 +85,7 @@ function procName(cmd) {
   const w = cmd.split(/\s+/).filter(x => x && !x.startsWith('-')).map(x => x.replace(/\\/g, '/').split('/').pop().replace(/\.(exe|cmd|js|mjs|cjs)$/i, ''));
   return (/^(node|python3?|bash|sh|npx|npm|uvx?|bun|deno|cmd|powershell|pwsh)$/i.test(w[0] || '') ? w.find((x, i) => i && !/^(exec|run|c|index|main|cli|server)$/i.test(x)) || w[0] : w[0] || 'tiến trình').slice(0, 40);
 }
-let sampling = false, lastSlow = 0;
+let sampling = false;
 async function sample(t) {
   if (sampling || !t?.live) return; sampling = true;
   try { const m = await nah.chatRam(t.id); t.ram = m ? split(t, m) : t.live ? { none: true } : null; } finally { sampling = false; }
@@ -93,7 +93,7 @@ async function sample(t) {
 }
 setInterval(() => {
   const t = curTerm(activeProject()); if (document.hidden || t?.kind !== 'chat' || !t.live) return;
-  if (t.map || Date.now() - lastSlow > 10000) { lastSlow = Date.now(); sample(t); }
+  if (t.map) sample(t);                             // không mở sơ đồ thì sampleAll đo chung mỗi 10 giây
 }, 2000);
 
 // nút trên đầu khung: số agent đang chạy và tổng RAM

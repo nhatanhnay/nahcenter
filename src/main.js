@@ -192,7 +192,7 @@ ipcMain.handle('init', async () => {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
       : { ...p, ...about(p.path), missing: !await isDirA(p.path), branch: await branchOf(p.path) })),
-    remote: s.remote !== false, newMode: s.newMode, notify: s.notify !== false, links: s.links, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
+    remote: s.remote !== false, newMode: s.newMode, notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
     layout: s.layout, shellId: s.shellId, collapsed: s.collapsed,
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này
@@ -201,7 +201,7 @@ ipcMain.handle('init', async () => {
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
     add: await describe(pending.splice(0)),
-    platform: process.platform,
+    platform: process.platform, version: app.getVersion(),
     build: WIN ? Number(os.release().split('.')[2]) : 0,
   };
 });

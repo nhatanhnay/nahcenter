@@ -56,7 +56,13 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Tab web: Ctrl+R tải lại, Ctrl+L sửa địa chỉ, Alt+←/→ lùi tiến. Đăng nhập trong tab được lưu riêng, không dùng chung với trình duyệt của bạn. Mỗi tab là một tiến trình riêng nên tốn thêm RAM; đóng tab là trả lại.
 - Phiên cũ: nút đồng hồ. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
 - Đừng mở cùng một phiên ở hai nơi cùng lúc.
+- Gợi ý câu tiếp theo: sau mỗi lượt, Claude đoán câu bạn sắp nhắn và hiện chữ mờ trong ô nhập. Tab hoặc → để lấy, Esc để bỏ, gõ câu khác thì nó tự ẩn. Tắt ở nút `/`, mục "Gợi ý câu tiếp theo".
 - Hội thoại dài: app chỉ dựng phần gần màn hình để đỡ RAM, cuộn tới đâu dựng tới đó. Muốn chép cả hội thoại thì dùng "Xuất hội thoại" ở nút `/`, đừng dùng Ctrl+A.
+
+## Cài đặt và RAM
+
+Góc trái dưới có RAM đang chiếm (cả app và mọi phiên Claude Code, bấm vào để xem từng phiên) và nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
+Ctrl + `=` và Ctrl + `-` để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định.
 
 ## Thông báo của Windows
 

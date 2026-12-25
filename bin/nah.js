@@ -29,8 +29,12 @@ if (need.some(d => !fs.existsSync(path.join(root, 'node_modules', d)))) {
   if (r.status !== 0) { console.error('Cài chưa xong. Đóng Nah Center nếu đang mở, rồi gõ lại: nah'); process.exit(1); }
 }
 
-const env = { ...process.env };
-delete env.ELECTRON_RUN_AS_NODE;
-const child = spawn(require('electron'), [root, ...folders.map(f => `--folder=${f}`)], { detached: true, stdio: 'ignore', env });
-child.on('error', e => { console.error('Không mở được Nah Center:', e.message); process.exitCode = 1; });
-child.unref();
+(async () => {
+  const exe = require('electron');
+  if (process.platform === 'win32') await require('./brand')(exe, root).catch(() => {});
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  const child = spawn(exe, [root, ...folders.map(f => `--folder=${f}`)], { detached: true, stdio: 'ignore', env });
+  child.on('error', e => { console.error('Không mở được Nah Center:', e.message); process.exitCode = 1; });
+  child.unref();
+})();

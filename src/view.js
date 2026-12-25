@@ -58,7 +58,7 @@ function textView(r, line) {
   num.textContent = Array.from({ length: rows }, (_, i) => i + 1).join('\n');
   if (r.text.length < 300000) code.innerHTML = highlight(r.text, langOf(r.file)); else code.textContent = r.text;
   box.append(num, code); if (r.cut) box.append(el('p', 'dim vcut', `File dài, chỉ hiện ${size(r.cut)} đầu.`));
-  if (line > 0 && line <= rows) { const m = el('i', 'vline'); m.style.setProperty('--l', line - 1); box.append(m); box.goto = () => { V.stage.scrollTop = Math.max(0, (line - 1) * 20 - V.stage.clientHeight / 3); }; }
+  if (line > 0 && line <= rows) { const m = el('i', 'vline'); m.style.setProperty('--l', line - 1); box.append(m); box.goto = () => { V.stage.scrollTop = Math.max(0, m.offsetTop - V.stage.clientHeight / 3); }; }
   return box;
 }
 function closeView() { if (!V || V.box.hidden) return; V.box.hidden = true; put_(el('i')); shown = null; focusActive(); }

@@ -1,6 +1,6 @@
 // Phiên Claude dạng chat. Mỗi tab chat là một tiến trình Claude Code do Agent SDK mở,
 // dùng chung đăng nhập, cài đặt và lịch sử với Claude Code trên máy (~/.claude).
-const { ipcMain, dialog } = require('electron');
+const { app, ipcMain, dialog } = require('electron'), os = require('os');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -22,7 +22,7 @@ function bundledCli() {
 const SYS = new Set(['bridge_state', 'init', 'status', 'compact_boundary', 'local_command_output', 'informational', 'api_retry', 'task_started', 'task_progress', 'task_updated', 'task_notification', 'background_tasks_changed']);
 function slim(m) {
   if (m.type === 'system') { if (!SYS.has(m.subtype)) return null; const { prompt, ...rest } = m; return rest; }
-  if (!['system', 'assistant', 'user', 'stream_event', 'result', 'conversation_reset', 'command_lifecycle'].includes(m.type)) return null;
+  if (!['system', 'assistant', 'user', 'stream_event', 'result', 'conversation_reset', 'command_lifecycle', 'prompt_suggestion'].includes(m.type)) return null;
   if (m.type === 'stream_event' && m.parent_tool_use_id) return null;
   if (m.type === 'user' && m.tool_use_result && typeof m.tool_use_result === 'object') {
     const { status, totalTokens, totalDurationMs, totalToolUseCount, resolvedModel, backgroundTaskId, structuredPatch, type, numLines, totalLines, stdout, stderr, interrupted, file, filenames, numFiles } = m.tool_use_result;
@@ -104,7 +104,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
         title: o.title, defaultToNo: !!o.defaultToNo, agent: !!o.agentID });
     });
     c.q = query({ prompt: input(), options: {
-      cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, env: { ...env(), CLAUDE_AGENT_SDK_CLIENT_APP: 'nahcenter/1.4' },
+      cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), CLAUDE_AGENT_SDK_CLIENT_APP: 'nahcenter/1.4' },
       ...(model && model !== 'default' ? { model } : {}), ...(effort ? { effort } : {}),
       ...inWsl, systemPrompt: { type: 'preset', preset: 'claude_code' }, tools: { type: 'preset', preset: 'claude_code' },
       stderr: d => { c.err = (c.err + String(d).replace(/\0/g, '')).slice(-1500); },
@@ -190,6 +190,15 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     if (r.canceled || !r.filePath) return ''; await fs.promises.writeFile(r.filePath, text); return path.basename(r.filePath);
   });
   ipcMain.handle('chat:stoptask', async (_, id, task) => { try { await chats.get(id)?.q.stopTask(task); return {}; } catch (e) { return { error: e.message }; } });
+  // RAM của cả app và mọi phiên, đo một lượt cho mỗi nơi (Windows, từng WSL)
+  ipcMain.handle('ram:all', async () => {
+    const out = {}, by = new Map(); for (const [id, c] of chats) { const d = c.wsl?.distro || ''; if (!by.has(d)) by.set(d, []); by.get(d).push([id, c.pid]); }
+    await Promise.all([...by].map(async ([d, list]) => { const got = await ram.measureAll(d, list.map(x => x[1])).catch(() => new Map()); for (const [id, pid] of list) out[id] = got.get(pid) || null; }));
+    const win = process.platform === 'win32', ws = win ? await ram.privateWs(path.basename(process.execPath)) : null;
+    const pss = async pid => +(/^Pss:\s+(\d+)/m.exec(await fs.promises.readFile(`/proc/${pid}/smaps_rollup`, 'utf8').catch(() => '')) || [0, 0])[1];
+    const mine = await Promise.all(app.getAppMetrics().map(m => win ? ws.get(m.pid) ?? Math.min(m.memory.privateBytes, m.memory.workingSetSize) : pss(m.pid)));
+    return { app: mine.reduce((a, b) => a + b, 0) / 1024, machine: os.totalmem() / 1048576, chats: out };
+  });
   ipcMain.handle('chat:ram', async (_, id) => { const c = chats.get(id); return c ? ram.measure(c.wsl?.distro, c.pid) : null; });
 
   // ---------- lịch sử ----------

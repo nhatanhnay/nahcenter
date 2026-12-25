@@ -1,6 +1,6 @@
 'use strict';
 // Giao diện phiên Claude: tin nhắn, thẻ công cụ, diff, xin quyền, ô nhập.
-let models = [], commands = [], remoteOn = true, newMode = 'default', notifyOn = true;
+let models = [], commands = [], remoteOn = true, newMode = 'default', notifyOn = true, hintsOn = true;
 const MODES = [
   ['default', 'Hỏi trước', 'Hỏi bạn trước khi sửa file hoặc chạy lệnh'],
   ['acceptEdits', 'Tự sửa file', 'Sửa file không cần hỏi, vẫn hỏi với hầu hết lệnh'],
@@ -217,7 +217,10 @@ function buildChat(t, p) {
   const plus = btn('icon', null, async () => attach(t, await nah.chatPickFiles(p.path)), 'Đính kèm file hoặc ảnh'); plus.append(svg(ICON.plus));
   const slash = t.bSlash = btn('icon', null, () => t.pal && !t.pal.hidden ? closePal(t, true) : openPal(t, false), 'Bảng lệnh'); slash.append(svg(CI.slash)); slash.onmousedown = e => e.preventDefault();
   bar.append(plus, slash, t.ctx, t.bRemote, t.bMap, t.bModel, t.chips, el('span', 'grow'), t.cache, t.bMode, t.bSend);
-  t.box.append(t.thumbs, ta, bar);
+  // câu Claude đoán bạn sắp nhắn: chữ mờ trong ô trống, Tab để lấy
+  t.ghost = el('div', 'ghosttext'); t.ghost.hidden = true; const tab = btn('gtab', 'Tab', () => takeHint(t), 'Dùng gợi ý này'); tab.tabIndex = -1; tab.onmousedown = e => e.preventDefault(); t.ghost.append(el('span'), tab);
+  const field = el('div', 'field'); field.append(ta, t.ghost);
+  t.box.append(t.thumbs, field, bar);
   t.box.addEventListener('mousedown', e => { if (e.target === t.box || e.target === bar) { e.preventDefault(); ta.focus(); } });
   const din = el('div', 'din'); din.append(t.ac, t.ask, t.box); dock.append(din); const main = el('div', 'cmain'); main.append(t.log, dock); t.host.append(main);
 
@@ -237,6 +240,7 @@ function buildChat(t, p) {
       else t.acPick(t.acIdx);
       return;
     }
+    if (!t.ghost.hidden && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && ['Tab', 'ArrowRight', 'Escape'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') { t.hint = ''; footer(t); } else takeHint(t); return; }
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); submit(t); }
     else if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey) { e.preventDefault(); const k = MODES.findIndex(m => m[0] === t.mode); setMode(t, MODES[(k + 1) % MODES.length][0]); }
     else if (e.key === 'Escape' && t.working) { e.preventDefault(); stopChat(t); }
@@ -292,7 +296,8 @@ function footer(t) {
   t.bSend.replaceChildren(svg(stop ? CI.stop : CI.up)); t.bSend.disabled = !stop && !hasDraft(t);
   t.bSend.title = stop ? 'Dừng (Esc)' : t.working ? 'Xếp hàng' : 'Gửi (Enter)'; t.bSend.setAttribute('aria-label', t.bSend.title);
   t.bSend.classList.toggle('stop', stop); t.box.classList.toggle('working', t.working);
-  t.ta.placeholder = t.working ? 'Xếp thêm tin nhắn…' : 'Nhắn cho Claude    @ nhắc file, / mở lệnh';
+  const hint = hintsOn && !t.working && !t.asks.length && !hasDraft(t) && !t.ta.value && t.hint || ''; t.ghost.hidden = !hint; t.ghost.firstChild.textContent = t.ghost.title = hint;
+  t.ta.placeholder = hint ? '' : t.working ? 'Xếp thêm tin nhắn…' : 'Nhắn cho Claude    @ nhắc file, / mở lệnh';
   const pct = t.window && t.used0 ? Math.round(100 * t.used0 / t.window) : 0;
   t.ctx.style.setProperty('--p', Math.min(pct, 100)); t.ctx.classList.toggle('high', pct >= 80); t.ctx.title = t.window && t.used0 ? `Ngữ cảnh đã dùng ${Math.min(pct, 100)}%` : 'Ngữ cảnh còn trống'; t.ctx.setAttribute('aria-label', t.ctx.title);
   cacheText(t); drawMapButton(t);
@@ -376,7 +381,7 @@ function start_(t) {
         btn('ghost', 'Thử lại', () => { t.err.remove(); t.err = null; start_(t); }));
       return false;
     }
-    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.account = r.account; styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sample, 800, t);
+    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.account = r.account; styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sampleAll, 800);
     if (r.models) { models = r.models; commands = r.commands; nah.save({ models, commands }); for (const q of terms.values()) if (q.kind === 'chat') footer(q); }
     if (r.mode && r.mode !== t.mode) { t.mode = r.mode; }
     footer(t);
@@ -431,7 +436,9 @@ function bubble(t, text, images = [], uuid) {
   return put(t, b);
 }
 function stopChat(t) { t.stopping = true; nah.chatInterrupt(t.id); t.activity = 'Đang dừng'; busyText(t); }
+function takeHint(t) { const s = t.hint; if (!s) return; t.hint = ''; t.ta.value = s; t.ta.focus(); t.ta.setSelectionRange(s.length, s.length); grow(t); footer(t); }
 function setWorking(t, on, act) {
+  if (on) t.hint = '';
   if (on && !t.working) t.since0 = Date.now();
   t.working = on; if (on) t.bgRun = 0; if (act !== undefined) t.activity = act; t.busy.hidden = !on || !!t.asks.length;
   if (on) { busyText(t); if (t.status !== 'run' && !t.asks.length) setStatus(t, 'run'); }
@@ -467,7 +474,8 @@ function onMessage(t, m, old) {
     case 'system': return onSystem(t, m);
     case 'stream_event': return onStream(t, m.event);
     case 'command_lifecycle': if (m.state === 'started') { const b = t.queued?.get(m.command_uuid); if (b) { b.classList.remove('queued'); t.queued.delete(m.command_uuid); } } return;
-    case 'conversation_reset': [...t.col.children].forEach(c => { if (c !== t.busy) c.remove(); }); t.trail = []; t.tools.clear(); t.agents.clear(); t.cmds.clear(); mapChanged(t); t.title = ''; t.sid = m.new_conversation_id || null; note(t, 'Đã xóa ngữ cảnh. Hội thoại cũ vẫn nằm trong lịch sử.'); return save();
+    case 'prompt_suggestion': if (!t.working) { t.hint = String(m.suggestion || '').trim(); footer(t); } return;
+    case 'conversation_reset': t.hint = ''; [...t.col.children].forEach(c => { if (c !== t.busy) c.remove(); }); t.trail = []; t.tools.clear(); t.agents.clear(); t.cmds.clear(); mapChanged(t); t.title = ''; t.sid = m.new_conversation_id || null; note(t, 'Đã xóa ngữ cảnh. Hội thoại cũ vẫn nằm trong lịch sử.'); return save();
     case 'assistant': return onAssistant(t, m, old);
     case 'user': return onUser(t, m, old);
     case 'result': return onResult(t, m);
