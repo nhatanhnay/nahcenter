@@ -49,6 +49,8 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Đồng hồ ở ô nhập là hạn của prompt cache: nhắn tiếp trước khi hết thì nhanh và đỡ tốn usage hơn.
 - Link ảnh trong câu trả lời: bấm để xem, mũi tên trái phải để chuyển ảnh, bấm vào ảnh để xem kích thước thật.
 - Link file: mở trong VS Code.
+- Link web: bấm vào thì hỏi mở trong Nah Center (thành một tab của project) hay bằng trình duyệt. Tích "Lần sau làm luôn, không hỏi" để nhớ lựa chọn; đổi lại ở nút `/`, mục "Khi bấm link". Chuột phải vào link thì luôn được chọn.
+- Tab web: Ctrl+R tải lại, Ctrl+L sửa địa chỉ, Alt+←/→ lùi tiến. Đăng nhập trong tab được lưu riêng, không dùng chung với trình duyệt của bạn. Mỗi tab là một tiến trình riêng nên tốn thêm RAM; đóng tab là trả lại.
 - Phiên cũ: nút đồng hồ. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
 - Đừng mở cùng một phiên ở hai nơi cùng lúc.
 

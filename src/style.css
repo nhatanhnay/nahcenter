@@ -313,3 +313,11 @@ code[data-pic]{color:var(--run);cursor:pointer}code[data-pic]:hover{text-decorat
 
 /* màu code theo Dark+ của VS Code */
 .hljs{background:none;color:var(--text)}.hljs-string,.hljs-meta .hljs-string{color:#ce9178}.hljs-number{color:#b5cea8}.hljs-comment,.hljs-quote{color:#6a9955;font-style:normal}.hljs-title.function_{color:#dcdcaa}.hljs-title.class_,.hljs-built_in,.hljs-type{color:#4ec9b0}.hljs-attr,.hljs-attribute,.hljs-variable,.hljs-template-variable,.hljs-property,.hljs-params{color:#9cdcfe}.hljs-regexp{color:#d16969}.hljs-section{color:#569cd6;font-weight:600}
+
+/* tab trang web và bảng hỏi khi bấm link */
+.web.host{inset:0;display:flex;flex-direction:column}.wbar{display:flex;align-items:center;gap:4px;padding:6px 10px 8px;flex:none}.wbar .say{margin:0 6px;height:30px;flex:1;min-width:0;width:auto}.wbar .icon:disabled{opacity:.35;background:none}
+.wspot{flex:1;min-height:0;background:var(--pane)}.wrow{display:flex;gap:8px;justify-content:center;margin-top:6px}
+#webs webview{position:fixed;z-index:1;display:flex;background:#fff;border-radius:0 0 7px 7px;overflow:hidden}#webs webview.off{visibility:hidden;left:0;top:0;width:800px;height:600px;pointer-events:none}
+#menu .mh{overflow-wrap:anywhere;max-width:400px}
+#menu .mi[role=menuitemcheckbox]::after{content:"";position:absolute;left:8px;top:50%;width:14px;height:14px;margin-top:-7px;border:1px solid #6e6e6e;border-radius:3px}
+#menu .mi[role=menuitemcheckbox][aria-checked=true]::after{border-color:var(--btn);background:var(--btn);z-index:0}#menu .mi[role=menuitemcheckbox][aria-checked=true]::before{top:50%;margin-top:-4px;border-color:#fff;z-index:1}

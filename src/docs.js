@@ -67,7 +67,7 @@ function newDocs(p) {
   ta.onkeydown = e => { if (e.key === 'Tab' && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); document.execCommand('insertText', false, '  '); } };
   host.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyS') { e.preventDefault(); if (!bSave.disabled) save_(); } });
   find.oninput = drawList; find.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) list.querySelector('.ditem')?.click(); };
-  view.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (/^https?:/i.test(h)) nah.openUrl(h); });
+  view.addEventListener('click', e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (/^https?:/i.test(h)) openLink(p, h, e); });
   bSave.disabled = true;
   return t;
 }

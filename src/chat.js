@@ -284,9 +284,10 @@ function buildChat(t, p) {
     const a = e.target.closest('a'); if (!a) return;
     e.preventDefault();
     const h = a.getAttribute('href') || '';
-    if (/^https?:/i.test(h)) return nah.openUrl(h);
+    if (/^https?:/i.test(h)) return openLink(byId(t.pid), h, e);
     const f = hrefFile(h); if (f) openAt(byId(t.pid), f.file, f.line);
   });
+  t.host.addEventListener('contextmenu', e => { const h = e.target.closest('a')?.getAttribute('href'); if (/^https?:/i.test(h || '')) { e.preventDefault(); openLink(byId(t.pid), h, e, true); } });
   t.focus = () => { if (!t.ask.hidden) t.ask.focus(); else ta.focus(); };
   footer(t);
 }

@@ -33,6 +33,7 @@ function sections(t) {
       { label: 'Quyền và hook của project', sub: '.claude/settings.local.json', find: 'permissions hooks settings', act: conf('.claude/settings.local.json') },
       { label: 'Khi nào Claude cần hỏi bạn', value: MODES.find(m => m[0] === t.mode)?.[1] || '', find: 'permission mode auto plan', act: () => modeMenu(t) },
       { label: 'Remote Control', value: { connected: 'Đang bật', connecting: 'Đang nối', failed: 'Chưa bật được' }[t.rc?.state] || 'Tắt', find: 'remote', act: () => remoteMenu(t) },
+      { label: 'Khi bấm link', value: LINKS[linkMode], find: 'link browser trinh duyet web', act: () => linkMenu(t) },
       { label: 'Thông báo của Windows', sub: 'Khi bạn đang ở app khác', find: 'notification toast', on: () => notifyOn, flip: v => { notifyOn = v; nah.save({ notify: v }); } },
       { label: 'Agent và RAM', sub: 'Ctrl+Shift+A', find: 'agent ram tasks', act: () => t.map || toggleMap(t) },
     ]],

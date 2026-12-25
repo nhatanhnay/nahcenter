@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -123,6 +123,30 @@ function cleanEnv() {
 }
 const send = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
 
+// ---------- tab trang web ----------
+// Trang lạ chạy với quyền thấp nhất: không preload, không Node, phiên lưu riêng, không camera/micro/vị trí.
+const WEB = /^https?:/i, ALLOW = ['fullscreen', 'clipboard-sanitized-write'];
+function guardWeb(host) {
+  const s = session.fromPartition('persist:web');
+  s.setPermissionRequestHandler((_wc, what, ok) => ok(ALLOW.includes(what)));
+  s.setPermissionCheckHandler((_wc, what) => ALLOW.includes(what));
+  host.on('will-attach-webview', (e, prefs, params) => {
+    delete prefs.preload; Object.assign(prefs, { nodeIntegration: false, nodeIntegrationInSubFrames: false, contextIsolation: true, sandbox: true, webSecurity: true, webviewTag: false });
+    if (params.partition !== 'persist:web' || !WEB.test(params.src)) e.preventDefault();
+  });
+  host.on('did-attach-webview', (_e, wc) => {
+    wc.setWindowOpenHandler(({ url }) => { if (WEB.test(url)) send('web:open', wc.id, url); return { action: 'deny' }; });
+    for (const ev of ['will-navigate', 'will-redirect']) wc.on(ev, e => { if (e.isMainFrame && !WEB.test(e.url)) e.preventDefault(); });
+    wc.on('before-input-event', (e, i) => {
+      if (i.type !== 'keyDown') return;
+      const nav = wc.navigationHistory, only = i.control && !i.alt;
+      if (i.key === 'F5' || (only && !i.shift && i.code === 'KeyR')) { e.preventDefault(); wc.reload(); }
+      else if (i.alt && !i.control && /^Arrow(Left|Right)$/.test(i.code)) { e.preventDefault(); i.code === 'ArrowLeft' ? nav.goBack() : nav.goForward(); }
+      else if (only && (i.code === 'Tab' || (i.shift ? /^Key[TWJOAEHB]$/ : /^(Digit[1-9]|KeyL)$/).test(i.code))) { e.preventDefault(); host.focus(); send('web:key', { code: i.code, shift: i.shift }); }
+    });
+  });
+}
+
 function createWindow() {
   const { bounds, maximized } = loadState();
   win = new BrowserWindow({
@@ -130,13 +154,14 @@ function createWindow() {
     title: 'Nah Center', backgroundColor: '#181818', show: false, icon: path.join(__dirname, 'icon.ico'),
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#181818', symbolColor: '#cccccc', height: 40 },
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, spellcheck: false, webviewTag: true },
   });
   if (maximized) win.maximize();
   win.once('ready-to-show', () => win.show());
   win.loadFile(path.join(__dirname, 'index.html'));
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
+  guardWeb(win.webContents);
   win.on('focus', () => { win.flashFrame(false); toasts.clearAll(); });
   win.on('close', e => {
     if (!forceClose && touched > 0) {
@@ -165,7 +190,7 @@ ipcMain.handle('init', async () => {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
       : { ...p, ...about(p.path), missing: !await isDirA(p.path), branch: await branchOf(p.path) })),
-    remote: s.remote !== false, newMode: s.newMode, notify: s.notify !== false, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
+    remote: s.remote !== false, newMode: s.newMode, notify: s.notify !== false, links: s.links, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
     layout: s.layout, shellId: s.shellId, collapsed: s.collapsed,
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này

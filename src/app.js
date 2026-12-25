@@ -137,7 +137,7 @@ function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
   });
   const fit = new FitAddon.FitAddon();
   x.loadAddon(fit);
-  x.loadAddon(new WebLinksAddon.WebLinksAddon((_e, url) => nah.openUrl(url)));
+  x.loadAddon(new WebLinksAddon.WebLinksAddon((e, url) => openLink(byId(t.pid), url, e)));
   const host = el('div', 'host');
   const t = { id: 't' + nextId++, kind: 'term', login, noEnter, focus: () => x.focus(), pid: p.id, x, fit, host, status: 'idle', last: 0, since: 0, typed: 0, sized: 0, used: false, line: '', check: false,
     name: name || p.wsl || shells.find(s => s.id === (sid || shellId))?.name || 'Terminal' };
@@ -196,7 +196,7 @@ nah.onExit((id, code) => {
 });
 const busyTab = t => t.used || t.working || t.bgRun;
 const reportUsed = () => nah.touched([...terms.values()].filter(busyTab).length);
-function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') nah.chatStop(t.id); else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } t.host.remove(); reportUsed(); }
+function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') nah.chatStop(t.id); else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } else t.gone?.(); t.host.remove(); reportUsed(); }
 async function closeTerm(t) {
   const p = byId(t.pid);
   if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(`Đóng "${label(t)}"?`, 'Claude đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.', 'Đóng phiên')) return; }
@@ -316,6 +316,7 @@ function openMenu(anchor, items) {
   const item = (cls, text, fn, on) => { const b = el('button', cls, text); b.setAttribute('role', 'menuitem'); if (on !== undefined) b.setAttribute('aria-checked', !!on); b.onclick = () => { closeMenu(); fn(); }; return b; };
   for (const it of items) {
     if (!it) m.append(el('hr'));
+    else if (it.check) { const b = item('mi', '', () => {}, it.on()); b.append(el('span', '', it.check)); b.setAttribute('role', 'menuitemcheckbox'); b.onclick = () => { const v = !it.on(); it.flip(v); b.setAttribute('aria-checked', v); }; m.append(b); }      // bật tắt, giữ bảng mở
     else if (it.chips) { const row = el('div', 'chips'); for (const [text, fn, on] of it.chips) row.append(item('', text, fn, on)); m.append(row); }
     else if (!Array.isArray(it)) { const h = el('div', 'mh', it.title); if (it.sub) h.append(el('span', 'dim', it.sub)); m.append(h); }
     else { const b = item('mi', '', it[1], it[3]); b.append(el('span', '', it[0])); if (it[2]) b.append(el('span', 'dim', it[2])); m.append(b); }
@@ -342,7 +343,7 @@ function render() {
   while (box.children.length > slots.length) box.lastChild.remove();
   while (box.children.length < slots.length) box.append(makePane(box.children.length));
   slots.forEach((id, i) => fillPane(box.children[i], byId(id), i));
-  paint();
+  placeWebs(); paint();
 }
 const sizer = new ResizeObserver(list => { for (const { target } of list) fitIn(target); });
 function fitIn(body) {
@@ -380,7 +381,7 @@ function fillPane(s, p, i) {
   const tabs = el('div', 'tabs');
   p.terms.forEach((t, k) => {
     const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = t.id;
-    if (t.kind !== 'doc') b.append(el('i')); b.append(el('span'));
+    if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); b.append(el('span'));
     // tab đang chọn thì không dựng lại, để nhấp đúp đổi tên còn bắt được
     b.onclick = () => { active = i; if (p.cur !== k) { p.cur = k; render(); } seen(); focusActive(); };
     b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
@@ -539,7 +540,7 @@ nah.onAdd(addProjects);
   const s = await nah.init(); await loaded;
   win = s.platform === 'win32'; build = s.build;
   usage = s.usage; paintUsage();
-  distros = s.distros; remoteOn = s.remote; newMode = s.newMode || 'default'; notifyOn = s.notify; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
+  distros = s.distros; remoteOn = s.remote; newMode = s.newMode || 'default'; notifyOn = s.notify; linkMode = s.links || 'ask'; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);
