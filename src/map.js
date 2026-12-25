@@ -81,7 +81,7 @@ function split(t, m) {
   // agent lồng sâu chỉ báo tên việc, không báo câu lệnh: chỉ gán khi chắc chắn là một đối một
   let loose = shells.reduce(add, none); if (shells.length === 1 && blind.length === 1) { use.set(blind[0].id, loose); loose = none; }
   const cmd = [...use.values()].reduce((a, b) => a + b.kb, loose.kb), rest = other.reduce((a, b) => a + b.kb, 0), all = m.procs.reduce(add, none);
-  return { total: root.kb + cmd + rest, core: root.kb, cmd, rest, other, use, cpu: m.procs.some(x => x.cpu != null) ? all.cpu : null, mem: m.total, free: m.free };
+  return { total: root.kb + cmd + rest, core: root.kb, cmd, rest, other, use, cpu: m.procs.some(x => x.cpu != null) ? all.cpu : null, card: all.card, mem: m.total, free: m.free };
 }
 // "120 MB · 12% · card" của một lệnh
 const usageOf = n => n?.kb ? [fmtMB(n.kb), n.cpu >= 0.05 ? pctOf(n.cpu) : '', n.card ? 'card' : ''].filter(Boolean).join(' · ') : '…';
@@ -146,8 +146,9 @@ function drawMap(t) {
   else {
     stat('RAM', fmtMB(r.total), '', `${inWsl ? 'WSL' : 'Windows'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`);
     stat('CPU', r.cpu === null ? '–' : pctOf(r.cpu), '', 'Phần của phiên này trong toàn bộ CPU của máy, tính cả các lệnh Claude đang chạy');
-    // tên card và VRAM của cả card: driver không cho biết riêng từng tiến trình trong WSL dùng bao nhiêu
-    for (const c of cards_) stat(`Card - ${c.name}`, c.total ? heavy(c.mem) : pctOf(c.use), c.total ? `/ ${roomy(c.total)} VRAM` : '', `VRAM của cả card, gồm mọi thứ đang dùng nó chứ không riêng phiên này\nCard đang chạy ${pctOf(c.use)}${c.temp ? `, ${c.temp}°C` : ''}`);
+    // Card là của cả máy, Windows cũng dùng, nên chỉ hiện khi chính phiên này có lệnh đang mở card.
+    // Driver không cho biết riêng từng tiến trình trong WSL chiếm bao nhiêu, nên VRAM vẫn là của cả card và ghi rõ như vậy.
+    if (r.card) for (const c of cards_) stat(`Card - ${c.name}`, c.total ? heavy(c.mem) : pctOf(c.use), c.total ? `/ ${roomy(c.total)} VRAM, tính cả card` : 'tính cả card', `Phiên này có lệnh đang dùng card. VRAM là của cả card, gồm cả phần Windows đang dùng.\nCard đang chạy ${pctOf(c.use)}${c.temp ? `, ${c.temp}°C` : ''}`);
     const parts = [['core', inWsl ? 'WSL' : 'Windows', r.core], ['cmd', 'Code', r.cmd], ['rest', 'MCP và khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
     for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = `Claude Code chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = 'Các lệnh và code Claude đang chạy'; if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
     M.sum.append(bar, key);

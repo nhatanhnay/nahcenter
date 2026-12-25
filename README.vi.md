@@ -166,7 +166,7 @@ Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RA
 - Vòng tròn ở thẻ phiên chính là phần ngữ cảnh đã dùng.
 - Các agent chạy chung trong một tiến trình Claude Code, nên không tách được RAM hay CPU riêng cho từng agent. Phần dùng chung đó là ô màu "WSL" (tím) hoặc "Windows" (xanh dương), tùy phiên chạy ở đâu. "Code" (cam) là các lệnh Claude đang chạy.
 - CPU là phần của phiên trong toàn bộ CPU của máy, như Task Manager.
-- Card: tên card và VRAM đang dùng của cả card. Windows không cho biết từng tiến trình trong WSL dùng bao nhiêu nên không có số riêng cho phiên; lệnh nào đang dùng card thì có chữ "card" ở dòng của nó.
+- Card: chỉ hiện khi phiên có lệnh đang dùng card, và lệnh đó có chữ "card" ở dòng của nó. VRAM là của cả card, gồm cả phần Windows đang dùng, vì driver không cho biết riêng từng tiến trình trong WSL. Mới có cho phiên chạy trong WSL. Card của cả máy thì xem ở biểu đồ góc trái dưới.
 - File Claude gửi, tạo hoặc sửa nằm trong tab Output, mới nhất ở trên. Bấm vào thì mở thành tab riêng.
 - Số đo cập nhật mỗi 2 giây khi bảng mở. Trong WSL là bộ nhớ thật tiến trình chiếm (PSS); trên Windows là working set.
 
