@@ -228,7 +228,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .fbody{display:none;padding-top:3px}.fold.open>.sbody>.fbody{display:block}
 .fold.ok>.dot{background:#4f7a4c}
 
-.sent{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-top:8px}.shold{height:210px;min-width:90px;max-width:100%;border-radius:6px;background:#181818;border:1px solid #333333;overflow:hidden}.sent.one .shold{height:360px}.shold img,.shold video{display:block;height:100%;max-width:100%;object-fit:contain}.shold img{cursor:zoom-in}.sfile{display:inline-flex;align-items:baseline;gap:8px;border:1px solid #3c3c3c;border-radius:6px;padding:6px 12px}
+.sent{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;margin-top:8px}.shold{height:210px;min-width:90px;max-width:100%;border-radius:6px;background:#181818;border:1px solid #333333;overflow:hidden}.sent.one .shold{height:360px}.shold img,.shold video{display:block;height:100%;max-width:100%;object-fit:contain}.shold img{cursor:zoom-in}.shold.big{height:auto!important}.shold.big img{height:auto;cursor:zoom-out}.sfile{display:inline-flex;align-items:baseline;gap:8px;border:1px solid #3c3c3c;border-radius:6px;padding:6px 12px}
 .pics img{cursor:zoom-in}.pics img.big{max-height:70vh;max-width:100%;cursor:zoom-out}
 
 /* xem file */

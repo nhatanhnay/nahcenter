@@ -128,6 +128,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Đồng hồ ở ô nhập là hạn của prompt cache: nhắn tiếp trước khi hết thì nhanh và đỡ tốn usage hơn.
 - Đường dẫn file: bấm vào là xem ngay trong app. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Mũi tên trái phải để chuyển giữa các ảnh và video. Ctrl+bấm thì mở trong VS Code.
 - File Claude gửi cho bạn: ảnh và video hiện ngay trong hội thoại, bấm vào ảnh để phóng to; loại khác là nút bấm để xem.
+- Kết quả review code, trang Claude đăng lên claude.ai và lời nhắn cho bạn luôn hiện rõ, không bị gấp lại. Kết quả của công cụ MCP (cả ảnh chụp) thì bấm mũi tên để mở.
 - Loại khác (Word, Excel, AVI...) có nút "Mở bằng app khác". File chạy được như .exe thì chỉ mở folder chứa nó.
 - Mã màu như `#00c471` hay `hsl(48 95% 54%)` có ô màu bên cạnh.
 - Link web: bấm vào thì hỏi mở trong Nah Center (thành một tab của project) hay bằng trình duyệt. Tích "Lần sau làm luôn, không hỏi" để nhớ lựa chọn; đổi lại ở nút `/`, mục "Khi bấm link". Chuột phải vào link thì luôn được chọn.

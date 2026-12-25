@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('nah', {
   chatStart: call('chat:start'), chatSend: call('chat:send'), chatAnswer: call('chat:answer'), chatInterrupt: call('chat:interrupt'),
   chatModel: call('chat:model'), chatMode: call('chat:mode'), chatEffort: call('chat:effort'), chatStop: tell('chat:stop'), chatRemote: call('chat:remote'), chatFlags: call('chat:flags'), ramAll: call('ram:all'), acctStatus: call('acct:status'), acctCmd: call('acct:cmd'), chatState: call('chat:state'), chatRewind: call('chat:rewind'), chatStyle: call('chat:style'),
   chatMcp: call('chat:mcp'), chatMcpSet: call('chat:mcpset'), saveText: call('save-text'), chatStopTask: call('chat:stoptask'), chatRam: call('chat:ram'),
-  chatSessions: call('chat:sessions'), chatHistory: call('chat:history'), chatRename: call('chat:rename'),
+  chatSessions: call('chat:sessions'), chatHistory: call('chat:history'), chatPics: call('chat:pics'), chatRename: call('chat:rename'),
   chatFiles: call('chat:files'), chatAttach: call('chat:attach'), chatPickFiles: call('chat:pickfiles'), openFile: call('open-file'), view: call('view'), exist: call('exist'), openOut: tell('open-out'),
   guideList: call('guide:list'), guideRead: call('guide:read'), guideWrite: call('guide:write'), guideStat: call('guide:stat'),
   onChatMsg: on('chat:msg'), onChatAsk: on('chat:ask'), onChatAskGone: on('chat:askgone'), onChatEnd: on('chat:end'), onChatTitle: on('chat:title'), onChatCtx: on('chat:ctx'),

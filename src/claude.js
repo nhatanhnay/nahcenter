@@ -227,6 +227,14 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
       return { cut: from, messages: all.slice(from, end).map(({ type, uuid, message, origin, is_meta }) => ({ type, uuid, message: light(message), origin, is_meta })) };
     } catch (e) { return { error: e.message, messages: [] }; }
   });
+  ipcMain.handle('chat:pics', async (_, sid, cwd, id) => {
+    try {
+      const { getSessionMessages } = await sdk(), w = wsl.parse(cwd), out = [];
+      for (const m of await getSessionMessages(sid, w ? { sessionStore: await wsl.store(w, true) } : { dir: cwd })) for (const b of Array.isArray(m.message?.content) ? m.message.content : [])
+        if (b.type === 'tool_result' && b.tool_use_id === id) for (const x of Array.isArray(b.content) ? b.content : []) if (x.type === 'image' && x.source?.type === 'base64') out.push({ type: x.source.media_type, data: x.source.data });
+      return out;
+    } catch { return []; }
+  });
   ipcMain.handle('chat:rename', async (_, sid, title, cwd) => {
     const w = wsl.parse(cwd);
     if (w) return wsl.rename(w, sid, title).catch(() => {});

@@ -141,16 +141,49 @@ function toolView(p, tool, asking) {
     case 'ExitPlanMode': Object.assign(v, { verb: 'Kế hoạch', md: i.plan || '' }); break;
     case 'EnterPlanMode': v.verb = 'Chuyển sang lên kế hoạch'; break;
     case 'AskUserQuestion': Object.assign(v, { verb: 'Hỏi bạn', md: (i.questions || []).map(q => `**${q.question}**${tool.answers?.[q.question] ? '\n' + tool.answers[q.question] : ''}`).join('\n\n') }); break;
+    // những công cụ mang nội dung cho bạn đọc: luôn hiện, không gấp vào "công cụ khác"
+    case 'ReportFindings': Object.assign(v, { verb: 'Kết quả review', main: i.findings ? (i.findings.length ? `${i.findings.length} điểm` : 'Không thấy lỗi nào') : '', md: (i.findings || []).map(findingMd).join('\n') }); break;
+    case 'Artifact': {
+      if (i.action && i.action !== 'publish') { Object.assign(v, { verb: 'Artifact', main: ARTIFACT[i.action] || i.action, res: out }); break; }
+      const url = /^https:\/\//.test(res.url) ? res.url : /https:\/\/claude\.ai\/\S+?(?=[)\s.,]*(?:\s|$))/.exec(r?.text || '')?.[0];
+      Object.assign(v, { verb: res.updated ? 'Cập nhật trang' : 'Đăng trang', main: res.title || i.title || (file && w.base) || '', md: url ? `[${url}](${url})` : '' }); break;
+    }
+    case 'PushNotification': Object.assign(v, { verb: 'Báo cho bạn', main: i.message || '' }); break;
+    case 'ProposeSkills': case 'propose_skills': Object.assign(v, { verb: 'Đề xuất skill', md: (i.proposals || []).map(s => `**${s.name}** (${s.kind === 'improvement' ? 'sửa skill đang có' : 'skill mới'}): ${s.description || ''}`).join('\n\n') }); break;
+    case 'ProposeGoal': Object.assign(v, { verb: 'Đề xuất mục tiêu', md: i.condition || '' }); break;
+    case 'ScheduleWakeup': Object.assign(v, i.stop ? { verb: 'Dừng vòng lặp', main: i.reason || '' } : { verb: 'Hẹn chạy lại', main: i.reason || '', sub: hhmm(res.scheduledFor) }); break;
+    case 'CronCreate': Object.assign(v, { verb: 'Đặt lịch', main: (i.prompt || '').split('\n')[0].slice(0, 160), sub: [res.humanSchedule || i.cron, res.nextFireAt && `lần tới ${hhmm(res.nextFireAt)}`].filter(Boolean).join(', ') }); break;
+    case 'CronDelete': Object.assign(v, { verb: 'Bỏ lịch', main: i.id || '' }); break;
+    case 'CronList': Object.assign(v, { verb: 'Xem các lịch đã đặt', res: out }); break;
+    case 'RemoteTrigger': Object.assign(v, { verb: 'Tác vụ hẹn giờ trên claude.ai', main: { list: 'xem danh sách', get: 'xem', create: 'tạo mới', update: 'sửa', run: 'chạy ngay', list_runs: 'xem các lần chạy', get_run_log: 'xem nhật ký' }[i.action] || i.action || '', res: out }); break;
+    case 'Monitor': Object.assign(v, { verb: 'Theo dõi', main: i.description || '', cmd: i.command || i.ws?.url || '', out }); break;
+    case 'Workflow': Object.assign(v, { verb: 'Workflow', main: res.workflowName || i.name || /name:\s*['"`]([^'"`]+)/.exec(i.script || '')?.[1] || '', sub: res.summary || '', rows: i.script ? lineRows(i.script, 'javascript') : null, quiet: true }); break;
+    case 'TaskStop': case 'KillShell': case 'KillBash': Object.assign(v, { verb: 'Dừng việc chạy nền', main: res.command || i.task_id || i.shell_id || '' }); break;
+    case 'TaskOutput': case 'BashOutput': case 'AgentOutputTool': Object.assign(v, { verb: 'Xem kết quả chạy nền', res: out }); break;
+    case 'TaskList': Object.assign(v, { verb: 'Xem danh sách việc', todos: Array.isArray(res.tasks) ? res.tasks.map(d => ({ status: d.status, content: d.subject })) : null, res: Array.isArray(res.tasks) ? '' : out, quiet: true }); break;
+    case 'TaskGet': Object.assign(v, { verb: 'Xem việc', main: res.task?.subject || `#${i.taskId || ''}` }); break;
+    case 'SendMessage': Object.assign(v, { verb: 'Nhắn agent', main: [i.to || i.recipient, i.summary].filter(Boolean).join(': '), md: typeof i.message === 'string' ? i.message : i.content || '', quiet: true }); break;
+    case 'ListAgents': case 'ListPeers': Object.assign(v, { verb: 'Xem các agent', res: out }); break;
+    case 'EnterWorktree': Object.assign(v, { verb: 'Vào worktree', main: i.name || i.path || res.worktreePath || '', sub: res.worktreeBranch || '' }); break;
+    case 'ExitWorktree': Object.assign(v, { verb: 'Rời worktree', sub: i.action === 'remove' ? 'xóa bản làm việc này' : 'giữ lại trên máy' }); break;
+    case 'ToolSearch': Object.assign(v, { verb: 'Tìm công cụ', main: (i.query || '').replace(/^select:/, '').replace(/,/g, ', ') }); break;
+    case 'ListMcpResourcesTool': case 'ReadMcpResourceTool': case 'ReadMcpResourceDirTool': Object.assign(v, { verb: 'Xem tài liệu MCP', main: i.uri || i.server || '', res: out }); break;
+    case 'RefreshMcpTools': case 'WaitForMcpServers': Object.assign(v, { verb: 'Nạp lại công cụ MCP', main: i.server || '' }); break;
+    case 'ReadNotifications': Object.assign(v, { verb: 'Đọc thông báo', res: out }); break;
+    case 'Projects': Object.assign(v, { verb: 'Project trên claude.ai', main: i.path || i.query || '', res: out }); break;
+    case 'LSP': Object.assign(v, { verb: 'Tra mã nguồn', main: [i.operation, i.query || i.symbol].filter(Boolean).join(' '), sub: i.filePath ? where(p, i.filePath).rel : '', res: out }); break;
     case 'SendUserFile': Object.assign(v, { verb: 'Gửi bạn', main: i.caption || '', sent: sentFiles(i) }); break;
     case 'SendUserMessage': Object.assign(v, { verb: 'Nhắn bạn', md: i.message || '', sent: sentFiles(i) }); break;
     default: {
       const m = /^mcp__(.+?)__(.+)$/.exec(tool.name);
       if (m) v.verb = `${m[1].replace(/_/g, ' ')}: ${m[2].replace(/_/g, ' ')}`;
       const first = Object.values(i).find(x => typeof x === 'string'); v.main = first ? first.split('\n')[0].slice(0, 160) : '';
+      v.res = out;                                    // công cụ MCP và công cụ chưa biết: bấm mở ra là đọc được kết quả
       if (asking || r?.error) v.rows = lineRows(JSON.stringify(i, null, 2), 'json');
     }
   }
   if (r?.error && !tool.denied && v.out === undefined) v.out = r.text;
+  if (r?.error || !v.res) v.res = undefined; else { v.quiet = true; v.shots = /\[ảnh\]/.test(v.res); }
   return v;
 }
 function brief(p, tool) {
@@ -158,7 +191,13 @@ function brief(p, tool) {
   const v = toolView(p, tool); return `${v.verb} ${v.w ? v.w.base : v.main || (v.cmd || '').split('\n')[0]}`.trim();
 }
 const strip = s => (s || '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/<\/?tool_use_error>/g, '').replace(/\r(?!\n)/g, '\n').trimEnd();
-function toolBody(p, v, clip) {
+const ARTIFACT = { list: 'xem danh sách', read: 'đọc', list_types: 'xem các loại', watch: 'theo dõi', unwatch: 'thôi theo dõi', status: 'xem tình trạng', upload_asset: 'tải file lên', list_assets: 'xem file', read_asset: 'đọc file', delete_asset: 'xóa file', pin: 'ghim', unpin: 'bỏ ghim' };
+const hhmm = ms => ms ? new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+function findingMd(f) {
+  const tag = [{ important: 'quan trọng', pre_existing: 'có từ trước', nit: 'nhỏ' }[f.severity], { fixed: 'đã sửa', skipped: 'bỏ qua', no_change_needed: 'không cần sửa' }[f.outcome], f.verdict === 'PLAUSIBLE' && 'chưa chắc'].filter(Boolean).join(', ');
+  return `1. ${f.summary || f.short_summary || ''}${tag ? ` *(${tag})*` : ''}  \n   \`${f.file}${f.line ? ':' + f.line : ''}\`${f.failure_scenario ? `  \n   ${f.failure_scenario.replace(/\n+/g, ' ')}` : ''}`;
+}
+function toolBody(p, v, clip, tool) {
   const parts = [];
   if (v.cmd === '' && !v.out) return parts;            // Claude còn đang viết lệnh, chưa có gì để hiện
   if (v.cmd != null) {
@@ -167,10 +206,20 @@ function toolBody(p, v, clip) {
     parts.push(box);
   } else if (v.rows?.length) parts.push(codeBox(v.rows, { clip, file: v.w && v.file !== false ? v.path : null, p, line: v.line }));
   if (v.cmd == null && v.out) { const o = strip(v.out); if (o) { const ob = codeBox(o.split('\n').map(l => ({ h: esc(l) })), { clip: 5, wrap: true }); ob.classList.add('out'); parts.push(ob); } }
+  if (v.res) { const o = strip(v.res).replace(/^\[ảnh\]\n?/gm, '').trim(); if (o) { const ob = codeBox(o.split('\n').map(l => ({ h: esc(l) })), { clip: 12, wrap: true }); ob.classList.add('out'); parts.push(ob); } if (v.shots && tool?.t) parts.push(shotBox(tool)); }
   if (v.todos) { const u = el('ul', 'todos'); for (const d of v.todos) u.append(el('li', d.status, d.content)); parts.push(u); }
   if (v.md) { const d = el('div', 'md small'); md(d, v.md); parts.push(d); }
   if (v.sent?.length && v.out === undefined) parts.push(sentBox(p, v.sent));      // có v.out là gửi lỗi
   return parts;
+}
+// ảnh công cụ MCP trả về (chụp trang web chẳng hạn): không giữ trong RAM, mở ra mới đọc lại từ file phiên
+function shotBox(tool) {
+  const box = el('div', 'sent'), t = tool.t, say = s => box.replaceChildren(el('span', 'dim', s)); if (!tool.open) return box; say('Đang lấy ảnh…');
+  nah.chatPics(t.sid, byId(t.pid).path, tool.id).then(l => {
+    if (!l.length) return say('Không đọc lại được ảnh này.');
+    box.replaceChildren(...l.map(x => { const h = el('span', 'shold'), m = el('img'); m.alt = 'Ảnh công cụ trả về'; m.src = `data:${x.type};base64,${x.data}`; m.onclick = () => h.classList.toggle('big'); h.append(m); return h; }));
+  });
+  return box;
 }
 // file Claude gửi cho bạn: ảnh và video hiện luôn, loại khác là nút bấm để xem
 const sentFiles = i => [i.files ?? i.attachments ?? []].flat().map(f => typeof f === 'string' ? f : f?.path || f?.file_path).filter(Boolean);
@@ -203,10 +252,10 @@ function drawTool(t, tool) {
   if (tool.denied) head.append(el('span', 'dim', 'đã từ chối'));
   head.append(el('span', 'grow'));
   if (v.add) head.append(el('span', 'plus', `+${v.add}`)); if (v.del) head.append(el('span', 'minus', `−${v.del}`));
-  const body = tool.asking || (tool.denied && v.cmd == null) ? [] : toolBody(p, v, 6);
+  const body = tool.asking || (tool.denied && v.cmd == null) ? [] : toolBody(p, v, 6, tool);
   const long = ['Agent', 'Kế hoạch', 'Skill'].includes(v.verb);
   if (body.length) {
-    if (tool.open == null) tool.open = !(long && v.verb === 'Agent');
+    if (tool.open == null) tool.open = !(long && v.verb === 'Agent') && !v.quiet;
     const c = btn('icon chev' + (tool.open ? ' open' : ''), null, () => { tool.open = !tool.open; drawTool(t, tool); }, tool.open ? 'Thu gọn' : 'Mở ra'); c.append(svg(CI.down)); head.append(c);
   }
   const b = s.lastChild; b.replaceChildren(head, ...(tool.open ? body : []));
@@ -299,7 +348,7 @@ function put(t, node) {
   t.col.insertBefore(node, t.busy); scroll(t); return node;
 }
 // Các bước đọc, tìm, chạy lệnh liền nhau được gộp thành một dòng khi đã xong. Sửa file thì luôn để riêng.
-const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite', 'SendUserFile', 'SendUserMessage']);
+const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite', 'SendUserFile', 'SendUserMessage', 'ReportFindings', 'Artifact', 'PushNotification', 'ProposeSkills', 'propose_skills', 'ProposeGoal']);
 function fold(t) {
   const run = t.run || []; t.run = [];
   const tools = run.filter(x => t.col.contains(x.step)); if (tools.length < 2) return;
@@ -596,7 +645,7 @@ function toolStep(t, id, name, input) {
   let x = t.tools.get(id);
   if (!x) {
     if (LOUD.has(name)) fold(t);
-    x = { id, name, input, step: step(t, 'tool') }; t.tools.set(id, x);
+    x = { id, name, t, input, step: step(t, 'tool') }; t.tools.set(id, x);
     watch(t, x.step, { holder: x.step.lastChild, draw: () => drawTool(t, x), guess: () => LOUD.has(name) ? 190 : 120, busy: () => !x.result && !x.old, words: () => [x.input.file_path, ...(name.startsWith('SendUser') ? sentFiles(x.input) : [])].filter(Boolean).map(f => `\`${f}\``).join(' ') });
     if (!LOUD.has(name)) (t.run ||= []).push(x);
   } else x.input = input;
