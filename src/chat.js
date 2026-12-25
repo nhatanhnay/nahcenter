@@ -343,7 +343,7 @@ function fitBar(bar) {
 const hasDraft = t => !!(t.ta.value.trim() || t.images.length || t.files.length);
 function scroll(t, force) { if (force) t.stick = true; if (t.stick && !t.quiet) t.log.scrollTop = t.log.scrollHeight; }
 function put(t, node) {
-  t.empty?.remove(); t.empty = null;
+  leaveEmpty(t);
   if (!/ (tool|think)\b/.test(' ' + node.className)) fold(t);
   t.col.insertBefore(node, t.busy); scroll(t); return node;
 }
@@ -407,13 +407,29 @@ async function openChat(t) {
   if (t.hold) drawHold(t);
   start_(t);
 }
-async function emptyView(t) {
-  const p = byId(t.pid), e = t.empty = el('div', 'hello');
-  e.append(el('h2', '', p.name)); t.col.prepend(e);
-  const list = (await nah.chatSessions(p.path)).filter(s => !p.terms.some(q => q.sid === s.sid)).slice(0, 4);
-  if (!list.length || t.empty !== e) return;
-  e.append(el('p', '', 'Tiếp tục phiên gần đây'));
-  for (const s of list) { const b = btn('recent', '', () => resume(p, s, t)); b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); e.append(b); }
+// Phiên mới: ô nhập nằm giữa khung, trên là tên project, dưới là các phiên gần đây. Có tin nhắn đầu tiên thì về bố cục thường.
+function emptyView(t) {
+  const p = byId(t.pid), main = t.host.firstChild; t.empty = startHead(p); t.col.prepend(t.empty);
+  t.below = el('div', 'below'); t.below.append(recents(p, t)); main.append(t.below); main.classList.add('fresh');
+}
+function leaveEmpty(t) {
+  if (!t.empty) return; const main = t.host.firstChild, dock = t.box.closest('.dock'), y = dock.getBoundingClientRect().top;
+  t.empty.remove(); t.below.remove(); t.empty = t.below = null; main.classList.remove('fresh');
+  const d = y - dock.getBoundingClientRect().top; if (d && !matchMedia('(prefers-reduced-motion:reduce)').matches) dock.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+}
+function startHead(p) {
+  const e = el('div', 'hello'), sub = el('p'); if (p.wsl) sub.append(el('span', 'tag wsl', 'WSL'));
+  if (p.loose) sub.append('Không gắn với project nào'); else { if (p.branch) sub.append(el('span', '', p.branch)); const w = el('span', 'where', p.wsl ? p.root : p.path); w.title = w.textContent; sub.append(w); }
+  e.append(el('h2', '', p.name), sub); return e;
+}
+// danh sách phiên gần đây; blank: tab trống đang đứng, để phiên cũ mở thế vào đó
+function recents(p, blank) {
+  const e = el('div', 'starts'); e.hidden = true;
+  nah.chatSessions(p.path).then(all => {
+    const list = all.filter(s => !p.terms.some(q => q.sid === s.sid)).slice(0, 5); if (!list.length) return;
+    const h = el('div', 'shead'); h.append(el('span', '', 'Phiên gần đây')); if (all.length > list.length) h.append(btn('', 'Xem tất cả', () => historyMenu(p, h)));
+    e.append(h); for (const s of list) { const b = btn('recent', '', () => resume(p, s, blank)); b.title = s.title; b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); e.append(b); } e.hidden = false;
+  }); return e;
 }
 function ago(ms) {
   const m = Math.round((Date.now() - ms) / 60000);

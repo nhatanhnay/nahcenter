@@ -377,7 +377,12 @@ function fillPane(s, p, i) {
       e.append(el('h1', '', 'Chưa có project nào'));
       const t = el('p'); t.append('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ ', el('code', '', 'nah .'), ' trong terminal.');
       const b = el('button', 'primary', 'Thêm project'); b.onclick = () => addMenu(b);
-      const c = el('button', 'ghost', 'Chat thường'); c.onclick = looseChat; e.append(t, b, c);
+      const c = el('button', 'ghost', 'Chat thường'), row = el('div', 'srow'); c.onclick = looseChat; row.append(b, c); e.append(t, row); e.classList.add('start');
+      if (body.firstChild?.dataset?.page === 'none') return; e.dataset.page = 'none';
+      nah.recent().then(list => {
+        if (!list.length) return; const box = el('div', 'starts'), h = el('div', 'shead'); h.append(el('span', '', 'Mở gần đây trong VS Code')); box.append(h); e.append(box);
+        for (const r of list.slice(0, 6)) { const x = el('button', 'recent'); x.title = r.path; x.append(el('span', '', r.name), el('span', 'dim', r.sub)); x.onclick = async () => addProjects(await nah.describe([r.path])); box.append(x); }
+      });
     } else e.append(el('p', '', 'Bấm hoặc kéo một project từ cột trái vào ô này.'));
     body.replaceChildren(e); return;
   }
@@ -398,6 +403,7 @@ function fillPane(s, p, i) {
     b.append(x); tabs.append(b);
   });
   head.append(tabs);
+  requestAnimationFrame(() => { const on = tabs.querySelector('.on'); if (on) { const a = on.getBoundingClientRect(), b = tabs.getBoundingClientRect(); if (a.right > b.right) tabs.scrollLeft += a.right - b.right; } });      // nhiều tab quá thì cuộn tới tab đang mở
   if (!p.missing) head.append(iconBtn(ICON.plus, 'Mở phiên Claude hoặc terminal mới', b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
     { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) }, null, { title: 'Terminal' },
@@ -429,8 +435,9 @@ function fillPane(s, p, i) {
       e.append(el('p', '', `Không tìm thấy folder ${p.path}. Có thể nó đã bị đổi tên hoặc chuyển chỗ.`));
       const b = el('button', 'primary', 'Bỏ khỏi Nah Center'); b.onclick = () => removeProject(p); e.append(b);
     } else {
-      e.append(el('p', '', 'Project này chưa mở phiên nào.'));
-      const b = el('button', 'primary', 'Phiên Claude mới'); b.onclick = () => newChat(p); e.append(b);
+      // vẽ lại khung thì giữ nguyên trang này, khỏi đọc lại danh sách phiên
+      const key = `${p.id} ${p.branch}`; if (body.firstChild?.dataset?.page === key) return; e.dataset.page = key; e.classList.add('start');
+      const b = el('button', 'primary', 'Phiên Claude mới'), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); c.onclick = () => newTerm(p); row.append(b, c); e.append(startHead(p), row, recents(p));
     }
     body.replaceChildren(e);
   }

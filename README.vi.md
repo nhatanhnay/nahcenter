@@ -133,6 +133,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Mã màu như `#00c471` hay `hsl(48 95% 54%)` có ô màu bên cạnh.
 - Link web: bấm vào thì hỏi mở trong Nah Center (thành một tab của project) hay bằng trình duyệt. Tích "Lần sau làm luôn, không hỏi" để nhớ lựa chọn; đổi lại ở nút `/`, mục "Khi bấm link". Chuột phải vào link thì luôn được chọn.
 - Tab web: Ctrl+R tải lại, Ctrl+L sửa địa chỉ, Alt+←/→ lùi tiến. Đăng nhập trong tab được lưu riêng, không dùng chung với trình duyệt của bạn. Mỗi tab là một tiến trình riêng nên tốn thêm RAM; đóng tab là trả lại.
+- Phiên mới và project chưa mở phiên nào đều có sẵn danh sách phiên gần đây, bấm vào là mở lại.
 - Phiên cũ: nút đồng hồ. Gõ vào ô trên cùng để tìm theo tên trong mọi phiên của project, không cần dấu. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
 - Đừng mở cùng một phiên ở hai nơi cùng lúc.
 - Gợi ý câu tiếp theo: sau mỗi lượt, Claude đoán câu bạn sắp nhắn và hiện chữ mờ trong ô nhập. Tab hoặc → để lấy, Esc để bỏ, gõ câu khác thì nó tự ẩn. Tắt ở nút `/`, mục "Gợi ý câu tiếp theo".
