@@ -138,6 +138,9 @@ function guardWeb(host) {
   host.on('did-attach-webview', (_e, wc) => {
     wc.setWindowOpenHandler(({ url }) => { if (WEB.test(url)) send('web:open', wc.id, url); return { action: 'deny' }; });
     for (const ev of ['will-navigate', 'will-redirect']) wc.on(ev, e => { if (e.isMainFrame && !WEB.test(e.url)) e.preventDefault(); });
+    // Ctrl + lăn chuột phóng to trang. Electron không báo hướng lăn trong webview, nên cài một bộ nghe nhỏ ở vùng tách khỏi mã của trang.
+    wc.on('dom-ready', () => wc.executeJavaScriptInIsolatedWorld(90, [{ code: `addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();console.debug('nah-zoom'+(e.deltaY<0?'+':'-'))},{capture:true,passive:false})` }]).catch(() => {}));
+    wc.on('console-message', e => { const m = /^nah-zoom([+-])$/.exec(e.message); if (m) wc.setZoomLevel(Math.max(-4, Math.min(6, wc.getZoomLevel() + (m[1] === '+' ? 0.5 : -0.5)))); });
     wc.on('before-input-event', (e, i) => {
       if (i.type !== 'keyDown') return;
       const nav = wc.navigationHistory, only = i.control && !i.alt;

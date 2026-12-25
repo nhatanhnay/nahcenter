@@ -18,12 +18,20 @@ function applySizes() {
   const t = curTerm(activeProject()); if (t?.x?.element) requestAnimationFrame(() => fitIn(t.host.parentElement)); else if (t?.kind === 'chat') { if (t.stick) scroll(t, true); wakeLog(t); }
 }
 function setSize(k, v) { const [, a, b] = SIZE[k]; sizes[k] = Math.max(a, Math.min(b, v)); applySizes(); nah.save({ sizes: { ...sizes } }); }
-// Ctrl + = / - / 0 như VS Code: chỉnh cả hai cùng lúc
+// Ctrl + = / - / 0: chỉnh cả hai cùng lúc
 function zoomKey(e) {
   const d = { Equal: 1, NumpadAdd: 1, Minus: -1, NumpadSubtract: -1, Digit0: 0, Numpad0: 0 }[e.code]; if (d === undefined || !e.ctrlKey || e.altKey) return;
-  e.preventDefault(); e.stopPropagation(); for (const k of ['text', 'mono']) setSize(k, d ? sizes[k] + d : SIZE[k][0]); toast(`Cỡ chữ ${sizes.text}, code ${sizes.mono}`);
+  e.preventDefault(); e.stopPropagation(); zoom(d);
 }
+function zoom(d) { for (const k of ['text', 'mono']) setSize(k, d ? sizes[k] + d : SIZE[k][0]); toast(`Cỡ chữ ${sizes.text}, code ${sizes.mono}`); }
 addEventListener('keydown', zoomKey, true);
+// Ctrl + lăn chuột: mỗi nấc một cỡ. Touchpad gửi nhiều mẩu nhỏ nên cộng dồn cho đủ một nấc.
+let rolled = 0, rolledAt = 0;
+addEventListener('wheel', e => {
+  if (!e.ctrlKey || e.altKey) return; e.preventDefault(); e.stopPropagation();
+  if (e.timeStamp - rolledAt > 400 || rolled * e.deltaY < 0) rolled = 0; rolledAt = e.timeStamp; rolled += e.deltaY;
+  if (Math.abs(rolled) >= 80) { zoom(rolled < 0 ? 1 : -1); rolled = 0; }
+}, { capture: true, passive: false });
 function settingsMenu() {
   const p = activeProject(), t = p && p.terms.find(x => x.kind === 'chat' && x.account), again = fn => () => { fn(); setTimeout(settingsMenu); }, sw = s => ({ check: s.label, on: s.on, flip: s.flip });
   openMenu($('#gear'), [{ title: 'Cài đặt', sub: version ? `Nah Center ${version}` : '' },
