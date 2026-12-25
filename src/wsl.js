@@ -104,11 +104,20 @@ async function titleOf(w, sid) {
   const st = f && await fsp.stat(f).catch(() => null); if (!st) return '';
   const [a, b] = await ends(f, st.size); return lastOf(a + '\n' + b, 'customTitle') || lastOf(a + '\n' + b, 'aiTitle');
 }
+function noPics(m) {
+  if (m.toolUseResult?.file?.base64) m.toolUseResult = { ...m.toolUseResult, file: { ...m.toolUseResult.file, base64: '' } };
+  for (const b of Array.isArray(m.message?.content) ? m.message.content : []) if (b.type === 'tool_result' && Array.isArray(b.content)) b.content = b.content.map(x => x.type === 'image' ? { type: 'image' } : x);
+}
 async function store(w) {
   const dir = await sessionDir(w);
   return { append: async () => {}, load: async ({ sessionId }) => {
-    const text = dir && await fsp.readFile(path.join(dir, sessionId + '.jsonl'), 'utf8').catch(() => null);
-    return text ? text.split('\n').filter(Boolean).flatMap(l => { try { return [JSON.parse(l)]; } catch { return []; } }) : null;
+    const all = dir && await fsp.readFile(path.join(dir, sessionId + '.jsonl')).catch(() => null), out = []; if (!all?.length) return null;
+    // đọc từng dòng và bỏ ngay ảnh Claude tự đọc: phiên nhiều ảnh nặng cả trăm MB mà hội thoại chỉ ghi "[ảnh]"
+    for (let i = 0, j; i < all.length; i = j + 1) {
+      j = all.indexOf(10, i); if (j < 0) j = all.length; if (j === i) continue;
+      try { const m = JSON.parse(all.toString('utf8', i, j)); if (j - i > 50000) noPics(m); out.push(m); } catch {}
+    }
+    return out;
   } };
 }
 async function rename(w, sid, title) {

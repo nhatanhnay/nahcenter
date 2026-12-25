@@ -214,6 +214,8 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
   });
   // từng trang 400 mục tính từ cuối; before: uuid của mục cũ nhất đang hiện
   const asked = m => m.type === 'user' && !(Array.isArray(m.message?.content) && m.message.content.some(b => b.type === 'tool_result'));
+  // Ảnh Claude tự đọc nằm nguyên trong file phiên (mỗi ảnh có khi vài MB) mà hội thoại chỉ ghi "[ảnh]", nên không chuyển sang giao diện
+  const light = m => Array.isArray(m?.content) ? { ...m, content: m.content.map(b => b.type === 'tool_result' && Array.isArray(b.content) ? { ...b, content: b.content.map(x => x.type === 'image' ? { type: 'image' } : x) } : b) } : m;
   ipcMain.handle('chat:history', async (_, sid, cwd, full, before) => {
     try {
       const { getSessionMessages } = await sdk();
@@ -222,7 +224,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
       const end = before ? all.findIndex(m => m.uuid === before) : all.length; if (end < 0) return { error: 'Không tìm thấy chỗ nối.', messages: [] };
       let from = full ? 0 : Math.max(0, end - 400);
       for (let i = from; i > Math.max(0, from - 200); i--) if (asked(all[i])) { from = i; break; }      // cắt ở một tin bạn nhắn, để không lệnh nào lìa khỏi kết quả của nó
-      return { cut: from, messages: all.slice(from, end).map(({ type, uuid, message, origin, is_meta }) => ({ type, uuid, message, origin, is_meta })) };
+      return { cut: from, messages: all.slice(from, end).map(({ type, uuid, message, origin, is_meta }) => ({ type, uuid, message: light(message), origin, is_meta })) };
     } catch (e) { return { error: e.message, messages: [] }; }
   });
   ipcMain.handle('chat:rename', async (_, sid, title, cwd) => {
