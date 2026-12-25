@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>Nah Center</title>
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="../node_modules/@highlightjs/cdn-assets/styles/vs2015.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <button id="collapse" class="icon" title="Thu gọn cột project (Ctrl+Shift+B)" aria-label="Thu gọn cột project"><svg viewBox="0 0 16 16"><path d="M2.5 3h11v10h-11zM6 3v10"/></svg></button>
+  <button id="summary" title="Nhảy tới project cần bạn tiếp theo (Ctrl+Shift+J)"></button>
+  <span class="grow"></span>
+</header>
+<div id="main">
+  <nav id="side" aria-label="Project">
+    <div id="list"></div>
+    <button id="add"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg><span>Thêm project</span></button>
+    <section id="usage" aria-label="Usage Claude"></section>
+  </nav>
+  <main id="panes"></main>
+</div>
+<div id="menu" role="menu" hidden></div>
+<div id="viewer" role="dialog" aria-label="Xem ảnh" tabindex="-1" hidden></div>
+<div id="toast" role="status" hidden></div>
+<script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+<script src="../node_modules/marked/lib/marked.umd.js"></script>
+<script src="../node_modules/dompurify/dist/purify.min.js"></script>
+<script src="../node_modules/@highlightjs/cdn-assets/highlight.min.js"></script>
+<script src="app.js"></script>
+<script src="chat.js"></script>
+<script src="map.js"></script>
+<script src="palette.js"></script>
+<script src="docs.js"></script>
+</body>
+</html>

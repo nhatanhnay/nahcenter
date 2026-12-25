@@ -1,0 +1,552 @@
+'use strict';
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svg = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 16 16"><path d="${d}"/></svg>`; return t.content.firstChild; };
+const ICON = { book: 'M3 3.2c2-.7 3.8-.5 5 .6 1.2-1.1 3-1.3 5-.6v9.3c-2-.7-3.8-.5-5 .6-1.2-1.1-3-1.3-5-.6zM8 3.8v9.3', clock: 'M8 4.5V8l2.3 1.5M8 14A6 6 0 108 2a6 6 0 000 12z', x: 'M4 4l8 8M12 4l-8 8', plus: 'M8 3v10M3 8h10', dots: 'M3.5 8h.01M8 8h.01M12.5 8h.01' };
+
+let projects = [];               // {id,path,name,branch,missing,terms,cur}
+let slots = [null];              // id project ở từng ô
+let active = 0;                  // ô đang dùng
+let distros = [];
+let shells = [], tools = [], shellId = null, hasCode = false, win = false, build = 0;
+let nextId = 1;
+const terms = new Map();
+const byId = id => projects.find(p => p.id === id);
+const curTerm = p => p && p.terms[p.cur];
+const activeProject = () => byId(slots[active]);
+
+// ================= trạng thái terminal =================
+// run : đang in ra liên tục      need: có câu hỏi hoặc chuông, chờ bạn
+// done: vừa ngừng in, bạn chưa xem    idle: không có gì mới
+const RANK = { idle: 0, done: 1, run: 2, need: 3 };
+const LABEL = { need: 'Cần bạn', run: 'Đang chạy', done: 'Có kết quả mới', idle: '' };
+const ASK = /\(y\/n\)|\[y\/n\]|\(yes\/no|do you want|would you like|proceed\?|❯\s*1\.|›\s*1\.|press (enter|any key)|password.*:\s*$/im;
+const statusOf = p => p.terms.reduce((s, t) => RANK[t.status] > RANK[s] ? t.status : s, 'idle');
+const visible = t => { const p = byId(t.pid); return slots.includes(t.pid) && curTerm(p) === t && document.hasFocus(); };
+
+function tail(t, n) {
+  const b = t.x.buffer.active, out = [];
+  for (let i = b.baseY + b.cursorY + 6; i >= 0 && out.length < n; i--) {
+    const s = b.getLine(i)?.translateToString(true).trim();
+    if (s && /[\p{L}\p{N}]/u.test(s)) out.unshift(s);
+  }
+  return out;
+}
+// dòng đáng đọc nhất để hiện ở cột trái: câu hỏi nếu đang chờ, còn lại là dòng nội dung cuối
+function gist(t) {
+  if (t.kind === 'chat') return t.line || t.activity;
+  const lines = tail(t, 14);
+  const clean = l => l.replace(/^[^\p{L}\p{N}(]+/u, '').replace(/[\s│|]+$/, '');
+  const pickd = t.status === 'need' ? lines.findLast(l => /\?\s*[│|]?$|\(y\/n|\[y\/n/i.test(l) && !/shortcuts/i.test(l))
+    : lines.findLast(l => !/[$#>%❯]$|\? for shortcuts|shift\+tab|^[>❯$]/i.test(l));
+  return clean(pickd || '');
+}
+// Tiêu đề do chương trình đặt (Claude Code, Codex...). Bỏ ký hiệu xoay ở đầu,
+// và bỏ tiêu đề mặc định của shell như đường dẫn hay user@máy.
+function cleanTitle(raw) {
+  const s = raw.replace(/^[^\p{L}\p{N}([/~\\]+/u, '').trim();
+  if (/^([a-z]:[\\/]|[/~\\])|\.(exe|cmd|bat)\b|^\S+@\S+:|^MINGW|^(administrator: *)?(windows powershell|powershell|pwsh|command prompt|bash|zsh|cmd|wsl|node)\b.{0,12}$/i.test(s)) return '';
+  return s;
+}
+// thứ tự ưu tiên: tên bạn tự đặt, tiêu đề phiên, tên shell
+function label(t) {
+  if (t.custom || t.title) return t.custom || t.title;
+  const same = byId(t.pid).terms.filter(q => q.name === t.name && !q.custom && !q.title);
+  return same.length > 1 ? `${t.name} ${same.indexOf(t) + 1}` : t.name;
+}
+function rename(t, tab) {
+  const span = tab.querySelector('span'), inp = el('input');
+  inp.value = label(t); inp.setAttribute('aria-label', 'Tên terminal');
+  let done = false;
+  const end = ok => {
+    if (done) return; done = true;
+    const v = inp.value.trim();
+    if (ok && v !== label(t)) {                  // để trống: quay về tên tự động
+      t.custom = v;
+      if (t.kind === 'chat') { if (t.sid && v) nah.chatRename(t.sid, v, byId(t.pid).path); save(); }
+    }
+    inp.replaceWith(span); paint(); focusActive();
+  };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.isComposing) return; if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); end(e.key === 'Enter'); } };
+  inp.onblur = () => end(true);
+  inp.onclick = inp.ondblclick = e => e.stopPropagation();
+  span.replaceWith(inp); inp.focus(); inp.select();
+}
+function setStatus(t, s, bell = false) {
+  t.bell = bell;
+  if (t.status === s) return;
+  t.status = s;
+  t.line = gist(t);
+  if (s === 'need') nah.attention();
+  ping(t); paint();
+}
+// Báo qua Windows; main.js bỏ qua nếu bạn đang ở trong Nah Center. Terminal chỉ báo khi có câu hỏi hoặc chuông,
+// vì "vừa ngừng in" thì dev server cũng thế sau mỗi lần ghi log.
+function ping(t) {
+  const need = t.status === 'need', p = byId(t.pid), chat = t.kind === 'chat';
+  if (t.status === 'idle') t.pinged = '';
+  if (!p || !(need || (chat && t.status === 'done'))) return nah.unnotify(t.id);
+  const a = chat && need && t.asks[0], cmd = a && /^(Bash|PowerShell)$/.test(a.name) && a.input.command, bad = !need && t.final?.bad;
+  const text = need ? [t.line || 'Có việc cần bạn xem', cmd].filter(Boolean).join('\n') : t.final?.text || '';
+  if (!chat) { if (t.pinged === text) return; t.pinged = text; }
+  nah.notify({ id: t.id, need, title: `${p.name} ${need ? 'đang chờ bạn' : bad ? 'dừng vì lỗi' : 'đã xong'}`, body: [label(t), gloss(text)].filter(Boolean).join('\n') });
+}
+// vài chữ đầu của câu trả lời, bỏ ký hiệu markdown
+function gloss(s) {
+  const one = s.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*\|.*$/gm, ' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s*(#+|[-*>]|\d+\.)\s+/gm, '').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ').trim();
+  return one.length > 160 ? one.slice(0, 159).replace(/\s+\S*$/, '') + '…' : one;
+}
+nah.onGoto(id => { const t = terms.get(id), p = t && byId(t.pid); if (!p) return; p.cur = p.terms.indexOf(t); show(p.id); });
+function onOutput(t) {
+  const now = Date.now();
+  // output do gõ phím hoặc đổi kích thước không phải là "đang chạy"
+  if (now - t.sized < 900 || now - t.typed < 350) { t.check = true; t.last = now; t.since = now; return; }
+  if (now - t.last > 1500) t.since = now;
+  t.last = now; t.check = true;
+  if (now - t.since > 1200 && t.status !== 'run') setStatus(t, 'run');
+}
+function scan() {
+  const now = Date.now();
+  let lines = false;
+  for (const t of terms.values()) {
+    if (t.kind !== 'term') continue;
+    if (t.status === 'run') { const l = gist(t); if (l !== t.line) { t.line = l; lines = true; } }
+    if (!t.check || now - t.last < 2500) continue;
+    t.check = false;
+    if (ASK.test(tail(t, 8).join('\n'))) setStatus(t, 'need');
+    else if (t.status === 'run') setStatus(t, visible(t) ? 'idle' : 'done');
+  }
+  if (lines) paint();
+}
+setInterval(scan, 600); nah.onTick(scan);
+function seen() {
+  for (const t of terms.values()) if (visible(t) && (t.status === 'done' || (t.status === 'need' && t.bell))) setStatus(t, 'idle');
+}
+
+// ================= terminal =================
+const THEME = {       // màu terminal của VS Code
+  background: '#1f1f1f', foreground: '#cccccc', cursor: '#cccccc', cursorAccent: '#1f1f1f', selectionBackground: '#264f78',
+  black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510', blue: '#2472c8', magenta: '#bc3fbc', cyan: '#11a8cd', white: '#e5e5e5',
+  brightBlack: '#666666', brightRed: '#f14c4c', brightGreen: '#23d18b', brightYellow: '#f5f543', brightBlue: '#3b8eea', brightMagenta: '#d670d6', brightCyan: '#29b8db', brightWhite: '#e5e5e5',
+};
+function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
+  const x = new Terminal({
+    theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: 14, lineHeight: 1.1,
+    scrollback: 8000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
+    ...(win ? { windowsPty: { backend: 'conpty', buildNumber: build } } : {}),
+  });
+  const fit = new FitAddon.FitAddon();
+  x.loadAddon(fit);
+  x.loadAddon(new WebLinksAddon.WebLinksAddon((_e, url) => nah.openUrl(url)));
+  const host = el('div', 'host');
+  const t = { id: 't' + nextId++, kind: 'term', login, noEnter, focus: () => x.focus(), pid: p.id, x, fit, host, status: 'idle', last: 0, since: 0, typed: 0, sized: 0, used: false, line: '', check: false,
+    name: name || p.wsl || shells.find(s => s.id === (sid || shellId))?.name || 'Terminal' };
+  terms.set(t.id, t);
+  p.terms.push(t);
+  p.cur = p.terms.length - 1;
+  render();                       // gắn host vào trang trước khi mở xterm
+  x.open(host);
+  fit.fit();
+  x.attachCustomKeyEventHandler(e => keys(e, t));
+  x.onData(d => {
+    if (t.dead) { if (d === '\r') restart(t); return; }
+    // xterm tự trả lời các câu hỏi của chương trình (vị trí con trỏ, focus); đó không phải người gõ
+    const auto = /^\x1b(\[[IO]|\[[?>]?[\d;]*[cRn]|\]|P)/.test(d);
+    if (!auto) {
+      t.typed = Date.now();
+      if (!t.used) { t.used = true; reportUsed(); }
+      if (t.status !== 'idle' && t.status !== 'run') setStatus(t, 'idle');
+    }
+    nah.write(t.id, d);
+  });
+  x.onResize(({ cols, rows }) => { t.sized = Date.now(); nah.resize(t.id, cols, rows); });
+  x.onTitleChange(raw => { const s = cleanTitle(raw); if (s !== (t.title || '')) { t.title = s; paint(); } });
+  x.onBell(() => { if (Date.now() - t.typed > 1000 && !visible(t)) setStatus(t, 'need', true); });
+  x.parser.registerOscHandler(9, d => { if (!/^\d+;/.test(d) && !visible(t)) setStatus(t, 'need', true); return true; });
+  x.parser.registerOscHandler(777, () => { if (!visible(t)) setStatus(t, 'need', true); return true; });
+  host.addEventListener('contextmenu', async e => {   // chuột phải: chép nếu đang bôi đen, không thì dán
+    e.preventDefault();
+    if (x.hasSelection()) { navigator.clipboard.writeText(x.getSelection()); x.clearSelection(); }
+    else x.paste(await navigator.clipboard.readText());
+  });
+  start(t, p, sid, cmd);
+  focusActive();
+  return t;
+}
+async function start(t, p, sid, cmd) {
+  t.sid = sid || shellId; t.cmd = cmd; t.dead = false; t.sized = Date.now();
+  if (cmd) { t.pendingCmd = cmd; t.used = true; reportUsed(); }
+  const r = await nah.spawn({ id: t.id, cwd: p.path, shellId: t.sid, cols: t.x.cols, rows: t.x.rows, login: t.login });
+  if (r.error) { t.dead = true; t.x.write(`\x1b[31m${r.error}\x1b[0m\r\n`); }
+  else if (terms.has(t.id)) nah.resize(t.id, t.x.cols, t.x.rows);
+  else nah.kill(t.id);
+}
+function restart(t) { const p = byId(t.pid); t.title = ''; t.x.reset(); t.used = false; if (p) start(t, p, t.sid, t.cmd); }
+nah.onData((id, d) => {
+  const t = terms.get(id); if (!t) return;
+  t.x.write(d, () => onOutput(t));
+  if (t.pendingCmd) { const extra = !byId(t.pid)?.wsl && shells.find(s => s.id === t.sid)?.claudeArgs, c = extra ? t.pendingCmd.replace(/^claude\b/, `claude ${extra}`) : t.pendingCmd; t.pendingCmd = null; setTimeout(() => nah.write(id, c + (t.noEnter ? '' : '\r')), byId(t.pid)?.wsl ? 1500 : 400); }
+});
+nah.onExit((id, code) => {
+  const t = terms.get(id); if (!t) return;
+  t.dead = true; t.used = false; t.check = false; reportUsed();
+  t.x.write(`\r\n\x1b[90mShell đã thoát (mã ${code}). Nhấn Enter để mở lại.\x1b[0m\r\n`);
+  setStatus(t, visible(t) ? 'idle' : 'done');
+  if (t.login) loginDone(byId(t.pid));
+});
+const busyTab = t => t.used || t.working || t.bgRun;
+const reportUsed = () => nah.touched([...terms.values()].filter(busyTab).length);
+function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') nah.chatStop(t.id); else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } t.host.remove(); reportUsed(); }
+async function closeTerm(t) {
+  const p = byId(t.pid);
+  if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(`Đóng "${label(t)}"?`, 'Claude đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.', 'Đóng phiên')) return; }
+  else if (t.kind === 'doc') { if (t.used && !await nah.confirm('Đóng mà chưa lưu?', 'Phần sửa chưa lưu sẽ mất.', 'Đóng, bỏ phần sửa')) return; }
+  else if (t.used && !await nah.confirm(`Đóng terminal "${label(t)}"?`, 'Lệnh đang chạy trong đó sẽ bị dừng.', 'Đóng terminal')) return;
+  const i = p.terms.indexOf(t); if (i < 0) return;
+  dispose(t);
+  p.terms.splice(i, 1);
+  p.cur = Math.max(0, Math.min(p.cur > i ? p.cur - 1 : p.cur, p.terms.length - 1));
+  save(); render(); focusActive();
+}
+
+// ================= project =================
+const norm = s => /^[\\/]{2}wsl/i.test(s) || !win ? s.replace(/[\\/]+$/, '') : s.toLowerCase().replace(/[\\/]+$/, '');
+function addProjects(list) {
+  let last = null;
+  for (const d of list) {
+    let p = projects.find(q => norm(q.path) === norm(d.path));
+    if (!p) { p = { id: 'p' + nextId++ + Date.now(), ...d, terms: [], cur: 0 }; projects.push(p); }
+    last = p;
+    const free = slots.indexOf(null);
+    if (!slots.includes(p.id) && free >= 0) { slots[free] = p.id; active = free; }
+  }
+  if (last) show(last.id);
+}
+function show(id, slot) {
+  if (slot == null) { const at = slots.indexOf(id); slot = at >= 0 ? at : active; }
+  const at = slots.indexOf(id);
+  if (at >= 0 && at !== slot) slots[at] = slots[slot];     // đổi chỗ hai ô
+  slots[slot] = id; active = slot;
+  save(); render(); wake(); seen(); focusActive();
+}
+// mở terminal đầu tiên khi project được xem, không mở hàng loạt lúc khởi động
+function wake() {
+  for (const id of slots) {
+    const p = byId(id); if (!p || p.missing || p.started) continue;
+    p.started = true;
+    for (const c of p.chats || []) newChat(p, c, true);
+    p.cur = Math.max(0, p.terms.findIndex(t => t.sid && t.sid === p.curSid));
+    if (!p.terms.length) newChat(p); else render();
+  }
+}
+async function removeProject(p) {
+  const n = p.terms.filter(busyTab).length;
+  if (n && !await nah.confirm(`Bỏ "${p.name}" khỏi Nah Center?`, `${n} tab đang có việc sẽ bị dừng. Folder và lịch sử Claude không bị xóa.`, 'Bỏ project')) return;
+  p.terms.forEach(dispose);
+  projects = projects.filter(q => q !== p);
+  slots = slots.map(id => id === p.id ? null : id);
+  fill(); save(); render(); wake(); focusActive();
+}
+function fill() {
+  slots = slots.map(id => id || (projects.find(p => !p.missing && !slots.includes(p.id) && (slots[slots.indexOf(null)] = p.id))?.id ?? null));
+}
+function nextNeed() {
+  for (const s of ['need', 'done']) {
+    const from = projects.findIndex(p => p.id === slots[active]);
+    for (let i = 1; i <= projects.length; i++) {
+      const p = projects[(from + i + projects.length) % projects.length];
+      const k = p.terms.findIndex(t => t.status === s);
+      if (k >= 0) { p.cur = k; show(p.id); return; }
+    }
+  }
+}
+const save = () => nah.save({
+  projects: projects.map(p => ({ id: p.id, path: p.path, name: p.name,
+    chats: p.started ? p.terms.filter(t => t.kind === 'chat' && t.sid).map(({ sid, title, custom, model, mode, effort }) => ({ sid, title, custom, model, mode, effort })) : p.chats,
+    curSid: p.started ? curTerm(p)?.sid : p.curSid })), layout: { slots, active }, shellId,
+  collapsed: document.body.classList.contains('collapsed'),
+});
+function focusActive() { const t = curTerm(activeProject()); if (t) t.focus(); }
+
+// ================= phím tắt =================
+// Chỉ dùng tổ hợp mà shell, vim và Claude Code không cần tới.
+function keys(e, t) {
+  // Shift+Enter xuống dòng trong Claude Code và Codex thay vì gửi luôn
+  if (e.key === 'Enter' && e.shiftKey && !e.ctrlKey && !e.altKey) {
+    if (e.type === 'keydown') { e.preventDefault(); t.x.input('\x1b\r'); }
+    return false;
+  }
+  if (e.type !== 'keydown') return true;
+  if (shortcut(e)) return false;
+  if (e.ctrlKey && !e.altKey && t) {
+    if (e.code === 'KeyC' && t.x.hasSelection()) { navigator.clipboard.writeText(t.x.getSelection()); t.x.clearSelection(); e.preventDefault(); return false; }
+    if (e.code === 'KeyC' && e.shiftKey) { e.preventDefault(); return false; }
+    if (e.code === 'KeyV') return false;                   // để trình duyệt tự dán
+  }
+  return true;
+}
+function shortcut(e) {
+  if (!e.ctrlKey || e.altKey || e.defaultPrevented) return false;
+  const p = activeProject();
+  let hit = true;
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  if (digit && !e.shiftKey) { const q = projects[digit[1] - 1]; if (q) show(q.id); }
+  else if (e.code === 'Tab') { if (p && p.terms.length) { p.cur = (p.cur + (e.shiftKey ? p.terms.length - 1 : 1)) % p.terms.length; render(); seen(); focusActive(); } }
+  else if (!e.shiftKey) hit = false;
+  else if (e.code === 'KeyT') { if (p && !p.missing) curTerm(p)?.kind === 'term' ? newTerm(p) : newChat(p); }
+  else if (e.code === 'KeyW') { const t = curTerm(p); if (t) closeTerm(t); }
+  else if (e.code === 'KeyJ') nextNeed();
+  else if (e.code === 'KeyO') addMenu();
+  else if (e.code === 'KeyA') { const t = curTerm(p); if (t?.kind === 'chat') toggleMap(t); }
+  else if (e.code === 'KeyE') { if (p && !p.missing) openDocs(p); }
+  else if (e.code === 'KeyH') { if (p && !p.missing) historyMenu(p, document.querySelector('.hist') || $('#panes')); }
+  else if (e.code === 'KeyB') toggleSide();
+  else hit = false;
+  if (hit) e.preventDefault();
+  return hit;
+}
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#menu').hidden) { closeMenu(); focusActive(); return; } if (!e.target.closest?.('.xterm')) shortcut(e); });
+
+// ================= menu =================
+// bí danh của Claude Code: luôn trỏ tới bản mới nhất, và --model chỉ có tác dụng trong phiên đó
+const MODELS = [['Opus', 'opus'], ['Sonnet', 'sonnet'], ['Haiku', 'haiku'], ['Fable', 'fable']];
+// mỗi mục: null (gạch ngang), {title, sub}, {chips: [[chữ, hàm, đang chọn]]}, hoặc [chữ, hàm, dòng phụ, đang chọn]
+function openMenu(anchor, items) {
+  const m = $('#menu'), back = m.contains(document.activeElement) || m.hidden; m.replaceChildren();
+  const item = (cls, text, fn, on) => { const b = el('button', cls, text); b.setAttribute('role', 'menuitem'); if (on !== undefined) b.setAttribute('aria-checked', !!on); b.onclick = () => { closeMenu(); fn(); }; return b; };
+  for (const it of items) {
+    if (!it) m.append(el('hr'));
+    else if (it.chips) { const row = el('div', 'chips'); for (const [text, fn, on] of it.chips) row.append(item('', text, fn, on)); m.append(row); }
+    else if (!Array.isArray(it)) { const h = el('div', 'mh', it.title); if (it.sub) h.append(el('span', 'dim', it.sub)); m.append(h); }
+    else { const b = item('mi', '', it[1], it[3]); b.append(el('span', '', it[0])); if (it[2]) b.append(el('span', 'dim', it[2])); m.append(b); }
+  }
+  m.onkeydown = e => {
+    if (!/^Arrow/.test(e.key)) return; e.preventDefault();
+    const bs = [...m.querySelectorAll('button')], i = bs.indexOf(document.activeElement); bs[(i + (/Down|Right/.test(e.key) ? 1 : bs.length - 1)) % bs.length].focus();
+  };
+  m.hidden = false; m.scrollTop = 0;
+  const r = anchor.getBoundingClientRect(), h = m.offsetHeight, up = r.bottom + 4 + h > innerHeight - 8 && r.top > innerHeight / 2;
+  m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = (up ? Math.max(8, r.top - h - 6) : Math.min(r.bottom + 4, innerHeight - h - 8)) + 'px';
+  (m.querySelector('[aria-checked=true]') || m.querySelector('button'))?.focus();
+}
+const closeMenu = () => { $('#menu').hidden = true; };
+addEventListener('mousedown', e => { if (!e.target.closest('#menu')) closeMenu(); }, true);
+
+// ================= vẽ =================
+function render() {
+  $('#panes').dataset.n = slots.length;
+  renderList();
+  // giữ nguyên khung ô, chỉ thay ruột, để terminal không bị gỡ ra gắn lại vô ích
+  const box = $('#panes');
+  while (box.children.length > slots.length) box.lastChild.remove();
+  while (box.children.length < slots.length) box.append(makePane(box.children.length));
+  slots.forEach((id, i) => fillPane(box.children[i], byId(id), i));
+  paint();
+}
+const sizer = new ResizeObserver(list => { for (const { target } of list) fitIn(target); });
+function fitIn(body) {
+  const t = [...terms.values()].find(t => t.host.parentNode === body);
+  if (t?.x && t.x.element && body.clientWidth > 40 && body.clientHeight > 30) { try { t.fit.fit(); } catch {} }
+}
+function makePane(i) {
+  const s = el('section', 'pane');
+  s.append(el('div', 'phead'), el('div', 'body'));
+  s.addEventListener('mousedown', () => { if (active !== i) { active = i; save(); paint(); } }, true);
+  s.addEventListener('dragover', e => { if (dragId) { e.preventDefault(); s.classList.add('over'); } });
+  s.addEventListener('dragleave', () => s.classList.remove('over'));
+  s.addEventListener('drop', e => { s.classList.remove('over'); if (dragId) { e.preventDefault(); show(dragId, i); } });
+  sizer.observe(s.lastChild);
+  return s;
+}
+function iconBtn(d, label, fn) { const b = el('button', 'icon'); b.title = label; b.setAttribute('aria-label', label); b.append(svg(d)); b.onclick = () => fn(b); return b; }
+function fillPane(s, p, i) {
+  const [head, body] = s.children;
+  head.hidden = !p; head.replaceChildren();
+  if (!p) {
+    const e = el('div', 'empty');
+    if (!projects.length) {
+      e.append(el('h1', '', 'Chưa có project nào'));
+      const t = el('p'); t.append('Chọn nhiều folder cùng lúc, kéo thả từ Explorer, hoặc gõ ', el('code', '', 'nah .'), ' trong Warp.');
+      const b = el('button', 'primary', 'Thêm project'); b.onclick = () => addMenu(b);
+      e.append(t, b);
+    } else e.append(el('p', '', 'Bấm hoặc kéo một project từ cột trái vào ô này.'));
+    body.replaceChildren(e); return;
+  }
+  const title = el('span', 'title', p.name); title.title = p.path;
+  head.append(title);
+  if (p.wsl) { const w = el('span', 'tag', 'WSL'); w.title = `${p.wsl}: ${p.root}`; head.append(w); }
+  if (p.branch) head.append(el('span', 'branch', p.branch));
+  const tabs = el('div', 'tabs');
+  p.terms.forEach((t, k) => {
+    const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = t.id;
+    if (t.kind !== 'doc') b.append(el('i')); b.append(el('span'));
+    // tab đang chọn thì không dựng lại, để nhấp đúp đổi tên còn bắt được
+    b.onclick = () => { active = i; if (p.cur !== k) { p.cur = k; render(); } seen(); focusActive(); };
+    b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
+    b.onauxclick = e => { if (e.button === 1) closeTerm(t); };
+    const x = el('button', 'tx'); x.title = 'Đóng (Ctrl+Shift+W)'; x.setAttribute('aria-label', 'Đóng'); x.append(svg(ICON.x));
+    x.onclick = e => { e.stopPropagation(); closeTerm(t); };
+    b.append(x); tabs.append(b);
+  });
+  head.append(tabs);
+  if (!p.missing) head.append(iconBtn(ICON.plus, 'Mở phiên Claude hoặc terminal mới', b => openMenu(b, [
+    ['Phiên Claude mới', () => newChat(p)], { chips: MODELS.map(([n, m]) => [n, () => newChat(p, { model: m })]) }, null, { title: 'Terminal' },
+    ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
+    ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
+  ])));
+  head.append(el('span', 'grow'));
+  if (!p.missing) head.append(iconBtn(ICON.book, 'Sửa CLAUDE.md và file hướng dẫn (Ctrl+Shift+E)', () => openDocs(p)));
+  if (!p.missing) { const h = iconBtn(ICON.clock, 'Phiên Claude cũ (Ctrl+Shift+H)', b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
+  const dots = iconBtn(ICON.dots, 'Thêm lựa chọn', b => openMenu(b, [
+    hasCode && ['Mở trong VS Code', () => nah.code(p.path)],
+    ['Mở folder', () => nah.reveal(p.path)],
+    ['Chép đường dẫn', () => navigator.clipboard.writeText(p.wsl ? p.root : p.path)],
+    null, ['Bỏ khỏi Nah Center', () => removeProject(p)],
+  ].filter(v => v !== false)));
+  dots.firstChild.style.cssText = 'stroke-width:2.2;stroke-linecap:round';
+  head.append(dots);
+  const t = curTerm(p);
+  if (t) {
+    if (body.firstChild !== t.host || body.children.length > 1) {
+      const top = t.log?.scrollTop; body.replaceChildren(t.host);
+      if (t.kind === 'chat') { if (t.stick) scroll(t); else t.log.scrollTop = top; } else if (t.x?.element) requestAnimationFrame(() => fitIn(body));
+    }
+    if (t.kind === 'chat') { openChat(t); drawMapButton(t); if (t.map) drawMap(t); } else t.sync?.();
+  }
+  else {
+    const e = el('div', 'empty');
+    if (p.missing) {
+      e.append(el('p', '', `Không tìm thấy folder ${p.path}. Có thể nó đã bị đổi tên hoặc chuyển chỗ.`));
+      const b = el('button', 'primary', 'Bỏ khỏi Nah Center'); b.onclick = () => removeProject(p); e.append(b);
+    } else {
+      e.append(el('p', '', 'Project này chưa mở phiên nào.'));
+      const b = el('button', 'primary', 'Phiên Claude mới'); b.onclick = () => newChat(p); e.append(b);
+    }
+    body.replaceChildren(e);
+  }
+}
+
+let dragId = null;
+function renderList() {
+  $('#list').replaceChildren(...projects.map((p, i) => {
+    const r = el('div', 'proj'); r.dataset.id = p.id; r.tabIndex = 0; r.draggable = true; r.setAttribute('role', 'button');
+    r.title = p.path + (i < 9 ? `  (Ctrl+${i + 1})` : '');
+    if (p.missing) r.classList.add('missing');
+    const txt = el('div', 'txt'); txt.append(el('div', 'name', p.name), el('div', 'sub'));
+    const x = iconBtn(ICON.x, `Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
+    x.addEventListener('click', e => e.stopPropagation());
+    r.append(el('span', 'ring', i + 1), txt, x);
+    r.onclick = e => { if (!e.target.closest('.x')) show(p.id); };
+    r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(p.id); } };
+    r.ondragstart = e => { dragId = p.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.name); };
+    r.ondragend = () => { dragId = null; };
+    r.ondragover = e => { if (dragId && dragId !== p.id) { e.preventDefault(); r.classList.add('drop'); } };
+    r.ondragleave = () => r.classList.remove('drop');
+    r.ondrop = e => {
+      if (!dragId) return; e.preventDefault();
+      const m = byId(dragId); if (m === p) return;
+      projects = projects.filter(q => q !== m); projects.splice(projects.indexOf(p), 0, m);
+      save(); render();
+    };
+    return r;
+  }));
+}
+// cập nhật màu và chữ tại chỗ, không dựng lại DOM
+function paint() {
+  const count = { need: 0, run: 0, done: 0, idle: 0 };
+  document.querySelectorAll('.proj').forEach(r => {
+    const p = byId(r.dataset.id); if (!p) return;
+    const s = statusOf(p); count[s]++;
+    r.dataset.s = s; r.classList.toggle('shown', slots.includes(p.id));
+    const st = p.terms.find(t => t.status === s), ct = curTerm(p);
+    const own = t => t && (t.custom || t.title);
+    const line = st && (s === 'need' ? st.line : own(st) || st.line);
+    const sub = p.missing ? 'Không tìm thấy folder' : s === 'idle' ? (own(ct) || p.branch || p.path) : LABEL[s] + (line ? ': ' + line : '');
+    const n = r.querySelector('.sub'); if (n.textContent !== sub) n.textContent = sub;
+    r.setAttribute('aria-label', `${p.name}${LABEL[s] ? ', ' + LABEL[s] : ''}`);
+  });
+  document.querySelectorAll('.tab').forEach(b => { const t = terms.get(b.dataset.t); if (!t) return;
+    b.dataset.s = t.status; const sp = b.querySelector('span'), l = label(t);
+    if (sp && sp.textContent !== l) sp.textContent = l;
+    b.title = l + (t.cmd ? `\nMở bằng: ${t.cmd}` : '') + '\nNhấp đúp để đổi tên';
+  });
+  [...$('#panes').children].forEach((s, i) => s.classList.toggle('active', i === active));
+  const sum = $('#summary'); sum.replaceChildren();
+  for (const [k, w] of [['need', 'cần bạn'], ['run', 'đang chạy'], ['done', 'có kết quả mới']]) {
+    if (!count[k]) continue; const sp = el('span', k); sp.append(el('b', '', count[k]), ' ' + w); sum.append(sp);
+  }
+  if (!sum.children.length) sum.textContent = projects.length ? `${projects.length} project, không có gì chờ bạn` : 'Nah Center';
+}
+
+// ================= usage =================
+let usage = null;
+function paintUsage() {
+  const box = $('#usage'), now = Date.now(), rows = [];
+  for (const [key, name, short] of [['five', '5 giờ', '5h'], ['week', 'Tuần', '7d']]) {
+    const u = usage?.[key]; if (!u) continue;
+    const over = u.reset && u.reset * 1000 <= now;      // cửa sổ đã qua: tính lại từ 0
+    const pct = over ? 0 : Math.round(u.pct), d = new Date(u.reset * 1000);
+    const hm = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    const when = !u.reset ? '' : over ? 'đã làm mới' : d.toDateString() === new Date().toDateString() ? `làm mới ${hm}`
+      : `làm mới ${['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'][d.getDay()]} ${hm}`;
+    const r = el('div', 'urow' + (pct >= 95 ? ' full' : pct >= 80 ? ' high' : '')), bar = el('div', 'ubar'), fill = el('i');
+    fill.style.width = Math.min(100, pct) + '%'; bar.append(fill);
+    r.title = `Usage Claude, ${name}: đã dùng ${pct}%${when ? ', ' + when : ''}\nCập nhật lúc ${new Date(u.at).toLocaleString('vi-VN')}`;
+    r.append(el('span', 'uname', name), el('span', 'ushort', short), el('span', 'uwhen', when), el('b', '', pct + '%'), bar);
+    rows.push(r);
+  }
+  if (!rows.length) rows.push(el('p', '', 'Usage Claude sẽ hiện sau câu trả lời đầu tiên.'));
+  box.replaceChildren(...rows);
+}
+nah.onUsage(u => { usage = u; paintUsage(); });
+setInterval(paintUsage, 30000);
+
+// ================= khởi động =================
+async function pick(distro) { addProjects(await nah.pick(distro)); }
+async function addMenu(anchor = $('#add')) {
+  const have = new Set(projects.map(p => norm(p.path))), recent = (await nah.recent()).filter(r => !have.has(norm(r.path))).slice(0, 12);
+  if (!distros.length && !recent.length) return pick();
+  openMenu(anchor, [
+    ...distros.map(d => [`Chọn folder trong WSL (${d})`, () => pick(d)]), ['Chọn folder trên Windows', () => pick()],
+    ...(recent.length ? [null, { title: 'Mở gần đây trong VS Code' }, ...recent.map(r => [r.name, async () => addProjects(await nah.describe([r.path])), r.sub])] : []),
+  ]);
+}
+function toggleSide() { document.body.classList.toggle('collapsed'); save(); }
+$('#add').onclick = () => addMenu();
+$('#collapse').onclick = toggleSide;
+$('#summary').onclick = nextNeed;
+addEventListener('dragover', e => { if (!dragId) e.preventDefault(); });
+addEventListener('drop', async e => {
+  if (dragId) return; e.preventDefault();
+  const paths = [...e.dataTransfer.files].map(f => nah.pathOf(f)).filter(Boolean), dirs = await nah.describe(paths), t = curTerm(activeProject());
+  addProjects(dirs);
+  // file thả vào khung chat thì đính kèm
+  const files = paths.filter(p => !dirs.some(d => norm(d.path) === norm(p)));
+  if (files.length && t?.kind === 'chat') attach(t, await nah.chatAttach(files, byId(t.pid).path));
+});
+async function branches() {
+  const list = projects.slice(), b = await nah.branches(list.map(p => p.path));
+  let changed = false; list.forEach((p, i) => { if (p.branch !== b[i]) { p.branch = b[i]; changed = true; } });
+  if (changed) render();
+}
+addEventListener('focus', () => { seen(); branches(); curTerm(activeProject())?.sync?.(); });
+nah.onAdd(addProjects);
+
+(async () => {
+  // chat.js, map.js, docs.js nằm sau file này; đợi chúng nạp xong
+  const loaded = document.readyState === 'loading' ? new Promise(r => addEventListener('DOMContentLoaded', r, { once: true })) : null;
+  const s = await nah.init(); await loaded;
+  win = s.platform === 'win32'; build = s.build;
+  usage = s.usage; paintUsage();
+  distros = s.distros; remoteOn = s.remote; newMode = s.newMode || 'default'; notifyOn = s.notify; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
+  shells = s.shells; tools = s.tools; hasCode = s.hasCode;
+  shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
+  document.body.classList.toggle('collapsed', !!s.collapsed);
+  projects = s.projects.map(p => ({ ...p, terms: [], cur: 0 }));
+  // luôn chỉ một ô; bản cũ có thể đã lưu 2 hoặc 4 ô nên lấy ô đang dùng
+  const last = s.layout?.slots?.[s.layout.active || 0];
+  slots = [byId(last) ? last : projects[0]?.id ?? null];
+  if (s.add.length) addProjects(s.add); else { render(); wake(); focusActive(); }
+  if (projects.some(p => p.wsl)) branches();
+})();

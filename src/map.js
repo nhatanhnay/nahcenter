@@ -1,0 +1,201 @@
+'use strict';
+// Bảng "Agent và RAM": sơ đồ agent của một phiên và bộ nhớ phiên đó đang dùng.
+// Agent phụ chạy chung một tiến trình với phiên, nên không có con số RAM riêng cho từng agent.
+// Thứ đo được riêng là các lệnh mỗi agent đang chạy; phần còn lại là RAM dùng chung của Claude Code.
+let mapWidth = 480;
+const fmtMB = kb => kb >= 1048576 * 0.95 ? `${(kb / 1048576).toLocaleString('vi-VN', { maximumFractionDigits: kb >= 10485760 ? 0 : 1 })} GB` : `${Math.round(kb / 1024).toLocaleString('vi-VN')} MB`;
+const fmtTok = n => n >= 1000 ? `${(n / 1000).toLocaleString('vi-VN', { maximumFractionDigits: n >= 100000 ? 0 : 1 })}k token` : `${n || 0} token`;
+const fmtMs = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? `${s} giây` : s < 3600 ? `${Math.floor(s / 60)} phút ${s % 60 ? s % 60 + ' giây' : ''}`.trim() : `${Math.floor(s / 3600)} giờ ${Math.floor(s % 3600 / 60)} phút`; };
+const isAgent = n => n === 'Agent' || n === 'Task';
+const running = t => [...t.agents.values()].filter(a => a.state === 'run');
+
+// ================= theo dõi agent và lệnh =================
+function agentSeen(t, id, input = {}, o = {}) {
+  let a = t.agents.get(id);
+  if (!a) { a = { id, name: '', state: o.old ? 'old' : 'run', start: Date.now(), steps: 0, tokens: 0, act: '', parent: o.parent || null }; t.agents.set(id, a); }
+  a.name = input.description || a.name; a.type = input.subagent_type || a.type; if (input.model) a.model = a.model || pretty(input.model) || input.model;
+  return a;
+}
+function agentEnd(t, a, state, u = {}) {
+  if (u.total_tokens || u.totalTokens) a.tokens = u.total_tokens || u.totalTokens;
+  if (u.tool_uses || u.totalToolUseCount) a.steps = u.tool_uses || u.totalToolUseCount;
+  a.ms = u.duration_ms || u.totalDurationMs || a.ms || (a.start ? Date.now() - a.start : 0);
+  a.state = state; a.act = '';
+  for (const c of t.cmds.values()) if (c.owner === a.id && !c.bg) c.on = false;
+}
+const byTask = (t, id) => id && [...t.agents.values()].find(a => a.taskId === id);
+function cmdSeen(t, id, input, owner) { if (!t.cmds.has(id)) t.cmds.set(id, { id, text: '', on: true }); const c = t.cmds.get(id); c.text = input.command || c.text; c.desc = input.description || c.desc; if (owner !== undefined) c.owner = owner; return c; }
+function trackResult(t, id, data, text, error, old) {
+  const c = t.cmds.get(id); if (c) { if (data?.backgroundTaskId || (!data && /^Command running in background/.test(text || ''))) { c.bg = true; c.taskId ||= data?.backgroundTaskId; if (old) c.on = false; } else c.on = false; }
+  const a = t.agents.get(id); if (!a) return false;
+  if (data?.status === 'async_launched' || /^Async agent launched/.test(text || '')) { a.bg = true; if (old) a.state = 'stop'; if (data?.resolvedModel) a.model = pretty(data.resolvedModel); return true; }
+  const n = k => +(new RegExp(`${k}(?::|>) *(\\d+)`).exec(text || '')?.[1] || 0);
+  agentEnd(t, a, error ? 'bad' : 'ok', data?.totalTokens ? data : { total_tokens: n('total_tokens') || n('subagent_tokens'), tool_uses: n('tool_uses'), duration_ms: n('duration_ms') || (old ? 1 : 0) });
+  if (data?.resolvedModel) a.model = pretty(data.resolvedModel);
+  return false;
+}
+// kết quả của agent chạy nền tới sau, qua thông báo riêng
+function agentReport(t, id, status, text) { const x = t.tools.get(id); if (x) { x.result = { error: status === 'failed', text: text || '', data: {} }; x.denied = false; drawTool(t, x); } }
+function trackTask(t, m) {
+  if (m.subtype === 'background_tasks_changed') {
+    const live = new Set((m.tasks || []).map(x => x.task_id));
+    for (const c of t.cmds.values()) if (c.bg && c.on && c.taskId && !live.has(c.taskId)) c.on = false;
+  } else if (m.subtype === 'task_started') {
+    const owner = byTask(t, m.parent_task_id)?.id ?? null;
+    if (m.task_type === 'local_agent' && m.tool_use_id) { const a = agentSeen(t, m.tool_use_id, { description: m.description, subagent_type: m.subagent_type }, { parent: owner }); a.taskId = m.task_id; a.bg = m.is_backgrounded; if (a.state !== 'run') { a.state = 'run'; a.start = Date.now(); a.ms = 0; } }
+    else if (m.task_type === 'local_bash' && m.tool_use_id) { const c = cmdSeen(t, m.tool_use_id, { description: m.description }, owner || t.cmds.get(m.tool_use_id)?.owner || null); c.taskId = m.task_id; if (m.is_backgrounded) c.bg = true; }
+  } else if (m.subtype === 'task_progress') { const a = byTask(t, m.task_id); if (a && m.usage) { a.tokens = m.usage.total_tokens; a.steps = m.usage.tool_uses; } }
+  else if (m.subtype === 'task_updated') {
+    const a = byTask(t, m.task_id), c = [...t.cmds.values()].find(c => c.taskId === m.task_id), s = m.patch?.status;
+    if (m.patch?.is_backgrounded) { if (a) a.bg = true; if (c) c.bg = true; }
+    if (['completed', 'failed', 'killed'].includes(s)) { if (a) agentEnd(t, a, { completed: 'ok', failed: 'bad', killed: 'stop' }[s]); if (c) c.on = false; }
+  } else if (m.subtype === 'task_notification') {
+    const a = t.agents.get(m.tool_use_id) || byTask(t, m.task_id), c = t.cmds.get(m.tool_use_id); if (c) c.on = false;
+    if (a) { agentEnd(t, a, { completed: 'ok', failed: 'bad', stopped: 'stop' }[m.status] || 'ok', m.usage); if (a.bg) agentReport(t, a.id, m.status, m.summary); }
+  }
+  mapChanged(t);
+}
+function trackSub(t, m) {
+  const a = t.agents.get(m.parent_tool_use_id); if (!a) return;
+  if (m.type === 'assistant') {
+    const model = m.message?.model; if (model && model !== '<synthetic>') a.model = pretty(model);
+    for (const c of m.message?.content || []) if (c.type === 'tool_use') {
+      a.steps++; a.act = brief(byId(t.pid), { name: c.name, input: c.input || {} });
+      if (c.name === 'Bash' || c.name === 'PowerShell') cmdSeen(t, c.id, c.input || {}, a.id);
+      if (isAgent(c.name)) agentSeen(t, c.id, c.input, { parent: a.id });
+    } else if (c.type === 'text' && c.text.trim()) a.act = 'Đang viết kết quả';
+  } else for (const c of Array.isArray(m.message?.content) ? m.message.content : []) if (c.type === 'tool_result') trackResult(t, c.tool_use_id, m.tool_use_result, textOf(c.content), c.is_error);
+  mapChanged(t);
+}
+// lượt chính dừng: agent không chạy nền thì cũng dừng theo
+function agentsHalt(t, all) { for (const a of t.agents.values()) if (a.state === 'run' && (all || (!a.bg && t.agents.get(a.parent)?.state !== 'run'))) agentEnd(t, a, 'stop'); for (const c of t.cmds.values()) if (all || (!c.bg && t.agents.get(c.owner)?.state !== 'run')) c.on = false; mapChanged(t); }
+
+// ================= RAM =================
+const bare = s => s.replace(/[\s'"\\]+/g, '');
+function split(t, m) {
+  const root = m.procs[0], kids = m.procs.filter(p => p.ppid === root.pid), sum = pid => { let n = 0; const go = id => { const p = m.procs.find(x => x.pid === id); n += p.kb; m.procs.forEach(x => { if (x.ppid === id) go(x.pid); }); }; go(pid); return n; };
+  const on = [...t.cmds.values()].filter(c => c.on), cmds = on.filter(c => c.text).sort((a, b) => b.text.length - a.text.length), blind = on.filter(c => !c.text), use = new Map(), other = [], shells = [];
+  for (const k of kids) { const line = bare(k.cmd), c = cmds.find(c => line.includes(bare(c.text))), kb = sum(k.pid); if (c) use.set(c.id, (use.get(c.id) || 0) + kb); else if (/shell-snapshots|snapshot-(bash|zsh)/.test(k.cmd)) shells.push(kb); else other.push({ kb, name: procName(k.cmd) }); }
+  // agent lồng sâu chỉ báo tên việc, không báo câu lệnh: chỉ gán khi chắc chắn là một đối một
+  let loose = shells.reduce((a, b) => a + b, 0); if (shells.length === 1 && blind.length === 1) { use.set(blind[0].id, loose); loose = 0; }
+  const cmd = [...use.values()].reduce((a, b) => a + b, loose), rest = other.reduce((a, b) => a + b.kb, 0);
+  return { total: root.kb + cmd + rest, core: root.kb, cmd, rest, other, use, mem: m.total, free: m.free };
+}
+function procName(cmd) {
+  const w = cmd.split(/\s+/).filter(x => x && !x.startsWith('-')).map(x => x.replace(/\\/g, '/').split('/').pop().replace(/\.(exe|cmd|js|mjs|cjs)$/i, ''));
+  return (/^(node|python3?|bash|sh|npx|npm|uvx?|bun|deno|cmd|powershell|pwsh)$/i.test(w[0] || '') ? w.find((x, i) => i && !/^(exec|run|c|index|main|cli|server)$/i.test(x)) || w[0] : w[0] || 'tiến trình').slice(0, 40);
+}
+let sampling = false, lastSlow = 0;
+async function sample(t) {
+  if (sampling || !t?.live) return; sampling = true;
+  try { const m = await nah.chatRam(t.id); t.ram = m ? split(t, m) : t.live ? { none: true } : null; } finally { sampling = false; }
+  if (terms.has(t.id)) { drawMapButton(t); if (t.map) drawMap(t); }
+}
+setInterval(() => {
+  const t = curTerm(activeProject()); if (document.hidden || t?.kind !== 'chat' || !t.live) return;
+  if (t.map || Date.now() - lastSlow > 10000) { lastSlow = Date.now(); sample(t); }
+}, 2000);
+
+// nút trên đầu khung: số agent đang chạy và tổng RAM
+function drawMapButton(t) {
+  const b = t.bMap; if (!b) return;
+  const n = running(t).length, s = [n ? `${n} agent` : 'Agent', t.ram?.total ? fmtMB(t.ram.total) : ''].filter(Boolean).join(' · ');
+  if (b.lastChild.textContent !== s) b.lastChild.textContent = s; b.classList.toggle('live', n > 0); b.setAttribute('aria-pressed', !!t.map);
+}
+let mapTick = 0;
+function mapChanged(t) { if (mapTick) return; mapTick = setTimeout(() => { mapTick = 0; for (const x of terms.values()) if (x.kind === 'chat') { drawMapButton(x); if (x.map) drawMap(x); } }, 120); }
+
+// ================= bảng =================
+function toggleMap(t) { if (t.map) { t.map.el.remove(); t.map.watch.disconnect(); t.map = null; drawMapButton(t); scroll(t); return t.focus(); } buildMap(t); drawMap(t); sample(t); drawMapButton(t); scroll(t); }
+function buildMap(t) {
+  const e = el('aside', 'map'); e.setAttribute('aria-label', 'Agent và RAM'); e.style.width = mapWidth + 'px';
+  const top = el('div', 'maphead'), grip = el('div', 'grip'), sum = el('div', 'msum'), wrap = el('div', 'mwrap'), cv = el('div', 'mcv'), left = el('div', 'mleft'), right = el('div', 'mright');
+  top.append(el('h3', '', 'Agent và RAM'), el('span', 'grow'), iconBtn(ICON.x, 'Đóng', () => toggleMap(t)));
+  const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); lines.setAttribute('class', 'medges'); lines.setAttribute('aria-hidden', 'true');
+  cv.append(lines, left, right); wrap.append(cv); e.append(grip, top, sum, wrap); t.host.append(e);
+  grip.onpointerdown = d => {
+    grip.setPointerCapture(d.pointerId); const x0 = d.clientX, w0 = e.offsetWidth;
+    grip.onpointermove = m => { mapWidth = Math.max(360, Math.min(t.host.clientWidth - 380, w0 + x0 - m.clientX)); e.style.width = mapWidth + 'px'; };
+    grip.onpointerup = () => { grip.onpointermove = grip.onpointerup = null; nah.save({ mapWidth }); };
+  };
+  const watch = new ResizeObserver(() => edges(t)); wrap.onscroll = () => edges(t);
+  t.map = { el: e, sum, left, right, lines, wrap, nodes: new Map(), watch, old: false }; watch.observe(cv); watch.observe(left); watch.observe(right);
+}
+const STATE = { run: 'Đang chạy', ok: 'Xong', bad: 'Lỗi', stop: 'Đã dừng', old: 'Xong' };
+function drawMap(t) {
+  const M = t.map, r = t.ram, run = running(t), all = [...t.agents.values()];
+  // tổng quan
+  const live = run.length, done = all.length - live;
+  M.sum.replaceChildren();
+  const big = el('div', 'mbig'); big.append(el('b', '', r?.total ? fmtMB(r.total) : '–'), el('span', 'dim', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : r ? 'RAM phiên này đang dùng' : 'đang đo RAM')); M.sum.append(big);
+  if (r?.total) {
+    const parts = [['core', 'Claude Code, dùng chung cho mọi agent', r.core], ['cmd', 'Lệnh đang chạy', r.cmd], ['rest', 'MCP và tiến trình khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
+    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = el('div', ''); k.append(el('i', c), el('span', '', name), el('b', '', fmtMB(kb))); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
+    M.sum.append(bar, key);
+    if (r.mem) M.sum.append(el('p', 'dim', `${byId(t.pid).wsl ? 'WSL' : 'Máy'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`));
+  }
+  // thẻ phiên chính
+  const pct = t.window && t.used0 ? Math.min(100, Math.round(100 * t.used0 / t.window)) : 0;
+  node(M, M.left, 'main', [t.working, label(t), t.model, t.effort, t.used0, t.window], n => {
+    n.className = 'mn main' + (t.working ? ' run' : '');
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('viewBox', '0 0 64 64'); g.setAttribute('class', 'gauge');
+    g.innerHTML = `<circle cx="32" cy="32" r="27"/><circle class="v" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="${pct} 100"/><text x="32" y="37">${pct}%</text>`;
+    n.append(g, el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model), EFFORT.find(x => x[0] === t.effort)?.[1]].filter(Boolean).join(' · ')), el('div', 'dim', t.used0 ? `Ngữ cảnh ${fmtTok(t.used0)}` : 'Ngữ cảnh còn trống'));
+    n.title = 'Vòng tròn là phần ngữ cảnh đã dùng';
+  });
+  // nhánh bên phải: agent, rồi các lệnh của phiên chính
+  const want = [], put_ = (key, sig, fill) => want.push([key, sig, fill]);
+  const count_ = el('div', 'mcount', all.length ? [live ? `${live} agent đang chạy` : '', done ? `${done} đã xong` : ''].filter(Boolean).join(', ') : '');
+  const kidsOf = id => all.filter(a => (t.agents.has(a.parent) ? a.parent : null) === id);
+  const finished = kidsOf(null).filter(a => a.state !== 'run'), hide = !M.old && finished.length > 5 ? new Set(finished.slice(0, -3).map(a => a.id)) : new Set();
+  if (hide.size) put_('more', [hide.size], n => { n.className = 'mn more'; n.append(btn('more', `Xem ${hide.size} agent đã xong trước đó`, () => { M.old = true; drawMap(t); })); });
+  const addAgent = (a, depth) => {
+    const cmds = [...t.cmds.values()].filter(c => c.owner === a.id && c.on && (c.text || c.desc)), kb = cmds.reduce((s, c) => s + (r?.use?.get(c.id) || 0), 0);
+    put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), cmds.map(c => c.id).join()], n => {
+      n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.marginLeft = depth * 20 + 'px'; n.dataset.parent = a.parent || 'main';
+      const h = el('div', 'mtop'); h.append(el('i', 'mdot'), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), 'Tới chỗ này trong hội thoại'));
+      if (a.state === 'run' && a.taskId) { const x = iconBtn(CI.stop, 'Dừng agent này', async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
+      n.append(h, el('div', 'mact', a.state === 'run' ? a.act || 'Đang nghĩ' : STATE[a.state]));
+      if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); c.title = `RAM của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
+      const f = el('div', 'mmeta dim'); f.append(el('span', 'mt'), el('span', '', a.tokens ? fmtTok(a.tokens) : ''), el('span', '', a.steps ? `${a.steps} bước` : ''), el('span', '', a.model || '')); n.append(f);
+    });
+    kidsOf(a.id).forEach(k => addAgent(k, depth + 1));
+  };
+  // đang chạy lên trên; một agent đã xong mà con nó còn chạy thì vẫn tính là đang chạy
+  const busy = a => a.state === 'run' || kidsOf(a.id).some(busy);
+  kidsOf(null).filter(a => !hide.has(a.id)).sort((a, b) => busy(b) - busy(a)).forEach(a => addAgent(a, 0));
+  for (const c of [...t.cmds.values()].filter(c => !c.owner && c.on && c.text && (c.bg || r?.use?.has(c.id)))) {
+    const kb = r?.use?.get(c.id) || 0;
+    put_(c.id, [Math.round(kb / 2048), c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mcmd'); h.append(el('code', '', c.text.split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); n.append(h, el('div', 'dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
+  }
+  if (!want.length) put_('none', [], n => { n.className = 'mn none'; n.append(el('p', 'dim', 'Chưa có agent phụ nào. Khi Claude chia việc cho agent, chúng sẽ hiện ở đây.')); });
+  for (const [k, n] of M.nodes) if (k !== 'main' && !want.some(w => w[0] === k)) { n.remove(); M.nodes.delete(k); }
+  let at = M.right.firstChild?.classList.contains('mcount') ? M.right.firstChild : M.right.insertBefore(el('div', 'mcount'), M.right.firstChild);
+  at.textContent = count_.textContent; at.hidden = !count_.textContent;
+  for (const [k, sig, fill] of want) { const n = node(M, M.right, k, sig, fill); if (at.nextSibling !== n) M.right.insertBefore(n, at.nextSibling); at = n; }
+  times(t); requestAnimationFrame(() => edges(t));
+}
+// chỉ dựng lại thẻ nào có thay đổi, để không mất focus và không nháy
+function node(M, box, key, sig, fill) {
+  let n = M.nodes.get(key); if (!n) { n = el('div'); n.dataset.key = key; M.nodes.set(key, n); box.append(n); }
+  const s = JSON.stringify(sig); if (n.dataset.sig !== s) { n.dataset.sig = s; n.replaceChildren(); fill(n); } return n;
+}
+function times(t) { if (t.map) for (const a of t.agents.values()) { const s = t.map.nodes.get(a.id)?.querySelector('.mt'), v = a.state === 'run' ? fmtMs(Date.now() - a.start) : a.ms > 1 ? fmtMs(a.ms) : ''; if (s && s.textContent !== v) s.textContent = v; } }
+setInterval(() => { const t = curTerm(activeProject()); if (t?.map) times(t); }, 1000);
+function edges(t) {
+  const M = t.map; if (!M || !M.el.isConnected) return;
+  const cv = M.lines.parentNode.getBoundingClientRect(), main = M.nodes.get('main').getBoundingClientRect(), out = [];
+  M.lines.setAttribute('width', cv.width); M.lines.setAttribute('height', cv.height);
+  for (const [k, n] of M.nodes) {
+    if (k === 'main' || !n.dataset.parent) continue;
+    const b = n.getBoundingClientRect(), p = n.dataset.parent !== 'main' && M.nodes.get(n.dataset.parent), y = b.top - cv.top + 20, x = b.left - cv.left, cls = n.classList.contains('run') ? 'run' : n.classList.contains('bad') ? 'bad' : n.classList.contains('proc') ? 'proc' : '';
+    if (p) { const q = p.getBoundingClientRect(), px = q.left - cv.left + 9, py = q.bottom - cv.top; out.push(`<path class="${cls}" d="M${px} ${py}V${y - 7}Q${px} ${y} ${px + 7} ${y}H${x}"/>`); }
+    else { const px = main.right - cv.left, py = Math.min(Math.max(main.top - cv.top + 46, 0), cv.height), m = (x - px) / 2; out.push(`<path class="${cls}" d="M${px} ${py}C${px + m} ${py} ${x - m} ${y} ${x} ${y}"/>`); }
+  }
+  M.lines.innerHTML = out.join('');
+}
+function jump(t, id) {
+  const s = t.tools.get(id)?.step; if (!s?.isConnected) return;
+  s.closest('.fold')?.classList.add('open'); s.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
+}

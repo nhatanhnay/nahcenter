@@ -1,0 +1,3 @@
+# script chạy trong WSL phải giữ xuống dòng kiểu Linux, kể cả khi clone trên Windows
+* text=auto eol=lf
+*.ico binary

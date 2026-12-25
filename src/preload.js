@@ -1,0 +1,19 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const call = ch => (...a) => ipcRenderer.invoke(ch, ...a);
+const tell = ch => (...a) => ipcRenderer.send(ch, ...a);
+const on = ch => fn => { ipcRenderer.on(ch, (_e, ...a) => fn(...a)); };
+contextBridge.exposeInMainWorld('nah', {
+  init: call('init'), pick: call('pick'), recent: call('recent'), describe: call('describe'), branches: call('branches'), confirm: call('confirm'),
+  save: tell('save'), touched: tell('touched'), attention: tell('attention'), notify: tell('notify'), unnotify: tell('unnotify'), onGoto: on('goto'), onTick: on('tick'),
+  openUrl: tell('open-url'), reveal: tell('reveal'), code: tell('code'),
+  spawn: call('pty:spawn'), write: tell('pty:write'), resize: tell('pty:resize'), kill: tell('pty:kill'),
+  chatStart: call('chat:start'), chatSend: call('chat:send'), chatAnswer: call('chat:answer'), chatInterrupt: call('chat:interrupt'),
+  chatModel: call('chat:model'), chatMode: call('chat:mode'), chatEffort: call('chat:effort'), chatStop: tell('chat:stop'), chatRemote: call('chat:remote'), chatFlags: call('chat:flags'), chatState: call('chat:state'), chatRewind: call('chat:rewind'), chatStyle: call('chat:style'),
+  chatMcp: call('chat:mcp'), chatMcpSet: call('chat:mcpset'), saveText: call('save-text'), chatStopTask: call('chat:stoptask'), chatRam: call('chat:ram'),
+  chatSessions: call('chat:sessions'), chatHistory: call('chat:history'), chatRename: call('chat:rename'),
+  chatFiles: call('chat:files'), chatAttach: call('chat:attach'), chatPickFiles: call('chat:pickfiles'), openFile: call('open-file'), image: call('image'),
+  guideList: call('guide:list'), guideRead: call('guide:read'), guideWrite: call('guide:write'), guideStat: call('guide:stat'),
+  onChatMsg: on('chat:msg'), onChatAsk: on('chat:ask'), onChatAskGone: on('chat:askgone'), onChatEnd: on('chat:end'), onChatTitle: on('chat:title'), onChatCtx: on('chat:ctx'),
+  onData: on('pty:data'), onExit: on('pty:exit'), onAdd: on('add'), onUsage: on('usage'),
+  pathOf: f => webUtils.getPathForFile(f),
+});
