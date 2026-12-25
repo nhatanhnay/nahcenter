@@ -171,7 +171,6 @@ function drawMap(t) {
     const kb = r?.use?.get(c.id) || 0;
     put_(c.id, [Math.round(kb / 2048), c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mtop'); h.append(stateIcon('proc'), el('code', '', c.text.split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); n.append(h, el('div', 'mmeta dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
   }
-  if (!want.length) put_('none', [], n => { n.className = 'mn none'; n.append(el('p', 'dim', 'Chưa có agent phụ nào. Khi Claude chia việc cho agent, chúng sẽ hiện ở đây.')); });
   for (const [k, n] of M.nodes) if (k !== 'main' && !want.some(w => w[0] === k)) { n.remove(); M.nodes.delete(k); }
   let at = M.right.firstChild?.classList.contains('mcount') ? M.right.firstChild : M.right.insertBefore(el('div', 'mcount'), M.right.firstChild);
   at.textContent = count_.textContent; at.hidden = !count_.textContent;

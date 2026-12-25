@@ -290,8 +290,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .mmeta{margin:1px 0 0 27px;color:var(--faint);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mcmd{display:flex;align-items:center;gap:10px;min-width:0}.agent .mcmd{margin:6px 0 3px 27px;background:#181818;border-radius:5px;padding:3px 8px}
 .mn code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:calc(13px*var(--m)) var(--mono);color:#b4b4b4}.mn b{font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap}.mn b::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;background:#d18616;margin-right:6px}
-.mn.more,.mn.none{margin-left:52px;padding:3px 10px}
-.none p{margin:0;padding-top:8px}
+.mn.more{margin-left:52px;padding:3px 10px}
 .step.flash{animation:flash 1.6s}@keyframes flash{0%,40%{background:#04395e}}
 @media (prefers-reduced-motion:reduce){.run .mico{animation:none}}
 @container (max-width:860px){.map{position:absolute;inset:0;width:100%!important;max-width:none;z-index:6}.grip{display:none}}
