@@ -35,6 +35,8 @@ Rồi mở app:
 nah
 ```
 
+Gõ lệnh này ở terminal nào cũng được. Sau lần mở đầu tiên, bạn mở app từ Start Menu (**Nah Center**) hoặc ghim vào taskbar, không cần terminal nữa.
+
 ## Đăng nhập
 
 Nah Center không có đăng nhập riêng, app dùng đúng tài khoản mà Claude Code đang đăng nhập. **Bạn đang dùng lệnh `claude` hoặc extension VS Code trên máy này rồi thì không phải làm gì thêm.**

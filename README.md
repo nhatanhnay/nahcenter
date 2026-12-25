@@ -50,6 +50,8 @@ Then:
 nah
 ```
 
+Any terminal works for this command. After the first run you can also open the app from the Start Menu (**Nah Center**) or pin it to the taskbar, with no terminal at all.
+
 ## Sign in
 
 Nah Center has no sign-in of its own. It uses whatever Claude Code is already signed in with, so **if you already use `claude` or the VS Code extension on this machine, there is nothing to do.**
