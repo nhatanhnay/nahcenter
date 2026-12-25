@@ -13,7 +13,6 @@ document.addEventListener('visibilitychange', watchPulse);
 nah.onPulse(b => {
   if (!metersOn || document.hidden) return; if (beats.length && Date.now() - beats.at(-1).at > 7000) beats = [];      // máy vừa ngủ dậy: không nối số cũ với số mới
   beats.push({ ...b, at: Date.now() }); if (beats.length > PULSE) beats.shift(); cards_ = b.cards; drawPulse();
-  const t = curTerm(activeProject()); if (t?.map && t.ram?.card) drawMap(t);
 });
 const cardOf = b => b.cards.length ? b.cards.reduce((a, c) => c.use > a.use ? c : a) : null;      // nhiều card thì lấy card bận nhất
 const vram = c => c.total ? `VRAM ${(c.mem / 1024).toFixed(1).replace('.', ',')} / ${Math.round(c.total / 1024)} GB` : '';

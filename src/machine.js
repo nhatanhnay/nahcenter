@@ -45,7 +45,7 @@ function diskLinux() {
 const CARD = ['--query-gpu=index,name,utilization.gpu,memory.used,memory.total,temperature.gpu', '--format=csv,noheader,nounits', '-l', String(EVERY)];
 function readCard(row) {
   const v = row.split(',').map(x => x.trim()), use = parseFloat(v[2]); if (v.length < 6 || !(use >= 0)) return null;
-  return { i: v[0], name: v[1].replace(/^NVIDIA\s+/i, ''), use, mem: parseFloat(v[3]) || 0, total: parseFloat(v[4]) || 0, temp: parseFloat(v[5]) || 0 };
+  return { i: v[0], name: v[1].replace(/^(NVIDIA\s+)?(GeForce\s+)?/i, '').replace(/\s+GPU$/i, ''), use, mem: parseFloat(v[3]) || 0, total: parseFloat(v[4]) || 0, temp: parseFloat(v[5]) || 0 };
 }
 function cpuNow() {
   const t = { idle: 0, all: 0 }; for (const c of os.cpus()) { t.idle += c.times.idle; for (const x of Object.values(c.times)) t.all += x; }
