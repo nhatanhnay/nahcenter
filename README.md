@@ -37,6 +37,8 @@ Nút **Thêm project** có sẵn: chọn folder trong WSL, chọn folder Windows
 ## WSL
 
 Project trong WSL có nhãn **WSL**. Claude Code chạy bên trong WSL, dùng đúng đăng nhập, cài đặt, CLAUDE.md và lịch sử ở đó.
+
+Đổi tài khoản Claude: nút `/`, mục "Đổi tài khoản", đăng nhập trong trình duyệt. Xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên. WSL và Windows giữ đăng nhập riêng; mỗi nơi dùng chung với Claude Code và extension VS Code ở đó.
 Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi bản nằm trong extension Claude Code của VS Code; có nhiều bản thì dùng bản mới nhất.
 
 ## Phiên Claude

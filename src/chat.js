@@ -376,7 +376,7 @@ function start_(t) {
         btn('ghost', 'Thử lại', () => { t.err.remove(); t.err = null; start_(t); }));
       return false;
     }
-    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; account = r.account || account; styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sample, 800, t);
+    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.account = r.account; styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sample, 800, t);
     if (r.models) { models = r.models; commands = r.commands; nah.save({ models, commands }); for (const q of terms.values()) if (q.kind === 'chat') footer(q); }
     if (r.mode && r.mode !== t.mode) { t.mode = r.mode; }
     footer(t);
@@ -592,7 +592,7 @@ function settle(t) {
   const n = running(t).length, was = t.bgRun; t.bgRun = n;
   if (n) { t.busy.hidden = false; t.busy.lastChild.textContent = t.activity = `${n} agent đang chạy nền`; t.line = t.activity; setStatus(t, 'run'); }
   else { t.busy.hidden = true; if (was || t.status === 'run') setStatus(t, visible(t) ? 'idle' : 'done'); }
-  reportUsed(); scroll(t);
+  reportUsed(); scroll(t); relink(t);
 }
 
 // ---------- xin quyền, câu hỏi, kế hoạch ----------
@@ -720,8 +720,22 @@ async function setMode(t, v) {
   if (r.error) note(t, `Không chuyển được chế độ: ${r.error}`, 'bad');
 }
 function login(p) { newTerm(p, { login: true, name: 'Đăng nhập' }); }
-function loginDone(p) {           // terminal đăng nhập đã đóng: khởi động lại các phiên bị từ chối
-  for (const t of p.terms) if (t.kind === 'chat' && t.authFail) { t.authFail = false; nah.chatStop(t.id); t.live = false; start_(t); note(t, 'Đã đăng nhập xong thì gửi lại tin nhắn nhé.'); }
+// Đăng nhập xong: nối lại mọi phiên dùng chung chỗ đăng nhập đó (cùng một WSL, hoặc cùng Windows) để dùng tài khoản mới.
+// Phiên đang chạy dở thì đợi xong lượt. Hội thoại giữ nguyên.
+let relinked = 0;
+function loginDone(p, code) {
+  if (code) return toast('Chưa đăng nhập xong, vẫn dùng tài khoản cũ.');
+  usage = null; paintUsage(); relinked = 0;
+  for (const t of terms.values()) {
+    if (t.kind !== 'chat' || (byId(t.pid)?.wsl || '') !== (p.wsl || '') || !(t.live || t.authFail)) continue;
+    if (t.authFail) note(t, 'Đã đăng nhập. Gửi lại tin nhắn nhé.');
+    t.relink = true; relink(t);
+  }
+}
+async function relink(t) {
+  if (!t.relink || t.working || t.bgRun || t.asks.length) return;
+  t.relink = false; t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null;
+  if (await start_(t) && !relinked++) toast(t.account?.email ? `Đang dùng tài khoản ${t.account.email}` : 'Đã nối lại bằng tài khoản mới.');
 }
 
 // ---------- gợi ý @file và /lệnh ----------

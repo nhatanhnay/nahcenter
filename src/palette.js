@@ -1,6 +1,6 @@
 'use strict';
 // Bảng lệnh của ô nhập (nút / hoặc gõ /), quay lại, lưu câu trả lời, xuất hội thoại, MCP.
-let account = null, styles = [], flags = { switchModelsOnFlag: true }, marks = {};
+let styles = [], flags = { switchModelsOnFlag: true }, marks = {};
 
 // ================= bảng lệnh =================
 function sections(t) {
@@ -39,7 +39,7 @@ function sections(t) {
     ]],
     ['Tài khoản', [
       { label: 'Usage chi tiết', find: 'usage cost', act: say('/usage') },
-      { label: 'Đổi tài khoản', value: account?.email || (account?.apiKeySource && account.apiKeySource !== 'none' ? 'API key' : ''), find: 'login logout account', act: () => login(p) },
+      { label: 'Đổi tài khoản', sub: p.wsl ? `Cho mọi project trong WSL ${p.wsl}` : 'Cho mọi project Windows', value: t.account?.email || (t.account?.apiKeySource && t.account.apiKeySource !== 'none' ? 'API key' : ''), find: 'login logout account dang nhap', act: () => login(p) },
     ]],
     ['Lệnh', commands.map(c => ({ label: '/' + c.name, sub: c.description, find: '', cmd: c }))],
   ];

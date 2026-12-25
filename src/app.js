@@ -192,7 +192,7 @@ nah.onExit((id, code) => {
   t.dead = true; t.used = false; t.check = false; reportUsed();
   t.x.write(`\r\n\x1b[90mShell đã thoát (mã ${code}). Nhấn Enter để mở lại.\x1b[0m\r\n`);
   setStatus(t, visible(t) ? 'idle' : 'done');
-  if (t.login) loginDone(byId(t.pid));
+  if (t.login) { const p = byId(t.pid); if (!code) closeTerm(t); loginDone(p, code); }      // xong thì đóng luôn tab đăng nhập
 });
 const busyTab = t => t.used || t.working || t.bgRun;
 const reportUsed = () => nah.touched([...terms.values()].filter(busyTab).length);
