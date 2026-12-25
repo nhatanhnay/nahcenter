@@ -262,11 +262,12 @@ function drawTool(t, tool) {
 }
 
 // ================= tab chat =================
+const BOOT = Date.now().toString(36);      // tiến trình nền có thể còn giữ phiên của lần mở trước, nên mã tab không được trùng
 function newChat(p, o = {}, quiet) {
   const host = el('div', 'host chat');
-  const t = { id: 'c' + nextId++, kind: 'chat', pid: p.id, host, status: 'idle', line: '', name: 'Phiên mới', used: false,
+  const t = { id: `c${nextId++}-${BOOT}`, kind: 'chat', pid: p.id, host, status: 'idle', line: '', name: 'Phiên mới', used: false,
     sid: o.sid || null, title: o.title || '', custom: o.custom || '', model: o.model || 'default', mode: o.mode || newMode, effort: o.effort || '', hold: o.hold || null,
-    fork: o.fork || null, trail: [], tools: new Map(), agents: new Map(), cmds: new Map(), blocks: new Map(), asks: [], images: [], files: [], sent: new Set(), working: false, activity: '' };
+    fork: o.fork || null, trail: [], tools: new Map(), agents: new Map(), cmds: new Map(), blocks: new Map(), asks: [], images: [], files: [], sent: new Set(), working: false, activity: '', alive: aliveSids.delete(o.sid) };
   buildChat(t, p);
   terms.set(t.id, t); p.terms.push(t);
   if (!quiet) { p.cur = p.terms.length - 1; render(); focusActive(); save(); }
@@ -334,12 +335,24 @@ function buildChat(t, p) {
   });
   t.host.addEventListener('contextmenu', e => { const h = e.target.closest('a')?.getAttribute('href'); if (/^https?:/i.test(h || '')) { e.preventDefault(); openLink(byId(t.pid), h, e, true); } });
   t.focus = () => { if (!t.ask.hidden) t.ask.focus(); else ta.focus(); };
+  const d = drafts[draftKey(t)]; if (d && ![...terms.values()].some(x => x.dkey === draftKey(t))) { ta.value = d.text || ''; t.files = d.files || []; if (t.files.length) drawThumbs(t); }
   footer(t);
 }
 function fitBar(bar) {
   if (!bar.clientWidth) return; bar.className = 'bar';
   for (let n = 1; n <= 9 && bar.scrollWidth > bar.clientWidth; n++) bar.classList.add('n' + n);
 }
+// tin đang gõ dở được giữ lại qua các lần tắt app; phiên chưa gửi tin nào thì tính theo project
+let drafts = {}, draftTimer = 0;
+const draftKey = t => t.sid || 'moi ' + byId(t.pid)?.path;
+function keepDraft(t) {
+  const key = draftKey(t), now = t.ta.value.trim() || t.files.length ? { text: t.ta.value, ...(t.files.length ? { files: t.files } : {}) } : null;
+  if (t.dkey === undefined) { t.dkey = key; t.dsaved = JSON.stringify(now); return; }
+  if (t.dkey === key && t.dsaved === JSON.stringify(now)) return;
+  if (t.dkey !== key) delete drafts[t.dkey]; t.dkey = key; t.dsaved = JSON.stringify(now); if (now) drafts[key] = now; else delete drafts[key];
+  clearTimeout(draftTimer); draftTimer = setTimeout(() => nah.save({ drafts }), 400);
+}
+addEventListener('beforeunload', () => nah.save({ drafts }));
 const hasDraft = t => !!(t.ta.value.trim() || t.images.length || t.files.length);
 function scroll(t, force) { if (force) t.stick = true; if (t.stick && !t.quiet) t.log.scrollTop = t.log.scrollHeight; }
 function put(t, node) {
@@ -366,6 +379,7 @@ function note(t, text, cls = '') { return put(t, el('div', 'note ' + cls, text))
 function card(t, text, ...btns) { const c = el('div', 'card'); c.append(el('p', '', text)); if (btns.length) { const r = el('div', 'crow'); r.append(...btns); c.append(r); } return put(t, c); }
 
 function footer(t) {
+  keepDraft(t);
   t.bModel.replaceChildren(document.createTextNode(modelName(t.model)));
   t.bModel.title = 'Đổi model'; drawEffort(t);
   const m = MODES.find(x => x[0] === t.mode) || [t.mode, t.mode, ''];
@@ -480,10 +494,34 @@ async function loadHistory(t) {
   if (h.cut) olderRow(t, t.sid || t.fork.sid, h.messages[0].uuid, h.cut);
   if (h.error || !h.messages.length) note(t, 'Không đọc được nội dung cũ của phiên này.');
   for (const m of h.messages) onMessage(t, m, true);
+  t.read = new Set(h.messages.map(m => m.uuid));      // phiên còn đang chạy thì start_ nối tiếp từ đây, khỏi vẽ trùng
+  if (!t.alive) endOld(t);
+  fold(t); t.quiet = false; scroll(t, true); wakeLog(t); requestAnimationFrame(() => scroll(t, true));
+}
+// những gì trong lịch sử chưa có kết quả thì coi như đã dừng
+function endOld(t) {
   for (const a of t.agents.values()) if (a.state === 'run') a.state = 'stop';
   t.cmds.clear();
   for (const tool of t.tools.values()) if (!tool.result) { tool.old = true; drawTool(t, tool); }
-  fold(t); t.quiet = false; scroll(t, true); wakeLog(t); requestAnimationFrame(() => scroll(t, true));
+}
+// Nối vào phiên vẫn đang chạy từ trước: lịch sử đã vẽ phần đã ghi ra đĩa, ở đây vẽ tiếp phần còn lại
+function joinLive(t, L) {
+  const read = t.read || new Set(), began = new Map(L.began); t.title = L.title || t.title; t.ultra = L.ultra;
+  if (L.turn || L.tasks.length) for (const x of t.tools.values()) if (!x.result) {
+    x.old = false;
+    if (isAgent(x.name)) { const a = agentSeen(t, x.id, x.input); a.state = 'run'; a.start = began.get(x.id) || a.start; }
+    else if (x.name === 'Bash' || x.name === 'PowerShell') cmdSeen(t, x.id, x.input, null);
+  }
+  if (L.turn) { t.since0 = L.since; t.working = true; }
+  for (const x of L.tasks) { trackTask(t, x.start); const a = t.agents.get(x.start.tool_use_id), c = t.cmds.get(x.start.tool_use_id); if (a) a.start = x.at; if (c && !c.text) c.text = t.tools.get(c.id)?.input.command || ''; if (x.last) trackTask(t, x.last); }
+  if (L.bgm) trackTask(t, L.bgm);
+  for (const m of L.tail) if (!read.has(m.uuid)) onMessage(t, m);
+  for (const m of L.stream) onMessage(t, m);
+  for (const u of L.queued) { const b = [...t.col.querySelectorAll('.me')].find(b => b.dataset.u === u); if (b) { b.classList.add('queued'); (t.queued ||= new Map()).set(u, b); } }
+  if (L.limit) onMessage(t, L.limit); if (L.ctx) { t.window = L.ctx.max; t.used0 = L.ctx.used; }
+  if (L.rc) t.rc = L.rc; if (L.rcm) onMessage(t, L.rcm);
+  if (L.turn) { setWorking(t, true, t.activity || 'Đang nghĩ'); t.since0 = L.since; busyText(t); } else { t.working = false; settle(t); }
+  for (const a of L.asks) sawAsk(t, a); mapChanged(t); scroll(t, true); requestAnimationFrame(() => scroll(t, true));
 }
 // ---------- phần cũ hơn của hội thoại dài: cuộn lên gần đầu là tự tải, hoặc bấm nút ----------
 function olderRow(t, sid, before, left) {
@@ -509,10 +547,13 @@ async function loadOlder(t) {
 function start_(t) {
   if (t.live) return Promise.resolve(true);
   return (t.starting ||= (async () => {
-    const p = byId(t.pid);
+    const p = byId(t.pid); t.wait = [];
     const r = await nah.chatStart({ id: t.id, cwd: p.path, model: t.model, mode: t.mode, effort: t.effort, resume: t.sid || t.fork?.sid, forkAt: t.sid ? undefined : t.fork?.at, flags: { ...flags, ...(t.ultra ? { ultracode: true } : {}) } });
-    t.starting = null;
+    t.starting = null; const late = t.wait; t.wait = null;
     if (!terms.has(t.id)) { nah.chatStop(t.id); return false; }
+    if (t.alive && !r.live) { t.alive = false; endOld(t); }      // tưởng còn chạy mà vừa xong mất rồi
+    if (r.live) { t.live = true; t.quiet = false; t.alive = false; joinLive(t, r.live); }
+    t.read = null; late.forEach(f => f());
     if (r.error) {
       setWorking(t, false);
       t.err?.remove();
@@ -524,6 +565,7 @@ function start_(t) {
     if (r.models) { models = r.models; commands = r.commands; nah.save({ models, commands }); for (const q of terms.values()) if (q.kind === 'chat') footer(q); }
     if (r.mode && r.mode !== t.mode) { t.mode = r.mode; if (r.modeError) toast(`Chưa bật được chế độ ${MODES.find(m => m[0] === r.modeAsked)?.[1]}, phiên này sẽ hỏi trước.`); }
     footer(t);
+    if (r.live && ['connected', 'connecting'].includes(t.rc?.state)) return true;
     if (remoteOn && !t.rcOff) setRemote(t, true);
     return true;
   })());
@@ -570,7 +612,7 @@ async function submit(t, given) {
   }
 }
 function bubble(t, text, images = [], uuid) {
-  const b = el('div', 'me');
+  const b = el('div', 'me'); if (uuid) b.dataset.u = uuid;
   if (uuid && !/^\//.test(text || '')) { t.trail.push({ uuid, prompt: text || '' }); const r = btn('icon back', null, () => rewindMenu(t, uuid, r), 'Quay về trước tin nhắn này'); r.append(svg('M5.5 3L2.5 6l3 3M2.5 6h7a4 4 0 010 8H6')); b.append(r); } else if (uuid) t.trail.push({ uuid });
   if (images.length) { const r = el('div', 'pics'); for (const i of images) { const im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name || 'Ảnh đính kèm'; r.append(im); } b.append(r); }
   const [files, rest] = splitFiles(text || '');
@@ -598,16 +640,18 @@ const cleanUser = s => {
   if (c) return c[1] === 'model' ? '' : `/${c[1]} ${c[2] || ''}`.trim();
   return /^(<local-command|<task-notification|Caveat:|This session is being continued)/.test(s) ? '' : s;
 };
-nah.onChatMsg((id, m) => { const t = terms.get(id); if (t) onMessage(t, m); });
-nah.onChatCtx((id, c) => { const t = terms.get(id); if (t) { t.window = c.max; t.used0 = c.used; footer(t); if (t.map) drawMap(t); } });
+// tin tới trong lúc đang mở phiên thì đợi mở xong, để không chen lên trước phần nối lại
+const inTurn = fn => (id, ...a) => { const t = terms.get(id); if (t?.wait) t.wait.push(() => fn(id, ...a)); else fn(id, ...a); };
+nah.onChatMsg(inTurn((id, m) => { const t = terms.get(id); if (t) onMessage(t, m); }));
+nah.onChatCtx(inTurn((id, c) => { const t = terms.get(id); if (t) { t.window = c.max; t.used0 = c.used; footer(t); if (t.map) drawMap(t); } }));
 nah.onChatTitle((id, title) => { const t = terms.get(id); if (t) { t.title = title; save(); paint(); } });
-nah.onChatEnd((id, error) => {
+nah.onChatEnd(inTurn((id, error) => {
   const t = terms.get(id); if (!t) return;
   t.live = false; t.ram = null; t.asks = []; drawAsk(t); t.rc = null; agentsHalt(t, true); finishTools(t);
   if (t.working) { t.final = { bad: true, text: error || '' }; setWorking(t, false); note(t, error || 'Phiên đã dừng giữa chừng. Gửi tin nhắn để tiếp tục.', 'bad'); setStatus(t, visible(t) ? 'idle' : 'done'); }
   else if (error) note(t, error, 'bad');
   footer(t);
-});
+}));
 function finishTools(t) { for (const x of t.tools.values()) if (!x.result && !x.old && !(t.agents.get(x.id)?.bg && t.agents.get(x.id).state === 'run')) { x.old = true; const w = t.working; t.working = false; drawTool(t, x); t.working = w; } }
 
 function onMessage(t, m, old) {
@@ -772,14 +816,14 @@ function settle(t) {
 }
 
 // ---------- xin quyền, câu hỏi, kế hoạch ----------
-nah.onChatAsk((id, a) => {
-  const t = terms.get(id); if (!t) return nah.chatAnswer(id, a.rid, { allow: false });
-  t.asks.push(a);
+nah.onChatAsk(inTurn((id, a) => { const t = terms.get(id); if (!t) return nah.chatAnswer(id, a.rid, { allow: false }); sawAsk(t, a); }));
+function sawAsk(t, a) {
+  if (t.asks.some(x => x.rid === a.rid)) return; t.asks.push(a);
   const x = t.tools.get(a.toolUseID); if (x) { x.asking = true; drawTool(t, x); }      // nội dung đã có trong khung hỏi
   drawAsk(t); t.line = askTitle(t, a); setStatus(t, 'need');
-});
-nah.onChatAskGone((id, rid) => { const t = terms.get(id); if (!t) return; const a = t.asks.find(a => a.rid === rid), x = a && t.tools.get(a.toolUseID); if (x) { x.asking = false; drawTool(t, x); }
-  t.asks = t.asks.filter(a => a.rid !== rid); drawAsk(t); after(t); });
+}
+nah.onChatAskGone(inTurn((id, rid) => { const t = terms.get(id); if (!t) return; const a = t.asks.find(a => a.rid === rid), x = a && t.tools.get(a.toolUseID); if (x) { x.asking = false; drawTool(t, x); }
+  t.asks = t.asks.filter(a => a.rid !== rid); drawAsk(t); after(t); }));
 function after(t) { if (t.asks.length) { t.line = askTitle(t, t.asks[0]); paint(); } else if (t.working) setStatus(t, 'run'); else settle(t); }
 function answer(t, a, r) {
   if (!t.asks.includes(a)) return;

@@ -107,7 +107,7 @@ function drawMapButton(t) {
   if (b.lastChild.textContent !== s) b.lastChild.textContent = s; b.classList.toggle('live', n > 0); b.setAttribute('aria-pressed', !!t.map);
 }
 let mapTick = 0;
-function mapChanged(t) { if (mapTick) return; mapTick = setTimeout(() => { mapTick = 0; for (const x of terms.values()) if (x.kind === 'chat') { drawMapButton(x); if (x.map) drawMap(x); } }, 120); }
+function mapChanged(t) { if (mapTick) return; mapTick = setTimeout(() => { mapTick = 0; reportUsed(); for (const x of terms.values()) if (x.kind === 'chat') { drawMapButton(x); if (x.map) drawMap(x); } }, 120); }
 
 // ================= bảng =================
 function toggleMap(t) { if (t.map) { const v = t.map.out.view; if (outsOf(t).cur) outsOf(t).cur.pos = v.stage.scrollTop; putIn(v, el('i')); t.map.el.remove(); t.map.watch.disconnect(); t.map = null; drawMapButton(t); scroll(t); return t.focus(); } buildMap(t); drawMap(t); drawOuts(t); outsChanged(t); if (outsOf(t).cur) pickSide(t, outsOf(t).cur); sample(t); drawMapButton(t); scroll(t); }

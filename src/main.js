@@ -22,7 +22,8 @@ const stateFile = () => path.join(app.getPath('userData'), 'state.json');
 let win = null;
 let ready = false;
 let forceClose = false;
-let touched = 0;            // số terminal người dùng đã gõ lệnh vào
+let touched = 0, atWork = 0;            // số terminal người dùng đã gõ lệnh vào, số phiên Claude đang làm dở
+let keepRun = true;         // tắt app thì phiên đang dở chạy tiếp trong tiến trình nền
 const ptys = new Map();
 const pending = foldersFrom(process.argv);
 
@@ -119,12 +120,7 @@ function saveState(patch) {
   fs.renameSync(tmp, stateFile());
 }
 
-// Terminal dùng để gõ nah và Claude Code để lại vài biến; giữ lại sẽ làm tiến trình con tưởng đang chạy bên trong chúng
-function cleanEnv() {
-  const env = { ...process.env };
-  for (const k of Object.keys(env)) if (/^(WARP_|ELECTRON_)|^(CLAUDECODE|CLAUDE_PID|TERM_PROGRAM_VERSION|CLAUDE_CODE_(ENTRYPOINT|SESSION_ID|CHILD_SESSION|SSE_PORT|EXECPATH))$/.test(k)) delete env[k];
-  return env;
-}
+const cleanEnv = require('./env');
 const send = (ch, ...a) => { if (win && !win.isDestroyed()) win.webContents.send(ch, ...a); };
 
 // ---------- tab trang web ----------
@@ -172,28 +168,40 @@ function createWindow() {
   win.webContents.on('will-frame-navigate', e => { if (!e.isMainFrame && WEB.test(e.url)) { e.preventDefault(); send('web:open', 0, e.url); } });      // link trong trang HTML đang xem
   win.on('focus', () => { win.flashFrame(false); toasts.clearAll(); });
   win.on('close', e => {
-    if (!forceClose && touched > 0) {
-      const r = dialog.showMessageBoxSync(win, {
-        type: 'question', buttons: ['Đóng', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true,
-        message: 'Đóng Nah Center?',
-        detail: `${touched} tab đang có việc sẽ bị dừng. Danh sách project và các phiên Claude vẫn được giữ.`,
-      });
-      if (r === 1) { e.preventDefault(); updating = false; return; }
+    const st = loadState(), back = atWork > 0 && st.keep !== false && chats.bridge.background() && !(updating && update.install); keepRun = back;      // cài lại thư viện thì tiến trình nền cũng phải tắt
+    if (!forceClose && (touched > 0 || (atWork > 0 && !(back && st.keepAsk === false)))) {
+      const lost = [touched && `${touched} terminal`, atWork && !back && `${atWork} phiên Claude`].filter(Boolean).join(' và ');
+      if (back) {
+        const r = dialog.showMessageBoxSync(win, {
+          type: 'question', buttons: ['Để chạy ngầm', 'Dừng hết rồi đóng', 'Ở lại'], defaultId: 0, cancelId: 2, noLink: true,
+          message: `Claude đang làm dở ở ${atWork} phiên`,
+          detail: `Để chạy ngầm thì Claude làm tiếp khi app đã tắt, mở lại Nah Center là thấy kết quả.${lost ? ` ${lost} đang có việc sẽ bị dừng.` : ''}`,
+        });
+        if (r === 2) { e.preventDefault(); updating = false; return; } keepRun = r === 0;
+      } else if (dialog.showMessageBoxSync(win, {
+        type: 'question', buttons: ['Đóng', 'Ở lại'], defaultId: 1, cancelId: 1, noLink: true, message: 'Đóng Nah Center?',
+        detail: `${lost} đang có việc sẽ bị dừng. Danh sách project và các phiên Claude vẫn được giữ.`,
+      }) === 1) { e.preventDefault(); updating = false; return; }
     }
     saveState({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
   });
   win.on('closed', () => { win = null; killAll(); });
+  // giao diện lỗi giữa chừng thì nạp lại, phiên đang chạy không bị ảnh hưởng
+  win.webContents.on('render-process-gone', (_e, d) => { if (d.reason === 'clean-exit' || !win || Date.now() - lastCrash < 20000) return; lastCrash = Date.now(); console.error('giao diện dừng:', d.reason); setTimeout(() => win?.reload(), 300); });
 }
+let lastCrash = 0, left = null;
+const leave = () => left ||= chats.bridge.leave(keepRun);
 function killAll() {
-  chats.stopAll();
+  chats.stopAll(); leave();
   for (const p of ptys.values()) { try { p.kill(); } catch {} }
   ptys.clear();
 }
 
 // ---------- IPC ----------
 ipcMain.handle('init', async () => {
-  ready = true;
-  const s = loadState();
+  // tải lại giao diện thì terminal cũ không còn ai xem
+  if (ready) { for (const p of ptys.values()) try { p.kill(); } catch {} ptys.clear(); }
+  ready = true; const s = loadState(), live = await chats.bridge.live();
   return {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
@@ -206,7 +214,7 @@ ipcMain.handle('init', async () => {
     usages: readUsages(), acct: await oneLogin(s),
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
-    add: await describe(pending.splice(0)),
+    add: await describe(pending.splice(0)), live, done: chats.bridge.done(), keep: s.keep !== false, drafts: s.drafts || {},
     platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, meters: s.meters !== false, autoGo: s.autoGo !== false, updated: await justUpdated(),
     build: WIN ? Number(os.release().split('.')[2]) : 0,
   };
@@ -277,7 +285,7 @@ ipcMain.on('save', (_, patch) => {
   if (patch.notify) toasts.show({ id: 'thu', title: 'Thông báo đã bật', body: 'Khi bạn ở app khác, Nah Center báo ở đây lúc một phiên cần bạn hoặc vừa xong.', test: true });
   else if (patch.notify === false) toasts.clearAll();
 });
-ipcMain.on('touched', (_, n) => { touched = n; });
+ipcMain.on('touched', (_, n, work) => { touched = n; atWork = work || 0; });
 // ---------- tự cập nhật từ GitHub ----------
 const up = require('../bin/update'), ROOT = path.join(__dirname, '..');
 const seen = process.argv.find(a => a.startsWith('--da-xet='))?.slice(9), flagFile = () => path.join(app.getPath('userData'), 'ban-moi');
@@ -294,7 +302,7 @@ function relaunch() {
   spawn(node, [path.join(ROOT, 'bin', 'nah.js'), `--cap-nhat=${process.pid}`, ...pending.map(f => `--folder=${f}`)], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: cleanEnv() }).unref(); return true;
 }
 ipcMain.handle('update:apply', (_, sure) => { if (update.state !== 'new') return false; if (!which('node')) return false; updating = true; if (sure) forceClose = true; app.quit(); return true; });
-app.on('will-quit', () => { try { if (fs.readFileSync(up.pidFile, 'utf8') === String(process.pid)) fs.rmSync(up.pidFile, { force: true }); } catch {} if (updating) relaunch(); });
+app.on('will-quit', () => { try { if (fs.readFileSync(up.pidFile, 'utf8') === String(process.pid)) fs.rmSync(up.pidFile, { force: true }); } catch {} if (updating) { updating = false; relaunch(); } });
 async function justUpdated() { if (!seen) return null; if (seen === 'loi') return { error: true }; const r = await up.git(ROOT, 'log', '--format=%s', `${seen}..HEAD`); return r.ok ? { news: r.out.split('\n').filter(Boolean) } : null; }
 ipcMain.on('notify', (_, o) => toasts.show(o));
 ipcMain.on('unnotify', (_, id) => toasts.clear(id));
@@ -449,5 +457,7 @@ else {
     setInterval(() => { if (ptys.size && win && !win.isFocused()) send('tick'); }, 2000);
   });
   app.on('window-all-closed', () => app.quit());
-  app.on('before-quit', () => { toasts.clearAll(); killAll(); });
+  let gone = false;
+  app.on('before-quit', () => { toasts.clearAll(); });
+  app.on('will-quit', e => { if (gone) return; e.preventDefault(); killAll(); Promise.race([leave(), new Promise(r => setTimeout(r, 2500))]).finally(() => { gone = true; app.quit(); }); });
 }

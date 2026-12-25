@@ -194,8 +194,9 @@ nah.onExit((id, code) => {
   setStatus(t, visible(t) ? 'idle' : 'done');
 });
 const busyTab = t => t.used || t.working || t.bgRun;
-const reportUsed = () => nah.touched([...terms.values()].filter(busyTab).length);
-function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') nah.chatStop(t.id); else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } else t.gone?.(); t.host.remove(); reportUsed(); }
+const atWork = t => t.kind === 'chat' && (t.working || t.bgRun || t.asks.length || [...t.cmds.values()].some(c => c.on && c.bg));
+const reportUsed = () => { const all = [...terms.values()], n = [all.filter(t => t.kind !== 'chat' && busyTab(t)).length, all.filter(atWork).length]; if (n.join() !== reportUsed.last) { reportUsed.last = n.join(); nah.touched(...n); } };
+function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') { nah.chatStop(t.id); if (drafts[t.dkey]) { delete drafts[t.dkey]; nah.save({ drafts }); } } else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } else t.gone?.(); t.host.remove(); reportUsed(); }
 async function closeTerm(t) {
   const p = byId(t.pid);
   if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(`Đóng "${label(t)}"?`, 'Claude đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.', 'Đóng phiên')) return; }
@@ -229,6 +230,18 @@ function show(id, slot) {
   save(); render(); wake(); seen(); focusActive();
 }
 // mở terminal đầu tiên khi project được xem, không mở hàng loạt lúc khởi động
+// Mở app mà có phiên vẫn chạy ngầm thì nối vào hết, để thấy trạng thái ngay. Phiên chạy xong lúc app tắt thì đánh dấu có kết quả mới.
+let aliveSids = new Set();
+function wakeLive(live, done) {
+  const tabOf = ({ sid, cwd }) => {
+    const p = projects.find(p => (p.started ? p.terms : p.chats || []).some(x => x.sid === sid)) || projects.find(p => norm(p.path) === norm(cwd)); if (!sid || !p || p.missing) return null;
+    startProject(p); return p.terms.find(t => t.sid === sid) || newChat(p, { sid }, true);
+  };
+  for (const l of live) { const t = tabOf(l); if (t) openChat(t); }
+  let n = 0; for (const d of done) { const t = tabOf(d); if (!t) continue; n++; if (!visible(t) && t.status === 'idle') { t.final = { bad: d.bad, text: d.text }; setStatus(t, 'done'); } }
+  if (live.length || n) { save(); render(); }
+  if (n) toast(n === 1 ? 'Một phiên đã chạy xong lúc app tắt.' : `${n} phiên đã chạy xong lúc app tắt.`);
+}
 function wake() {
   for (const id of slots) {
     const p = byId(id); if (!p || p.missing || p.started) continue;
@@ -238,6 +251,7 @@ function wake() {
 function startProject(p) {
   if (p.started) return; p.started = true;
   for (const c of p.chats || []) newChat(p, c, true);
+  if (drafts['moi ' + p.path] && p.terms.length) newChat(p, {}, true);      // tin đang gõ dở ở một phiên chưa gửi lần nào
   p.cur = Math.max(0, p.terms.findIndex(t => t.sid && t.sid === p.curSid));
 }
 async function removeProject(p) {
@@ -565,11 +579,11 @@ nah.onAdd(addProjects);
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);
-  projects = s.projects.map(p => ({ ...p, terms: [], cur: 0 }));
+  projects = s.projects.map(p => ({ ...p, terms: [], cur: 0 })); drafts = s.drafts || {}; keepOn = s.keep; aliveSids = new Set((s.live || []).map(x => x.sid));
   // luôn chỉ một ô; bản cũ có thể đã lưu 2 hoặc 4 ô nên lấy ô đang dùng
   const last = s.layout?.slots?.[s.layout.active || 0];
   slots = [byId(last) ? last : projects[0]?.id ?? null];
   if (s.add.length) addProjects(s.add); else { render(); wake(); focusActive(); }
-  wakeHolds();
+  wakeHolds(); wakeLive(s.live || [], s.done || []);
   if (projects.some(p => p.wsl)) branches();
 })();

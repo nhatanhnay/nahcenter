@@ -27,6 +27,8 @@ async function check(root, fetch) {
 // Áp dụng bản đã tải sẵn. Trả về commit cũ nếu vừa đổi, '' nếu không có gì, ném lỗi nếu hỏng (đã quay về bản cũ).
 async function apply(root) {
   const s = await check(root, false); if (s.state !== 'new') return '';
+  // cài lại thư viện thì tiến trình nền giữ phiên Claude không được đang chạy, vì Windows khóa file nó dùng. Nó còn bận thì để lần sau.
+  if (s.install) { for (let i = 0; i < 60 && hostAlive(); i++) await new Promise(r => setTimeout(r, 200)); if (hostAlive()) return ''; }
   const old = (await git(root, 'rev-parse', 'HEAD')).out; await git(root, 'checkout', '--', 'package-lock.json');
   const r = await git(root, 'merge', '--ff-only', '--quiet', '@{u}'); if (!r.ok) throw new Error(r.err.split('\n').pop());
   if (s.install) {
@@ -36,6 +38,7 @@ async function apply(root) {
   return old;
 }
 const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
+const hostAlive = () => ['host.json', 'host-cu.json'].some(f => { try { return alive(JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')).pid); } catch { return false; } });
 const pidFile = path.join(DATA, 'pid');
 const running = () => { try { return alive(+fs.readFileSync(pidFile, 'utf8')); } catch { return false; } };
 const wanted = () => { try { return JSON.parse(fs.readFileSync(path.join(DATA, 'state.json'), 'utf8')).autoUpdate !== false; } catch { return true; } };

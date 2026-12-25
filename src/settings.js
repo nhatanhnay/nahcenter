@@ -7,12 +7,13 @@ const SWITCH = {
   notify: { label: 'Thông báo của Windows', sub: 'Khi bạn đang ở app khác', find: 'notification toast', on: () => notifyOn, flip: v => { notifyOn = v; nah.save({ notify: v }); } },
   // engine chỉ nhận lựa chọn này lúc mở phiên, nên nối lại
   hints: { label: 'Gợi ý câu tiếp theo', sub: 'Chữ mờ trong ô nhập, Tab để lấy', find: 'prompt suggestion goi y tab', on: () => hintsOn, flip: v => { hintsOn = v; flags = { ...flags, promptSuggestionEnabled: v }; nah.save({ flags }); relinked = 1; for (const t of terms.values()) if (t.kind === 'chat') { if (!v) t.hint = ''; footer(t); } for (const t of live()) { t.relink = true; relink(t); } } },
+  keep: { label: 'Phiên đang dở chạy tiếp khi tắt app', sub: 'Mở lại app là thấy kết quả', find: 'background chay ngam dong app', on: () => keepOn, flip: v => { keepOn = v; nah.save({ keep: v }); } },
   go: { label: 'Tự chạy tiếp khi limit có lại', sub: 'Cho phiên đang dở bị hết limit', find: 'limit usage tiep tuc continue', on: () => autoGo, flip: v => { autoGo = v; nah.save({ autoGo: v }); for (const t of terms.values()) if (t.hold) { t.hold.on = v; drawHold(t); } } },
   meters: { label: 'Biểu đồ CPU, ổ đĩa, card', sub: 'Đo 2 giây một lần khi cửa sổ đang hiện', find: 'cpu disk gpu vram may theo doi monitor', on: () => metersOn, flip: v => { metersOn = v; nah.save({ meters: v }); watchPulse(); } },
   auto: { label: 'Tự cập nhật từ GitHub', sub: 'Tải sẵn, áp dụng khi mở lại app', find: 'update cap nhat phien ban', on: () => autoUpdate, flip: v => { autoUpdate = v; nah.save({ autoUpdate: v }); if (v) nah.updateCheck(); } },
   flagged: { label: 'Tự đổi model khi tin nhắn bị gắn cờ', sub: 'Tắt thì phiên sẽ tạm dừng', find: 'flagged switch models', on: () => flags.switchModelsOnFlag, flip: v => { flags = { ...flags, switchModelsOnFlag: v }; nah.save({ flags }); for (const t of live()) nah.chatFlags(t.id, flags); } },
 };
-let version = '', autoUpdate = true, fresh_ = { state: '' };
+let keepOn = true, version = '', autoUpdate = true, fresh_ = { state: '' };
 // ---------- cỡ chữ ----------
 const SIZE = { text: [13, 10, 20], mono: [14, 10, 24] }, sizes = { text: 13, mono: 14 };      // [mặc định, nhỏ nhất, to nhất]
 function applySizes() {
