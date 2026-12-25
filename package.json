@@ -3,6 +3,8 @@
   "version": "1.7.0",
   "description": "Nhiều project Claude Code trong một cửa sổ",
   "private": true,
+  "license": "MIT",
+  "repository": "github:nhatanhnay/nahcenter",
   "main": "src/main.js",
   "bin": {
     "nah": "bin/nah.js"

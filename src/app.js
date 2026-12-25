@@ -129,7 +129,7 @@ const THEME = {       // màu terminal của VS Code
   black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510', blue: '#2472c8', magenta: '#bc3fbc', cyan: '#11a8cd', white: '#e5e5e5',
   brightBlack: '#666666', brightRed: '#f14c4c', brightGreen: '#23d18b', brightYellow: '#f5f543', brightBlue: '#3b8eea', brightMagenta: '#d670d6', brightCyan: '#29b8db', brightWhite: '#e5e5e5',
 };
-function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
+function newTerm(p, { cmd, name, sid, noEnter } = {}) {
   const x = new Terminal({
     theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: sizes.mono, lineHeight: 1.1,
     scrollback: 3000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
@@ -139,7 +139,7 @@ function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
   x.loadAddon(fit);
   x.loadAddon(new WebLinksAddon.WebLinksAddon((e, url) => openLink(byId(t.pid), url, e)));
   const host = el('div', 'host');
-  const t = { id: 't' + nextId++, kind: 'term', login, noEnter, focus: () => x.focus(), pid: p.id, x, fit, host, status: 'idle', last: 0, since: 0, typed: 0, sized: 0, used: false, line: '', check: false,
+  const t = { id: 't' + nextId++, kind: 'term', noEnter, focus: () => x.focus(), pid: p.id, x, fit, host, status: 'idle', last: 0, since: 0, typed: 0, sized: 0, used: false, line: '', check: false,
     name: name || p.wsl || shells.find(s => s.id === (sid || shellId))?.name || 'Terminal' };
   terms.set(t.id, t);
   p.terms.push(t);
@@ -176,7 +176,7 @@ function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
 async function start(t, p, sid, cmd) {
   t.sid = sid || shellId; t.cmd = cmd; t.dead = false; t.sized = Date.now();
   if (cmd) { t.pendingCmd = cmd; t.used = true; reportUsed(); }
-  const r = await nah.spawn({ id: t.id, cwd: p.path, shellId: t.sid, cols: t.x.cols, rows: t.x.rows, login: t.login });
+  const r = await nah.spawn({ id: t.id, cwd: p.path, shellId: t.sid, cols: t.x.cols, rows: t.x.rows });
   if (r.error) { t.dead = true; t.x.write(`\x1b[31m${r.error}\x1b[0m\r\n`); }
   else if (terms.has(t.id)) nah.resize(t.id, t.x.cols, t.x.rows);
   else nah.kill(t.id);
@@ -192,7 +192,6 @@ nah.onExit((id, code) => {
   t.dead = true; t.used = false; t.check = false; reportUsed();
   t.x.write(`\r\n\x1b[90mShell đã thoát (mã ${code}). Nhấn Enter để mở lại.\x1b[0m\r\n`);
   setStatus(t, visible(t) ? 'idle' : 'done');
-  if (t.login) { const p = byId(t.pid); if (!code) closeTerm(t); loginDone(p, code); }      // xong thì đóng luôn tab đăng nhập
 });
 const busyTab = t => t.used || t.working || t.bgRun;
 const reportUsed = () => nah.touched([...terms.values()].filter(busyTab).length);

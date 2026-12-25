@@ -1,0 +1,242 @@
+# Nah Center
+
+[English](README.md)
+
+Một cửa sổ chứa phiên Claude Code và terminal của mọi project, trên Windows và trong WSL.
+
+![Bốn project ở cột trái, một phiên đang mở](docs/main.png)
+
+> **Dự án không chính thức.** Nah Center không do Anthropic làm, bảo trợ hay hỗ trợ. App chạy Claude Code nguyên bản qua [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), bằng tài khoản hoặc API key của chính bạn.
+
+## Cần có
+
+- Windows 10 (1809 trở lên) hoặc Windows 11
+- [Node.js](https://nodejs.org) 22.12 trở lên (xem bằng `node -v`)
+- [Git](https://git-scm.com/downloads/win)
+- Một trong hai: gói Claude có kèm Claude Code, hoặc API key lấy ở [Claude Console](https://platform.claude.com)
+- Có project trong WSL thì cần WSL và Claude Code cài bên trong nó
+
+## Cài
+
+Mở PowerShell:
+
+```powershell
+git clone https://github.com/nhatanhnay/nahcenter
+cd nahcenter
+npm install
+npm link
+```
+
+`npm install` tải vài trăm MB, vì có sẵn một bản Claude Code cho project Windows. Lần đầu gõ `nah` còn tải thêm Electron nên đợi một chút.
+
+Rồi mở app:
+
+```powershell
+nah
+```
+
+## Đăng nhập
+
+Nah Center không có đăng nhập riêng, app dùng đúng tài khoản mà Claude Code đang đăng nhập. **Bạn đang dùng lệnh `claude` hoặc extension VS Code trên máy này rồi thì không phải làm gì thêm.**
+
+Windows và WSL giữ đăng nhập riêng. Có project ở đâu thì đăng nhập một lần ở đó.
+
+### Project Windows
+
+1. Mở một project Windows trong Nah Center (nút **Thêm project**).
+2. Bấm **Cài đặt** ở góc trái dưới, rồi **Đổi tài khoản…**
+3. Một tab terminal mở ra, lệnh `auth login` của Claude Code đã gõ sẵn. Nhấn Enter.
+4. Đăng nhập trong trình duyệt. Terminal có hỏi mã thì dán mã trình duyệt đưa cho.
+5. Vài giây sau Nah Center tự nhận ra, và hiện email của bạn trong **Cài đặt**.
+
+Đã cài Claude Code trên Windows thì gõ `claude auth login` ở terminal nào cũng được.
+
+### Project WSL
+
+1. Chưa có Claude Code trong WSL thì cài:
+
+   ```bash
+   curl -fsSL https://claude.ai/install.sh | bash
+   ```
+
+   Bản nằm trong extension Claude Code của VS Code cũng dùng được.
+2. Đăng nhập trong WSL:
+
+   ```bash
+   claude auth login
+   ```
+
+   Hoặc mở một project WSL trong Nah Center rồi làm như trên: **Cài đặt**, **Đổi tài khoản…**
+
+### Dùng API key
+
+Ghi key vào file cài đặt của Claude Code. Trên Windows là `%USERPROFILE%\.claude\settings.json`, trong WSL là `~/.claude/settings.json`:
+
+```json
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-..."
+  }
+}
+```
+
+File đã có nội dung thì chỉ thêm phần `env` vào. **Cài đặt** sẽ ghi "Đang dùng API key". File này là chữ thường, ai mở cũng đọc được, nên đừng đưa vào repo. Remote Control và thanh usage cần tài khoản Claude nên không chạy với API key.
+
+### Đổi tài khoản
+
+Cũng ở **Cài đặt**, **Đổi tài khoản…** Đổi xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên. Trình duyệt đang ở tài khoản nào thì đăng nhập bằng tài khoản đó, nên đổi ở claude.ai trước. Lệnh `claude` và extension VS Code ở cùng nơi cũng đổi theo, vì dùng chung đăng nhập.
+
+## Tài khoản và điều khoản của Anthropic
+
+- Mật khẩu và token không đi qua Nah Center. Claude Code tự đăng nhập, trong terminal của nó và trình duyệt của bạn, rồi tự giữ thông tin đăng nhập.
+- Mỗi người dùng tài khoản hoặc key của mình. Việc bạn dùng Claude theo điều khoản của Anthropic, không theo giấy phép của dự án này.
+- [Trang pháp lý của Anthropic](https://code.claude.com/docs/en/legal-and-compliance) yêu cầu người làm sản phẩm trên Agent SDK dùng API key. Muốn làm sản phẩm hay dịch vụ từ mã nguồn này thì đọc trang đó trước. Chưa chắc có nên dùng gói Claude với Nah Center không thì dùng API key.
+
+## Dùng
+
+```
+nah                 mở cửa sổ
+nah .               thêm folder hiện tại vào cửa sổ đang mở
+nah ../web ../api   thêm nhiều folder một lúc
+nah --ram           so RAM của VS Code và Nah Center đang chạy
+```
+
+Nút **Thêm project** có sẵn: chọn folder trong WSL, chọn folder Windows, và danh sách folder mở gần đây trong VS Code.
+
+Muốn gõ `nah .` ngay trong WSL, mở WSL ở folder nahcenter (`/mnt/c/...`) và chạy một lần:
+
+```bash
+mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
+```
+
+## WSL
+
+Project trong WSL có nhãn **WSL**. Claude Code chạy bên trong WSL, dùng đúng đăng nhập, cài đặt, CLAUDE.md và lịch sử ở đó.
+Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi bản nằm trong extension Claude Code của VS Code; có nhiều bản thì dùng bản mới nhất.
+
+## Phiên Claude
+
+- Model: bấm tên model ở ô nhập. Effort: thanh kéo ngay cạnh đó. Ultracode: nút bật tắt, để Claude chia việc lớn cho nhiều agent (tốn usage hơn). Đổi lúc nào cũng được, kể cả khi Claude đang chạy, và chỉ áp dụng cho phiên đó.
+- Quyền: bấm nút cạnh nút gửi hoặc Shift+Tab để chọn Auto, Hỏi trước, Kế hoạch... Phiên mới bắt đầu ở Auto như Claude Code; đổi được trong bảng đó hoặc trong Cài đặt.
+- `@` để nhắc file, `/` để mở bảng lệnh, dán hoặc thả ảnh và file vào ô nhập.
+- Bảng lệnh (nút `/`): đính kèm, quay lại, lưu câu trả lời, xuất hội thoại, model, effort, Ultracode, MCP, kiểu trả lời, quyền, và mọi lệnh cùng skill của Claude Code. Enter để chạy, Tab để điền lệnh rồi gõ thêm.
+- Quay lại: rê chuột vào tin nhắn của bạn rồi bấm mũi tên cong. Khôi phục được code, hội thoại, hoặc tách thành phiên mới. File chỉ bị đổi bằng lệnh terminal thì không khôi phục được.
+- Đồng hồ ở ô nhập là hạn của prompt cache: nhắn tiếp trước khi hết thì nhanh và đỡ tốn usage hơn.
+- Đường dẫn file: bấm vào là xem ngay trong app. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Mũi tên trái phải để chuyển giữa các ảnh và video. Ctrl+bấm thì mở trong VS Code.
+- Loại khác (Word, Excel, AVI...) có nút "Mở bằng app khác". File chạy được như .exe thì chỉ mở folder chứa nó.
+- Mã màu như `#00c471` hay `hsl(48 95% 54%)` có ô màu bên cạnh.
+- Link web: bấm vào thì hỏi mở trong Nah Center (thành một tab của project) hay bằng trình duyệt. Tích "Lần sau làm luôn, không hỏi" để nhớ lựa chọn; đổi lại ở nút `/`, mục "Khi bấm link". Chuột phải vào link thì luôn được chọn.
+- Tab web: Ctrl+R tải lại, Ctrl+L sửa địa chỉ, Alt+←/→ lùi tiến. Đăng nhập trong tab được lưu riêng, không dùng chung với trình duyệt của bạn. Mỗi tab là một tiến trình riêng nên tốn thêm RAM; đóng tab là trả lại.
+- Phiên cũ: nút đồng hồ. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
+- Đừng mở cùng một phiên ở hai nơi cùng lúc.
+- Gợi ý câu tiếp theo: sau mỗi lượt, Claude đoán câu bạn sắp nhắn và hiện chữ mờ trong ô nhập. Tab hoặc → để lấy, Esc để bỏ, gõ câu khác thì nó tự ẩn. Tắt ở nút `/`, mục "Gợi ý câu tiếp theo".
+- Mở lại phiên dài thì app hiện khoảng 400 mục cuối. Cuộn lên gần đầu là tự tải tiếp phần cũ hơn.
+- Hội thoại dài: app chỉ dựng phần gần màn hình để đỡ RAM, cuộn tới đâu dựng tới đó. Muốn chép cả hội thoại thì dùng "Xuất hội thoại" ở nút `/`, đừng dùng Ctrl+A.
+
+## Cài đặt và RAM
+
+Góc trái dưới có RAM đang chiếm (cả app và mọi phiên Claude Code, bấm vào để xem từng project, từng phiên; mỗi dòng project cũng ghi RAM của nó) và nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
+Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
+
+## Hết limit giữa chừng
+
+Phiên đang chạy dở mà hết limit thì app hiện giờ limit có lại, tới giờ đó tự cho Claude chạy tiếp đúng chỗ dừng. Chỉ cần để app mở. Bạn nhắn tin thì khỏi đợi; đổi sang tài khoản còn limit thì chạy tiếp ngay. Tắt app rồi mở lại thì phiên vẫn đợi tiếp; nếu limit đã có lại từ lâu trong lúc app tắt thì app hỏi trước. Sau 3 lần tự chạy tiếp liền nhau thì nghỉ, đợi bạn. Tắt ở Cài đặt, mục "Tự chạy tiếp khi limit có lại".
+
+## Agent và RAM
+
+![Sơ đồ agent: ba agent đang chạy, một đã xong, một lệnh chạy nền](docs/agents.png)
+
+Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RAM của phiên. Bấm vào để mở sơ đồ:
+
+- Agent đang chạy là một thẻ, xong thì thu lại thành một dòng. Mỗi agent cho biết đang làm gì, đã chạy bao lâu, bao nhiêu token, và RAM của lệnh agent đó đang chạy. Nút vuông để dừng riêng agent đó, bấm tên để tới chỗ của nó trong hội thoại.
+- Vòng tròn ở thẻ phiên chính là phần ngữ cảnh đã dùng.
+- Các agent chạy chung trong một tiến trình Claude Code, nên không tách được RAM riêng cho từng agent. Phần dùng chung đó là dòng "Claude Code".
+- Số đo cập nhật mỗi 2 giây khi bảng mở. Trong WSL là bộ nhớ thật tiến trình chiếm (PSS); trên Windows là working set.
+
+## File hướng dẫn
+
+Nút quyển sách trên mỗi project mở CLAUDE.md và các file hướng dẫn khác, chia theo lúc Claude đọc.
+Ô tìm phía trên mở được mọi file chữ trong project, hoặc tạo file .md mới. Lưu bằng Ctrl+S.
+
+## Remote Control
+
+Mọi phiên Claude mở trong Nah Center tự bật Remote Control, nên xem và điều khiển được từ claude.ai/code và app Claude.
+Nút Remote Control dưới ô nhập có viền xanh khi đang bật, chữ vàng khi chưa bật được; bấm vào để tắt cho phiên đó hoặc tắt hẳn.
+Khi bật, nội dung phiên được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Phiên chỉ điều khiển được khi Nah Center đang mở.
+
+## Usage
+
+Góc trái dưới hiện phần đã dùng trong hạn mức 5 giờ và hạn mức tuần, cập nhật sau mỗi lượt trả lời.
+
+## Thông báo của Windows
+
+Khi bạn đang ở app khác, Nah Center báo lúc một phiên cần bạn (có tiếng) hoặc vừa xong (không tiếng). Bấm vào thông báo để mở đúng phiên đó.
+Terminal chỉ báo khi có câu hỏi hoặc chuông. Tắt bật ở nút `/`, mục "Thông báo của Windows"; bật lại thì có một thông báo thử.
+Windows bắt buộc app phải có lối tắt trong Start Menu mới hiện được thông báo, nên Nah Center tự tạo lối tắt "Nah Center" ở đó.
+
+## Vòng số ở cột trái
+
+| Vòng | Nghĩa |
+|---|---|
+| Vàng đặc | Cần bạn: xin quyền, câu hỏi hoặc tiếng chuông |
+| Xanh dương, xoay | Đang chạy |
+| Xanh lá | Vừa xong, bạn chưa xem |
+| Xám | Không có gì mới |
+
+Với terminal thường, trạng thái được đoán từ chữ in ra.
+
+## Phím tắt
+
+| Phím | Việc |
+|---|---|
+| Ctrl+1 … Ctrl+9 | Tới project theo số |
+| Ctrl+Shift+J | Tới project cần bạn tiếp theo |
+| Ctrl+Tab | Tab kế tiếp trong project |
+| Ctrl+Shift+T / W | Mở tab mới / đóng tab |
+| Ctrl+Shift+H | Phiên Claude cũ |
+| Ctrl+Shift+E | File hướng dẫn |
+| Ctrl+Shift+A | Agent và RAM |
+| Ctrl+Shift+O | Thêm project |
+| Ctrl+Shift+B | Thu gọn cột trái |
+| Enter / Shift+Enter | Gửi / xuống dòng |
+| Esc | Dừng Claude |
+| 1, 2, 3 | Chọn khi Claude xin quyền |
+
+Nhấp đúp vào tab để đổi tên.
+
+Đóng cửa sổ sẽ dừng việc đang chạy. Lần mở sau, các project và phiên Claude được mở lại.
+
+## Cập nhật
+
+App tự hỏi GitHub lúc mở và mỗi 30 phút. Có commit mới thì nó tải sẵn và hiện nút "Có bản mới, cập nhật" ở góc trái dưới. Bấm nút đó thì app tắt, thay file rồi tự mở lại; không bấm thì lần mở app kế tiếp cũng tự áp dụng. Phải cài thêm thư viện thì app hỏi trước, vì mất vài phút.
+
+Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn tự quyết thì tắt ở Cài đặt, mục "Tự cập nhật từ GitHub", rồi khi nào cần thì tự `git pull`. Nếu bạn có sửa code trong folder nahcenter thì app không ghi đè.
+
+## Dữ liệu nào rời khỏi máy
+
+- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu.
+- Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
+- Bản thân Nah Center chỉ gọi tới GitHub để cập nhật, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
+
+## Gặp lỗi
+
+| Lỗi | Thử |
+|---|---|
+| Không nhận ra lệnh `nah` | Mở terminal mới. Vẫn không được thì vào folder nahcenter chạy lại `npm link`. |
+| "running scripts is disabled on this system" | PowerShell đang chặn script của npm. Gõ `nah.cmd` (và `npm.cmd`), hoặc cho phép với riêng bạn: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
+| npm 12 báo đã chặn install script của `node-pty` | Trên Windows thì bỏ qua được, file cần dùng đã dựng sẵn. |
+| Phiên báo chưa đăng nhập | Đăng nhập ở đúng nơi project nằm (Windows hoặc WSL), rồi gửi lại tin nhắn. |
+| Project WSL không tìm thấy Claude Code | Cài trong WSL bằng lệnh ở trên, rồi mở phiên mới. |
+| Biểu tượng Remote Control màu vàng | Chưa kết nối được, hoặc phiên đang dùng API key. Phần còn lại của phiên vẫn chạy. |
+
+Gỡ Nah Center: đóng app, chạy `npm rm -g nahcenter`, rồi xóa folder nahcenter, `%APPDATA%\nahcenter` và lối tắt "Nah Center" trong Start Menu. Phiên và cài đặt của Claude Code nằm trong `.claude`, không bị đụng tới.
+
+## Tình trạng
+
+Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần kiểm tra tự động chạy trên Linux với WSL giả lập, nên trên máy Windows thật vẫn có thể gặp lỗi. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
+
+Rất hoan nghênh pull request, nhất là giao diện tiếng Anh. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/claude.js` nói chuyện với Agent SDK, `src/wsl.js` lo phần WSL, các file còn lại trong `src/` là giao diện.
+
+## Giấy phép
+
+[MIT](LICENSE), áp dụng cho mã nguồn trong repo này. Claude Code và Claude Agent SDK được cài từ npm và theo điều khoản riêng của Anthropic.

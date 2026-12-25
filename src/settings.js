@@ -41,7 +41,7 @@ function settingsMenu() {
     { title: '', sub: 'Phiên mới bắt đầu ở chế độ' }, { chips: MODES.map(([v, n]) => [n, again(() => { newMode = v; nah.save({ startMode: v }); }), v === newMode]) },
     { title: '', sub: 'Khi bấm link web' }, { chips: [['ask', 'Hỏi'], ['app', 'Trong app'], ['web', 'Trình duyệt']].map(([v, n]) => [n, again(() => setLinks(v)), v === linkMode]) },
     null, ...Object.values(SWITCH).map(sw), ...(fresh_.state === 'none' ? [] : [['Kiểm tra bản mới', checkNow, updateText()]]),
-    ...(p ? [null, { title: acctOf(p).email || (acctOf(p).key ? 'Đang dùng API key' : 'Chưa rõ tài khoản'), sub: [planName(acctOf(p).plan), `dùng cho mọi project ${p.wsl ? 'trong ' : ''}${where_(p)}`].filter(Boolean).join(', ') }, ['Đổi tài khoản…', () => login(p), 'Đổi luôn ở VS Code']] : [])]);
+    ...(p ? [null, { title: acctOf(p).email || (acctOf(p).key ? 'Đang dùng API key' : 'Chưa rõ tài khoản'), sub: [planName(acctOf(p).plan), `dùng cho mọi project ${p.wsl ? 'trong ' : ''}${where_(p)}`].filter(Boolean).join(', ') }, ['Đổi tài khoản…', () => login(p), 'Mở terminal']] : [])]);
   $('#menu .mh:last-of-type')?.classList.add('acct'); if (p && !acctOf(p).email) checkAccount(p).then(a => { if (a?.email && !$('#menu').hidden && $('#menu .mh.acct')) settingsMenu(); });
   $('#menu').classList.add('wide'); $('#menu').place();
 }
@@ -113,11 +113,19 @@ function setAcct(p, { email = '', plan = '', key = false }) { plan = plan.replac
 // phiên vừa mở cho biết nó đang dùng tài khoản nào
 function sawAccount(p, r) { if (r?.email) setAcct(p, { email: r.email, plan: r.plan || acctOf(p).plan || '' }); else if (!acctOf(p).email) checkAccount(p); }
 async function checkAccount(p) { const r = await nah.acctStatus(placeOf(p)); if (r) setAcct(p, r); return r; }
-function login(p) { newTerm(p, { login: true, name: 'Đăng nhập' }); }
+// Đăng nhập do Claude Code gốc làm: app chỉ mở terminal với câu lệnh điền sẵn, bạn nhấn Enter để chạy.
+async function login(p) {
+  const t = newTerm(p, { cmd: await nah.acctCmd(placeOf(p), shellId), noEnter: true, name: 'Đăng nhập' }), was = await nah.acctStatus(placeOf(p));
+  toast('Nhấn Enter trong terminal để đăng nhập bằng Claude Code.');
+  // đợi tới khi tài khoản đổi, hoặc bạn đóng tab
+  for (let i = 0; i < 150; i++) {
+    await new Promise(r => setTimeout(r, 4000)); const open = terms.has(t.id), now = await nah.acctStatus(placeOf(p));
+    if (now?.on && (!was?.on || now.email !== was.email)) return loginDone(p); if (!open) return;
+  }
+}
 // Đăng nhập xong thì nối lại mọi phiên ở nơi đó để dùng tài khoản mới. Phiên đang chạy dở thì đợi xong lượt. Hội thoại giữ nguyên.
 let relinked = 0;
-async function loginDone(p, code) {
-  if (code) return toast('Chưa đăng nhập xong, vẫn dùng tài khoản cũ.');
+async function loginDone(p) {
   await checkAccount(p); delete usages[acctKey(p)]; paintUsage(); relinked = 0; let n = 0;
   for (const t of terms.values()) {
     if (t.kind !== 'chat' || placeOf(byId(t.pid)) !== placeOf(p) || !(t.live || t.authFail)) continue;

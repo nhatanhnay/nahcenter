@@ -456,6 +456,7 @@ async function submit(t, given) {
   const b = bubble(t, text, images, uuid); if (queued) { b.classList.add('queued'); (t.queued ||= new Map()).set(uuid, b); }
   if (!t.sid && !t.title && text) t.title = text.split('\n')[0].slice(0, 60);
   setWorking(t, true, t.working ? t.activity : 'Đang nghĩ'); scroll(t, true);
+  if (t.authFail) { t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null; }      // vừa đăng nhập lại đúng tài khoản cũ: mở lại phiên để nhận đăng nhập mới
   if (!await start_(t) || !await nah.chatSend(t.id, { uuid, text, images: images.map(({ type, data }) => ({ type, data })) })) {
     setWorking(t, false); if (!t.err) { t.live = false; note(t, 'Chưa gửi được. Thử gửi lại.', 'bad'); } t.ta.value ||= text; grow(t); footer(t);
   }
@@ -578,7 +579,7 @@ function onAssistant(t, m, old) {
   const msg = m.message || {}, u = msg.usage;
   if (m.error === 'authentication_failed' || m.error === 'oauth_org_not_allowed') {
     t.authFail = true; for (const b of t.blocks.values()) if (!b.sealed && b.step) b.step.remove();
-    return void card(t, 'Claude Code trên máy này chưa đăng nhập, hoặc phiên đăng nhập đã hết hạn.', btn('primary', 'Đăng nhập', () => login(byId(t.pid))));
+    return void card(t, 'Claude Code trên máy này chưa đăng nhập, hoặc phiên đăng nhập đã hết hạn.', btn('primary', 'Mở terminal để đăng nhập', () => login(byId(t.pid))));
   }
   if (u && msg.model !== '<synthetic>') { const n = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); if (n) t.used0 = n; if (!old) { sawCache(t, u); footer(t); } }
   for (const c of msg.content || []) {

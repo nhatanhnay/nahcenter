@@ -385,13 +385,18 @@ ipcMain.handle('open-file', async (_, cwd, file, line) => {
   return true;
 });
 
-ipcMain.handle('pty:spawn', (_, { id, cwd, shellId, cols, rows, login }) => {
-  const w = wsl.parse(cwd), inner = w && (login ? wsl.loginArgs(w) : { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir] });
-  const cli = login && chats.bundledCli();
-  const sh = inner ? { name: w.distro, ...inner } : cli ? { name: 'Đăng nhập', file: cli, args: ['auth', 'login'] } : shells.find(s => s.id === shellId) || shells[0];
+// Đăng nhập là việc bạn tự làm bằng Claude Code gốc: app chỉ cho biết câu lệnh để điền sẵn vào terminal
+ipcMain.handle('acct:cmd', async (_, place, shellId) => {
+  if (place) { const b = (await wsl.probe(place))?.bin || 'claude'; return `${/[^\w./@+-]/.test(b) ? `'${b}'` : b} auth login`; }
+  const ps = /^(pwsh|powershell)$/.test(shellId), f = !which('claude') && chats.bundledCli();
+  return f ? `${ps ? '& ' : ''}"${slash(f)}" auth login` : ps ? 'claude auth login' : '"claude" auth login';
+});
+ipcMain.handle('pty:spawn', (_, { id, cwd, shellId, cols, rows }) => {
+  const w = wsl.parse(cwd), inner = w && { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir] };
+  const sh = inner ? { name: w.distro, ...inner } : shells.find(s => s.id === shellId) || shells[0];
   if (!sh) return { error: 'Không tìm thấy shell nào trên máy.' };
   if (!w && !isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
-  const env = { ...cleanEnv(), ...(inner?.env || {}), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
+  const env = { ...cleanEnv(), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
   env.NAH_CLAUDE_SETTINGS = claudeSettings();
   let p;
   try { p = pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd: w ? os.homedir() : cwd, env, cols, rows }); }
@@ -417,6 +422,7 @@ else {
     front();
   });
   app.whenReady().then(async () => {
+    for (const x of [session.defaultSession, session.fromPartition('persist:web')]) x.setSpellCheckerEnabled(false);      // khỏi tải từ điển của Google
     // mở từ Start Menu hay taskbar thì không qua lệnh nah: có bản mới tải sẵn thì đi vòng qua launcher trước khi hiện cửa sổ
     if (seen === undefined && loadState().autoUpdate !== false && fs.existsSync(flagFile())) {
       const s = await up.check(ROOT, false).catch(() => ({})); fs.rmSync(flagFile(), { force: true });

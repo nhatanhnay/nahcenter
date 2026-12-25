@@ -58,7 +58,6 @@ function spawnClaude({ distro, dir }, bin, { args, env, signal }) {
   for (const [k, v] of Object.entries(env || {})) if (/^CLAUDE_(CODE_|AGENT_SDK)/.test(k) && v != null && process.env[k] !== v) extra[k] = v;
   return spawn(EXE, ['-d', distro, '--cd', dir, ...BOOT], { env: { ...process.env, ...wslEnv(args, extra) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, signal });
 }
-const loginArgs = ({ distro, dir }) => ({ file: EXE, args: ['-d', distro, '--cd', dir, ...BOOT], env: wslEnv(['auth', 'login']) });
 // lệnh ngắn của Claude Code, lấy kết quả
 const claude = ({ distro, dir }, args, more) => run(['-d', distro, '--cd', dir, ...BOOT], { env: wslEnv(args, more) });
 // một script bash chạy lâu, nhận lệnh qua stdin
@@ -118,4 +117,4 @@ async function rename(w, sid, title) {
 
 const find = ({ distro, dir }, ...names) => run(['-d', distro, '--cd', dir, '--exec', 'find', '.', '-maxdepth', '8', '-name', 'node_modules', '-prune', '-o', '-type', 'f', '(', ...names.flatMap((n, i) => [...(i ? ['-o'] : []), '-name', n.replace(/[[\]*?\\]/g, '\\$&')]), ')', '-print'], { timeout: 15000 });
 
-module.exports = { shell, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, loginArgs, claude, git, listSessions, titleOf, store, rename };
+module.exports = { shell, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, claude, git, listSessions, titleOf, store, rename };

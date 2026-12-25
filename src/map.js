@@ -121,6 +121,9 @@ function buildMap(t) {
   const watch = new ResizeObserver(() => edges(t)); wrap.onscroll = () => edges(t);
   t.map = { el: e, sum, left, right, lines, wrap, nodes: new Map(), watch, old: false }; watch.observe(cv); watch.observe(left); watch.observe(right);
 }
+// biểu tượng trạng thái nằm ở đầu nhánh
+const AICON = { ok: 'M4.6 8.3l2.3 2.3 4.5-4.8', old: 'M4.6 8.3l2.3 2.3 4.5-4.8', bad: 'M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8', stop: 'M6 6h4v4H6z', proc: 'M4.8 5.6L7.2 8l-2.4 2.4M8.6 10.6h2.8' };
+function stateIcon(state) { const i = el('span', 'mico'); if (AICON[state]) i.append(svg(AICON[state])); i.title = STATE[state] || ''; return i; }
 const STATE = { run: 'Đang chạy', ok: 'Xong', bad: 'Lỗi', stop: 'Đã dừng', old: 'Xong' };
 function drawMap(t) {
   const M = t.map, r = t.ram, run = running(t), all = [...t.agents.values()];
@@ -128,19 +131,19 @@ function drawMap(t) {
   const live = run.length, done = all.length - live;
   M.sum.replaceChildren();
   const big = el('div', 'mbig'); big.append(el('b', '', r?.total ? fmtMB(r.total) : '–'), el('span', 'dim', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : r ? `RAM phiên này đang dùng trong ${byId(t.pid).wsl ? 'WSL' : 'Windows'}` : 'đang đo RAM')); M.sum.append(big);
+  if (r?.mem) big.title = `${byId(t.pid).wsl ? 'WSL' : 'Máy'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`;
   if (r?.total) {
-    const parts = [['core', 'Claude Code, dùng chung cho mọi agent', r.core], ['cmd', 'Lệnh đang chạy', r.cmd], ['rest', 'MCP và tiến trình khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
-    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = el('div', ''); k.append(el('i', c), el('span', '', name), el('b', '', fmtMB(kb))); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
+    const parts = [['core', 'Claude Code', r.core], ['cmd', 'Lệnh đang chạy', r.cmd], ['rest', 'MCP và khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
+    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = el('div', ''); k.append(el('i', c), el('span', '', name), el('b', '', fmtMB(kb))); if (c === 'core') k.title = 'Dùng chung cho phiên chính và mọi agent'; if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
     M.sum.append(bar, key);
-    if (r.mem) M.sum.append(el('p', 'dim', `${byId(t.pid).wsl ? 'WSL' : 'Máy'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`));
   }
   // thẻ phiên chính
   const pct = t.window && t.used0 ? Math.min(100, Math.round(100 * t.used0 / t.window)) : 0;
-  node(M, M.left, 'main', [t.working, label(t), t.model, t.effort, t.used0, t.window], n => {
+  node(M, M.left, 'main', [t.working, label(t), t.model, t.effort || t.effortNow, t.used0, t.window], n => {
     n.className = 'mn main' + (t.working ? ' run' : '');
-    const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('viewBox', '0 0 64 64'); g.setAttribute('class', 'gauge');
-    g.innerHTML = `<circle cx="32" cy="32" r="27"/><circle class="v" cx="32" cy="32" r="27" pathLength="100" stroke-dasharray="${pct} 100"/><text x="32" y="37">${pct}%</text>`;
-    n.append(g, el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model), EFFORT.find(x => x[0] === t.effort)?.[1]].filter(Boolean).join(' · ')), el('div', 'dim', t.used0 ? `Ngữ cảnh ${fmtTok(t.used0)}` : 'Ngữ cảnh còn trống'));
+    const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('viewBox', '0 0 48 48'); g.setAttribute('class', 'gauge');
+    g.innerHTML = `<circle cx="24" cy="24" r="21"/><circle class="v" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="${pct} 100"/><text x="24" y="28">${pct}%</text>`;
+    const w = el('div', 'mwho'); w.append(el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model), effortName(t.effort || t.effortNow), t.used0 ? `ngữ cảnh ${fmtTok(t.used0)}` : 'ngữ cảnh còn trống'].join(' · '))); n.append(g, w);
     n.title = 'Vòng tròn là phần ngữ cảnh đã dùng';
   });
   // nhánh bên phải: agent, rồi các lệnh của phiên chính
@@ -152,12 +155,12 @@ function drawMap(t) {
   const addAgent = (a, depth) => {
     const cmds = [...t.cmds.values()].filter(c => c.owner === a.id && c.on && (c.text || c.desc)), kb = cmds.reduce((s, c) => s + (r?.use?.get(c.id) || 0), 0);
     put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), cmds.map(c => c.id).join()], n => {
-      n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.marginLeft = depth * 20 + 'px'; n.dataset.parent = a.parent || 'main';
-      const h = el('div', 'mtop'); h.append(el('i', 'mdot'), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), 'Tới chỗ này trong hội thoại'));
+      n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.setProperty('--d', depth); n.dataset.parent = a.parent || 'main';
+      const h = el('div', 'mtop'); h.append(stateIcon(a.state), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), 'Tới chỗ này trong hội thoại'), el('span', 'mt dim'));
       if (a.state === 'run' && a.taskId) { const x = iconBtn(CI.stop, 'Dừng agent này', async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
-      n.append(h, el('div', 'mact', a.state === 'run' ? a.act || 'Đang nghĩ' : STATE[a.state]));
+      n.append(h); if (['run', 'bad', 'stop'].includes(a.state)) n.append(el('div', 'mact', a.state === 'run' ? a.act || 'Đang nghĩ' : STATE[a.state]));
       if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); c.title = `RAM của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
-      const f = el('div', 'mmeta dim'); f.append(el('span', 'mt'), el('span', '', a.tokens ? fmtTok(a.tokens) : ''), el('span', '', a.steps ? `${a.steps} bước` : ''), el('span', '', a.model || '')); n.append(f);
+      const about = [a.type && a.type !== 'general-purpose' ? a.type : '', a.model, a.steps ? `${a.steps} bước` : '', a.tokens ? fmtTok(a.tokens) : ''].filter(Boolean).join(' · '); if (about) n.append(el('div', 'mmeta dim', about));
     });
     kidsOf(a.id).forEach(k => addAgent(k, depth + 1));
   };
@@ -166,7 +169,7 @@ function drawMap(t) {
   kidsOf(null).filter(a => !hide.has(a.id)).sort((a, b) => busy(b) - busy(a)).forEach(a => addAgent(a, 0));
   for (const c of [...t.cmds.values()].filter(c => !c.owner && c.on && c.text && (c.bg || r?.use?.has(c.id)))) {
     const kb = r?.use?.get(c.id) || 0;
-    put_(c.id, [Math.round(kb / 2048), c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mcmd'); h.append(el('code', '', c.text.split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); n.append(h, el('div', 'dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
+    put_(c.id, [Math.round(kb / 2048), c.bg], n => { n.className = 'mn proc'; n.dataset.parent = 'main'; const h = el('div', 'mtop'); h.append(stateIcon('proc'), el('code', '', c.text.split('\n')[0]), el('b', '', kb ? fmtMB(kb) : '…')); n.append(h, el('div', 'mmeta dim', c.bg ? 'Lệnh chạy nền' : 'Lệnh phiên chính đang chạy')); n.title = c.text; });
   }
   if (!want.length) put_('none', [], n => { n.className = 'mn none'; n.append(el('p', 'dim', 'Chưa có agent phụ nào. Khi Claude chia việc cho agent, chúng sẽ hiện ở đây.')); });
   for (const [k, n] of M.nodes) if (k !== 'main' && !want.some(w => w[0] === k)) { n.remove(); M.nodes.delete(k); }
@@ -182,17 +185,19 @@ function node(M, box, key, sig, fill) {
 }
 function times(t) { if (t.map) for (const a of t.agents.values()) { const s = t.map.nodes.get(a.id)?.querySelector('.mt'), v = a.state === 'run' ? fmtMs(Date.now() - a.start) : a.ms > 1 ? fmtMs(a.ms) : ''; if (s && s.textContent !== v) s.textContent = v; } }
 setInterval(() => { const t = curTerm(activeProject()); if (t?.map) times(t); }, 1000);
+// các nhánh: một thân dọc đi từ phiên chính xuống, rẽ vào biểu tượng của từng agent; agent con rẽ từ agent mẹ
 function edges(t) {
   const M = t.map; if (!M || !M.el.isConnected) return;
-  const cv = M.lines.parentNode.getBoundingClientRect(), main = M.nodes.get('main').getBoundingClientRect(), out = [];
+  const cv = M.lines.parentNode.getBoundingClientRect(), at = n => { const r = n.getBoundingClientRect(); return { l: r.left - cv.left, r: r.right - cv.left, b: r.bottom - cv.top, x: (r.left + r.right) / 2 - cv.left, y: (r.top + r.bottom) / 2 - cv.top }; };
+  const root = at(M.nodes.get('main')), gauge = at(M.nodes.get('main').querySelector('.gauge')), out = [], RANK = { '': 0, bad: 1, run: 2 };
   M.lines.setAttribute('width', cv.width); M.lines.setAttribute('height', cv.height);
   for (const [k, n] of M.nodes) {
     if (k === 'main' || !n.dataset.parent) continue;
-    const b = n.getBoundingClientRect(), p = n.dataset.parent !== 'main' && M.nodes.get(n.dataset.parent), y = b.top - cv.top + 20, x = b.left - cv.left, cls = n.classList.contains('run') ? 'run' : n.classList.contains('bad') ? 'bad' : n.classList.contains('proc') ? 'proc' : '';
-    if (p) { const q = p.getBoundingClientRect(), px = q.left - cv.left + 9, py = q.bottom - cv.top; out.push(`<path class="${cls}" d="M${px} ${py}V${y - 7}Q${px} ${y} ${px + 7} ${y}H${x}"/>`); }
-    else { const px = main.right - cv.left, py = Math.min(Math.max(main.top - cv.top + 46, 0), cv.height), m = (x - px) / 2; out.push(`<path class="${cls}" d="M${px} ${py}C${px + m} ${py} ${x - m} ${y} ${x} ${y}"/>`); }
+    const c = n.classList, cls = c.contains('run') ? 'run' : c.contains('bad') ? 'bad' : '', i = at(n.querySelector('.mico')), up = n.dataset.parent !== 'main' && M.nodes.get(n.dataset.parent);
+    const x = up ? at(up.querySelector('.mico')).x : gauge.x, y0 = up ? at(up.querySelector('.mico')).b + 3 : root.b, end = c.contains('run') ? at(n).l : i.l - 4;
+    out.push([RANK[cls], `<path class="${cls}" d="M${x} ${y0}V${i.y - 9}Q${x} ${i.y} ${x + 9} ${i.y}H${end}"/>`]);
   }
-  M.lines.innerHTML = out.join('');
+  M.lines.innerHTML = out.sort((a, b) => a[0] - b[0]).map(o => o[1]).join('');
 }
 function jump(t, id) {
   const s = t.tools.get(id)?.step; if (!s?.isConnected) return;
