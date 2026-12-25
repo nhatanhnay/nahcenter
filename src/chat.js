@@ -417,7 +417,7 @@ setInterval(() => { for (const t of terms.values()) if (t.kind === 'chat' && t.c
 // ---------- mở phiên ----------
 async function openChat(t) {
   if (t.opened) return; t.opened = true;
-  if (t.sid || t.fork) await loadHistory(t); else emptyView(t);
+  if (t.sid || t.fork) await loadHistory(t); else emptyView(t); t.shown = true;
   if (t.hold) drawHold(t);
   start_(t);
 }
@@ -460,23 +460,53 @@ function resume(p, s, blank) {
   p.cur = p.terms.indexOf(t); save(); render(); focusActive();
 }
 // Phiên cũ. Mở ra là các phiên gần đây; gõ thì tìm theo tên trong mọi phiên của project, không cần dấu.
+const finds = new Map();
+nah.onChatFound((key, r) => finds.get(key)?.(r));
+// tới đúng tin tìm thấy: phiên dài thì tải dần phần cũ hơn cho tới khi gặp, rồi tô chữ đang tìm một lúc
+async function jumpTo(sid, uuid, words) {
+  const t = [...terms.values()].find(t => t.sid === sid); if (!t) return; for (let i = 0; i < 400 && !t.shown; i++) await new Promise(r => setTimeout(r, 50));
+  const find = () => t.col.querySelector(`.step[data-uuid="${uuid}"],.me[data-u="${uuid}"]`); while (!find() && await loadOlder(t)); const s = find(); if (!s) return toast('Tin này không còn trong hội thoại, có thể bạn đã quay lại trước nó.');
+  t.stick = false; bring(s); requestAnimationFrame(() => glow(s, words));
+}
+function glow(s, words) {
+  if (!window.Highlight) return; const list = words.trim().split(/\s+/).filter(Boolean).map(w => /[^\x00-\x7f]/.test(w) ? [w.toLowerCase(), x => x.toLowerCase()] : [plainVi(w), plainVi]), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) { const v = n.data.normalize('NFC'); if (v.length !== n.data.length) continue; for (const [w, f] of list) { const h = f(v); if (h.length !== v.length) continue; for (let i = -1; (i = h.indexOf(w, i + 1)) >= 0;) if (!i || !/[\p{L}\p{N}]/u.test(v[i - 1])) { const r = new Range(); r.setStart(n, i); r.setEnd(n, i + w.length); out.push(r); } } }
+  CSS.highlights.set('tim', new Highlight(...out)); clearTimeout(glow.off); glow.off = setTimeout(() => CSS.highlights.delete('tim'), 6000);
+}
 async function historyMenu(p, anchor) {
   anchor = document.querySelector('.hist') || anchor;      // mở từ đâu cũng hiện dưới nút đồng hồ
   const recent = await nah.chatSessions(p.path), cur = curTerm(p), m = $('#menu');
   if (!recent.length) return openMenu(anchor, [{ title: 'Project này chưa có phiên Claude nào' }]);
-  const q = el('input', 'hq'), box = el('div', 'hl'); let all = null, loading = false;
-  q.placeholder = 'Tìm phiên cũ theo tên…'; q.setAttribute('aria-label', 'Tìm phiên cũ theo tên'); q.spellcheck = false;
-  const draw = () => {
-    const words = plainVi(q.value).split(/\s+/).filter(Boolean), good = [], rest = [];
-    if (words.length) for (const s of all || recent) { const n = ' ' + plainVi(s.title).replace(/[^\p{L}\p{N}]+/gu, ' '), raw = plainVi(s.title); if (words.every(w => n.includes(' ' + w))) good.push(s); else if (words.every(w => raw.includes(w))) rest.push(s); }
+  const q = el('input', 'hq'), box = el('div', 'hl'); let all = null, loading = false, found = new Map(), digging = false, key = '', timer = 0;
+  q.placeholder = 'Tìm trong các phiên cũ…'; q.setAttribute('aria-label', 'Tìm phiên cũ theo tên hoặc nội dung'); q.spellcheck = false;
+  const go = (s, then) => { closeMenu(); resume(p, s, cur?.kind === 'chat' ? cur : null); then?.(); };
+  const row = (cls, title, fn) => { const b = el('button', cls); b.setAttribute('role', 'menuitem'); b.title = title; b.onclick = fn; return b; };
+  const draw = keep => {
+    const words = plainVi(q.value).split(/\s+/).filter(Boolean), good = [], rest = [], list = all || recent, at = document.activeElement;
+    if (words.length) for (const s of list) { const n = ' ' + plainVi(s.title).replace(/[^\p{L}\p{N}]+/gu, ' '), raw = plainVi(s.title); if (words.every(w => n.includes(' ' + w))) good.push(s); else if (words.every(w => raw.includes(w))) rest.push(s); }
     const hit = words.length ? [...good, ...rest] : recent.slice(0, 40);      // khớp từ đầu chữ thì đứng trước: gõ "anh" ra "ảnh" trước "thanh"
-    const rows = hit.slice(0, 100).map(s => { const b = el('button', 'mi'); b.setAttribute('role', 'menuitem'); b.title = s.title; b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); b.onclick = () => { closeMenu(); resume(p, s, cur?.kind === 'chat' ? cur : null); }; return b; });
-    const say = words.length && loading ? 'Đang tìm trong các phiên cũ hơn…' : !hit.length ? 'Không có phiên nào tên như vậy.' : hit.length > 100 ? `Còn ${hit.length - 100} phiên nữa, gõ thêm để lọc bớt.` : '';
-    box.replaceChildren(...rows, ...(say ? [el('div', 'mh', say)] : [])); box.scrollTop = 0;
+    const rows = hit.slice(0, 100).map(s => { const b = row('mi', s.title, () => go(s)); b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); return b; });
+    // trong nội dung: mỗi phiên một dòng tên, dưới là những chỗ khớp; bấm vào là tới đúng tin đó
+    const deep = [...found.values()].map(f => ({ ...f, s: list.find(s => s.sid === f.sid) })).filter(f => f.s).sort((a, b) => b.s.time - a.s.time), inside = [];
+    for (const { s, hits, n } of deep.slice(0, 60)) {
+      const h = el('div', 'hs'); h.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); inside.push(h);
+      for (const x of hits) { const b = row('mi hit', x.text, () => go(s, () => jumpTo(s.sid, x.uuid, q.value))), t = el('span'); t.append(x.text.slice(0, x.at), el('mark', '', x.text.slice(x.at, x.at + x.len)), x.text.slice(x.at + x.len)); b.append(el('span', 'dim who', x.me ? 'Bạn' : 'Claude'), t); inside.push(b); }
+      if (n > hits.length) inside.push(el('div', 'hs more dim', `và ${n - hits.length} chỗ nữa trong phiên này`));
+    }
+    const say = words.length && (loading || digging) ? 'Đang tìm…' : !hit.length && !deep.length ? 'Không tìm thấy.' : hit.length > 100 ? `Còn ${hit.length - 100} phiên nữa, gõ thêm để lọc bớt.` : '', y = box.scrollTop, k = keep && at?.dataset?.k;
+    const parts = [...(words.length && rows.length && (deep.length || digging) ? [el('div', 'mh', 'Theo tên')] : []), ...rows, ...(inside.length ? [el('div', 'mh', 'Trong nội dung'), ...inside] : []), ...(say ? [el('div', 'mh', say)] : [])];
+    box.replaceChildren(...parts); box.querySelectorAll('button').forEach((b, i) => { b.dataset.k = b.title + i; }); box.scrollTop = keep ? y : 0; if (k) [...box.querySelectorAll('button')].find(b => b.dataset.k === k)?.focus();
   };
+  const dig = async () => {
+    const text = q.value.trim(); found = new Map(); key = ''; if (plainVi(text).replace(/\s/g, '').length < 2) { digging = false; nah.chatSearch(p.path, ''); return draw(); }
+    const mine = key = crypto.randomUUID(); digging = true; draw(); finds.set(mine, r => { if (key === mine && q.isConnected) { found.set(r.sid, r); if (!timer) timer = setTimeout(() => { timer = 0; draw(true); }, 120); } });
+    await nah.chatSearch(p.path, text, mine); finds.delete(mine); if (key === mine) { digging = false; if (q.isConnected) draw(true); }
+  };
+  let wait = 0;
   q.oninput = async () => {
+    clearTimeout(wait); wait = setTimeout(dig, 250); found = new Map(); key = '';
     const first = !all && !loading && q.value.trim(); if (first) loading = true; draw(); if (!first) return;
-    const got = await nah.chatSessions(p.path, true); all = got.length ? got : recent; loading = false; if (q.isConnected) draw();
+    const got = await nah.chatSessions(p.path, true); all = got.length ? got : recent; loading = false; if (q.isConnected) draw(true);
   };
   draw(); openMenu(anchor, [q, box]); m.classList.add('seek'); m.place(); q.focus();
   m.onkeydown = e => {

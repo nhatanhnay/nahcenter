@@ -255,6 +255,9 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       return { cut: from, messages: all.slice(from, end).map(({ type, uuid, message, origin, is_meta }) => ({ type, uuid, message: light(message), origin, is_meta })) };
     } catch (e) { return { error: e.message, messages: [] }; }
   });
+  // tìm trong nội dung: gửi dần từng phiên khớp; gõ tiếp thì lượt cũ dừng
+  let asking = 0;
+  handle('chat:search', async (cwd, q, key) => { const me = ++asking; if (!q) return true; try { await require('./search').run(cwd, q, r => { if (me === asking) send('chat:found', key, r); }, () => me !== asking); } catch {} return me === asking; });
   handle('chat:pics', async (sid, cwd, id) => {
     try {
       const { getSessionMessages } = await sdk(), w = wsl.parse(cwd), out = [];

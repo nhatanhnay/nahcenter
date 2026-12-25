@@ -5,7 +5,7 @@ const fs = require('fs');
 const { execFile } = require('child_process');
 const wsl = require('./wsl');
 const ram = require('./ram'), machine = require('./machine'), { bundledCli } = require('./engine');
-const CALLS = ['remote', 'start', 'send', 'answer', 'interrupt', 'model', 'mode', 'effort', 'flags', 'state', 'rewind', 'style', 'mcp', 'mcpset', 'stoptask', 'sessions', 'history', 'pics', 'rename'];
+const CALLS = ['remote', 'start', 'send', 'answer', 'interrupt', 'model', 'mode', 'effort', 'flags', 'state', 'rewind', 'style', 'mcp', 'mcpset', 'stoptask', 'sessions', 'history', 'pics', 'rename', 'search'];
 
 const IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp' };
 

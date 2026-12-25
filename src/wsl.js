@@ -61,9 +61,9 @@ function spawnClaude({ distro, dir }, bin, { args, env, signal }) {
 // lệnh ngắn của Claude Code, lấy kết quả
 const claude = ({ distro, dir }, args, more) => run(['-d', distro, '--cd', dir, ...BOOT], { env: wslEnv(args, more) });
 // một script bash chạy lâu, nhận lệnh qua stdin
-function shell(distro, script) {
-  const env = { NAH_SH: Buffer.from(script).toString('base64') };
-  return spawn(EXE, ['-d', distro, ...BOOT], { env: { ...process.env, ...env, WSLENV: [process.env.WSLENV, 'NAH_SH/u'].filter(Boolean).join(':') }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
+function shell(distro, script, more = {}) {
+  const env = { NAH_SH: Buffer.from(script).toString('base64'), ...more };
+  return spawn(EXE, ['-d', distro, ...BOOT], { env: { ...process.env, ...env, WSLENV: [process.env.WSLENV, ...Object.keys(env).map(k => `${k}/u`)].filter(Boolean).join(':') }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
 }
 const git = ({ distro, dir }, args) => run(['-d', distro, '--cd', dir, '--exec', 'git', ...args], { timeout: 15000 });
 
