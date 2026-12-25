@@ -2,7 +2,8 @@
 # Để gõ được "nah ." ngay trong WSL. Cài một lần, đứng ở folder nahcenter:
 #   mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
 app=$(dirname "$(dirname "$(readlink -f "$0")")")
-exe="$app/node_modules/electron/dist/electron.exe"
+exe="$app/node_modules/electron/dist/Nah Center.exe"
+[ -f "$exe" ] || exe="$app/node_modules/electron/dist/electron.exe"
 [ -f "$exe" ] || { echo "Chưa cài xong Nah Center. Mở PowerShell ở folder nahcenter, chạy: npm install rồi npm start" >&2; exit 1; }
 start=$PWD; n=$#
 while [ "$n" -gt 0 ]; do

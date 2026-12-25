@@ -25,7 +25,7 @@ One window for the Claude Code sessions and terminals of all your projects, on W
 
 ## Requirements
 
-- Windows 10 (1809 or later) or Windows 11
+- Windows 10 (1809 or later) or Windows 11. macOS and Linux desktops are not supported yet.
 - [Node.js](https://nodejs.org) 22.12 or later (check with `node -v`)
 - [Git](https://git-scm.com/downloads/win)
 - One of: a Claude plan that includes Claude Code, or an API key from the [Claude Console](https://platform.claude.com)

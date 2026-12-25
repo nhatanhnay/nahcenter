@@ -38,8 +38,8 @@ for (const arg of process.argv.slice(2)) {
     const r = spawnSync('npm install --no-fund --no-audit', { cwd: root, shell: true, stdio: 'inherit' });
     if (r.status !== 0) { console.error('Cài chưa xong. Đóng Nah Center nếu đang mở, rồi gõ lại: nah'); process.exit(1); }
   }
-  const exe = require('electron');
-  if (process.platform === 'win32') await require('./brand')(exe, root).catch(() => {});
+  let exe = require('electron');
+  if (process.platform === 'win32') exe = await require('./brand')(exe, root).catch(() => exe);
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   const child = spawn(exe, [root, `--da-xet=${note}`, ...folders.map(f => `--folder=${f}`)], { detached: true, stdio: 'ignore', env });

@@ -10,7 +10,7 @@ Một cửa sổ chứa phiên Claude Code và terminal của mọi project, tr�
 
 ## Cần có
 
-- Windows 10 (1809 trở lên) hoặc Windows 11
+- Windows 10 (1809 trở lên) hoặc Windows 11. Chưa hỗ trợ macOS và Linux.
 - [Node.js](https://nodejs.org) 22.12 trở lên (xem bằng `node -v`)
 - [Git](https://git-scm.com/downloads/win)
 - Một trong hai: gói Claude có kèm Claude Code, hoặc API key lấy ở [Claude Console](https://platform.claude.com)
