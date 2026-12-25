@@ -148,6 +148,7 @@ function decorate(t, s, uuid) {
   if (!uuid || s.querySelector('.acts')) return; s.dataset.uuid = uuid; const text = () => s.querySelector('.md')?.innerText || '';
   const a = el('div', 'acts'), c = btn('icon', null, () => copyFrom(c, s.raw || text()), 'Chép câu trả lời'), b = btn('icon mk', null, () => { const l = marks[t.sid] ||= [], i = l.findIndex(m => m.uuid === uuid); i >= 0 ? l.splice(i, 1) : l.push({ uuid, text: text().replace(/\s+/g, ' ').slice(0, 120) }); if (!l.length) delete marks[t.sid]; nah.save({ marks }); show_(); }, 'Lưu câu trả lời');
   const show_ = () => { const on = !!(marks[t.sid] || []).find(m => m.uuid === uuid); b.setAttribute('aria-pressed', on); s.classList.toggle('marked', on); }; c.append(svg(CI.copy)); b.append(svg('M4.5 2.5h7v11L8 11l-3.5 2.5z')); a.append(c, b); s.append(a); show_();
+  s.classList.toggle('codetop', /^\s*(```|~~~)/.test(s.raw || ''));      // mở đầu bằng khối mã: hai nút này đứng phía trên khối, để không đè lên nút chép của nó
 }
 function markList(t) {
   const l = marks[t.sid] || [];

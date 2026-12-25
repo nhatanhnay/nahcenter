@@ -311,6 +311,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .range:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 .me{position:relative}.back{position:absolute;right:6px;top:6px;opacity:0;background:#3c3c3c}.me:hover .back,.back:focus-visible{opacity:1}
 .acts{position:absolute;right:0;top:-6px;display:flex;gap:2px;opacity:0;background:#2b2b2b;border-radius:6px}.step:hover>.acts,.acts:focus-within{opacity:1}.acts .icon{width:26px;height:26px}.acts .ok{color:var(--done)}
+.step.codetop{margin-top:22px}.step:has(+ .step.codetop:not([hidden]))::after{bottom:-33px}.step.codetop>.acts{top:-22px;background:none}
 .mk[aria-pressed=true] svg{fill:var(--run);stroke:var(--run)}.step.marked>.acts{opacity:1;background:none}.step.marked:not(:hover)>.acts .icon:not(.mk){visibility:hidden}
 
 /* ---------- thanh dưới ô nhập ---------- */
