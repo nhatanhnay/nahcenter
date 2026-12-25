@@ -17,6 +17,7 @@ module.exports = async (exe, root) => {
   } catch (e) { console.log(T('Chưa đổi được tên file chạy:'), e.message); return fs.existsSync(own) ? own : exe; }
 };
 // 'san': đã ghi từ trước, 'moi': vừa ghi xong, false: chưa ghi được
+module.exports.dress = dress;
 async function dress(exe, root) {
   const mark = path.join(path.dirname(exe), 'nahcenter.json'), icon = path.join(root, 'src', 'icon.ico'), tmp = exe + '.moi', st = fs.statSync(exe);
   const want = JSON.stringify({ rev: REV, icon: fs.statSync(icon).size });

@@ -11,14 +11,22 @@ Một cửa sổ chứa phiên Claude Code và terminal của mọi project, tr�
 ## Cần có
 
 - Windows 10 (1809 trở lên) hoặc Windows 11. Chưa hỗ trợ macOS và Linux.
-- [Node.js](https://nodejs.org) 22.12 trở lên (xem bằng `node -v`)
-- [Git](https://git-scm.com/downloads/win)
 - Một trong hai: gói Claude có kèm Claude Code, hoặc API key lấy ở [Claude Console](https://platform.claude.com)
 - Có project trong WSL thì cần WSL và Claude Code cài bên trong nó
 
 ## Cài
 
-Mở PowerShell:
+1. Tải **[Nah-Center-Setup.exe](https://github.com/nhatanhnay/nahcenter/releases/latest/download/Nah-Center-Setup.exe)** rồi mở lên. Không cần quyền admin, không cần Git hay Node.js.
+2. Trong lúc cài, nó tải Claude Code từ npm là nơi Anthropic phát hành, khoảng vài trăm MB nên đợi vài phút.
+3. Xong thì app tự mở, từ đó có sẵn trong Start Menu.
+
+File chưa có chữ ký số nên Windows có thể cảnh báo: bấm **More info**, rồi **Run anyway**. Không muốn vậy thì cài từ mã nguồn ở dưới.
+
+Nah Center tự cập nhật từ repo này. Muốn gỡ thì vào **Settings**, **Apps** của Windows.
+
+### Cài từ mã nguồn
+
+Cần [Node.js](https://nodejs.org) 22.12 trở lên và [Git](https://git-scm.com/downloads/win). Mở PowerShell:
 
 ```powershell
 git clone https://github.com/nhatanhnay/nahcenter
@@ -135,7 +143,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Tab web: Ctrl+R tải lại, Ctrl+L sửa địa chỉ, Alt+←/→ lùi tiến. Đăng nhập trong tab được lưu riêng, không dùng chung với trình duyệt của bạn. Mỗi tab là một tiến trình riêng nên tốn thêm RAM; đóng tab là trả lại.
 - Thanh tab: lăn chuột để xem các tab bị khuất, kéo tab để xếp lại thứ tự, nhấp đúp để đổi tên, bấm nút giữa để đóng. Tab file trong bảng Hoạt động cũng lăn và kéo được.
 - Phiên mới và project chưa mở phiên nào đều có sẵn danh sách phiên gần đây, bấm vào là mở lại.
-- Phiên cũ: nút đồng hồ. Gõ vào ô trên cùng để tìm theo tên trong mọi phiên của project, không cần dấu. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
+- Phiên cũ: nút đồng hồ. Gõ vào ô trên cùng để tìm trong mọi phiên của project, theo tên và theo nội dung tin nhắn; bấm vào chỗ khớp là tới đúng tin đó. Gõ không dấu cũng ra, gõ có dấu thì tìm đúng dấu. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
 - Đừng mở cùng một phiên ở hai nơi cùng lúc.
 - Gợi ý câu tiếp theo: sau mỗi lượt, Claude đoán câu bạn sắp nhắn và hiện chữ mờ trong ô nhập. Tab hoặc → để lấy, Esc để bỏ, gõ câu khác thì nó tự ẩn. Tắt ở nút `/`, mục "Gợi ý câu tiếp theo".
 - Mở lại phiên dài thì app hiện khoảng 400 mục cuối. Cuộn lên gần đầu là tự tải tiếp phần cũ hơn.
@@ -151,6 +159,19 @@ Màu cho biết số đó thuộc về đâu: xanh dương là Windows, tím là
 
 Nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
 Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
+
+## Tắt app khi Claude đang làm
+
+Phiên Claude chạy trong một tiến trình nền riêng. Tắt app lúc Claude đang làm dở thì app hỏi: để chạy ngầm, dừng hết, hay ở lại. Để chạy ngầm thì Claude làm tiếp, mở lại Nah Center là nối vào đúng chỗ đang chạy, câu hỏi đang chờ cũng còn nguyên. App lỗi hay cập nhật giữa chừng cũng không ngắt phiên. Việc xong hết thì tiến trình nền tự thoát, không chiếm RAM nữa.
+
+- Phiên đang rảnh thì tắt theo app như trước. Terminal cũng vậy, vì chỉ phiên Claude chạy ngầm được.
+- Lúc app tắt thì chưa có thông báo của Windows khi Claude làm xong; mở lại app mới thấy.
+- Không muốn chạy ngầm thì tắt ở Cài đặt, mục "Phiên đang dở chạy tiếp khi tắt app".
+- Chữ đang gõ dở trong ô nhập được giữ lại qua các lần tắt app.
+
+## Ngôn ngữ
+
+Cài đặt, mục "Ngôn ngữ": Tiếng Việt hoặc English. Máy mới thì theo ngôn ngữ của Windows. Đổi xong giao diện tải lại, phiên đang chạy không bị ngắt.
 
 ## Hết limit giữa chừng
 
@@ -223,12 +244,12 @@ Với terminal thường, trạng thái được đoán từ chữ in ra.
 
 Nhấp đúp vào tab để đổi tên.
 
-Đóng cửa sổ sẽ dừng việc đang chạy. Lần mở sau, các project và phiên Claude được mở lại.
+Lần mở sau, các project và phiên Claude được mở lại.
 
 ## Cập nhật
 
 App tự hỏi GitHub lúc mở và mỗi 30 phút. Có commit mới thì nó tải sẵn và hiện nút "Có bản mới, cập nhật" ở góc trái dưới. Bấm nút đó thì app tắt, thay file rồi tự mở lại; không bấm thì lần mở app kế tiếp cũng tự áp dụng. Phải cài thêm thư viện thì app hỏi trước, vì mất vài phút.
-App tắt thì Claude Code cũng dừng theo. Đang có phiên chạy dở mà bấm cập nhật thì app hỏi: đợi các phiên xong rồi tự cập nhật, hoặc cập nhật ngay.
+Phiên đang chạy vẫn chạy ngầm trong lúc app mở lại. Riêng lần nào phải cài thêm thư viện thì phiên phải dừng, nên app hỏi: đợi các phiên xong rồi tự cập nhật, hoặc cập nhật ngay.
 
 Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn tự quyết thì tắt ở Cài đặt, mục "Tự cập nhật từ GitHub", rồi khi nào cần thì tự `git pull`. Nếu bạn có sửa code trong folder nahcenter thì app không ghi đè.
 
@@ -236,7 +257,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 - Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
-- Bản thân Nah Center chỉ gọi tới GitHub để cập nhật, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
+- Bản thân Nah Center chỉ gọi tới GitHub để cập nhật và npm để tải thư viện, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 
 ## Gặp lỗi
 
@@ -249,13 +270,13 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 | Project WSL không tìm thấy Claude Code | Cài trong WSL bằng lệnh ở trên, rồi mở phiên mới. |
 | Biểu tượng Remote Control màu vàng | Chưa kết nối được, hoặc phiên đang dùng API key. Phần còn lại của phiên vẫn chạy. |
 
-Gỡ Nah Center: đóng app, chạy `npm rm -g nahcenter`, rồi xóa folder nahcenter, `%APPDATA%\nahcenter` và lối tắt "Nah Center" trong Start Menu. Phiên và cài đặt của Claude Code nằm trong `.claude`, không bị đụng tới.
+Gỡ Nah Center: cài bằng file cài đặt thì vào **Settings**, **Apps** của Windows. Cài từ mã nguồn thì đóng app, chạy `npm rm -g nahcenter`, rồi xóa folder nahcenter, `%APPDATA%\nahcenter` và lối tắt "Nah Center" trong Start Menu. Phiên và cài đặt của Claude Code nằm trong `.claude`, không bị đụng tới.
 
 ## Tình trạng
 
-Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần kiểm tra tự động chạy trên Linux với WSL giả lập, nên trên máy Windows thật vẫn có thể gặp lỗi. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
+Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
 
-Rất hoan nghênh pull request, nhất là giao diện tiếng Anh. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/claude.js` nói chuyện với Agent SDK, `src/wsl.js` lo phần WSL, các file còn lại trong `src/` là giao diện.
+Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/engine.js` nói chuyện với Agent SDK và thường chạy trong tiến trình nền (`src/host.js`), `src/wsl.js` lo phần WSL, các file còn lại trong `src/` là giao diện.
 
 ## Giấy phép
 

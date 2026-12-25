@@ -76,7 +76,8 @@ async function applyUpdate() {
 }
 $('#update').onclick = async () => {
   if (fresh_.install && !updWait && !await nah.confirm(T('Cập nhật Nah Center?'), T('Lần này phải cài thêm thư viện nên mất vài phút. App sẽ tắt rồi tự mở lại khi xong.'), T('Cập nhật'))) return;
-  const n = busyChats().length; if (!n) return applyUpdate();
+  // không phải cài thư viện thì phiên đang chạy vẫn chạy ngầm trong lúc app mở lại, khỏi phải đợi
+  const n = busyChats().length; if (!n || (keepOn && !fresh_.install && !updWait)) return applyUpdate();
   openMenu($('#update'), [{ title: T`${n} phiên Claude đang chạy`, sub: T('Muốn cập nhật thì app phải tắt rồi mở lại.') },
     updWait ? [T('Thôi, không đợi nữa'), () => waitUpdate(false)] : [T('Đợi chạy xong rồi tự cập nhật'), () => waitUpdate(true)], [T('Cập nhật ngay'), applyUpdate, T('Cắt ngang việc đang chạy')]]);
 };
@@ -87,6 +88,8 @@ setInterval(() => {
   drawUpdate();
 }, 1000);
 function tellUpdated(u) { if (u?.error) toast(T('Lần cập nhật vừa rồi chưa xong, đang chạy bản cũ.')); else if (u?.news?.length) toast(T`Đã cập nhật: ${u.news[0]}${u.news.length > 1 ? T` và ${u.news.length - 1} thay đổi khác` : ''}`); }
+
+nah.onLibs(pct => toast(pct === null ? T('Đã tải xong Claude Code.') : T`Đang tải Claude Code từ npm: ${pct}%`));
 
 // ---------- tài khoản ----------
 // Mỗi nơi (Windows, từng bản WSL) một đăng nhập, chung với VS Code và lệnh claude ở đó. accts: { nơi: { email, plan, key } }

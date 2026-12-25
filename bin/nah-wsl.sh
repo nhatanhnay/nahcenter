@@ -4,6 +4,7 @@
 app=$(dirname "$(dirname "$(readlink -f "$0")")")
 exe="$app/node_modules/electron/dist/Nah Center.exe"
 [ -f "$exe" ] || exe="$app/node_modules/electron/dist/electron.exe"
+[ -f "$exe" ] || exe="$app/../../Nah Center.exe"      # bản cài bằng file cài đặt
 [ -f "$exe" ] || { echo "Chưa cài xong Nah Center. Mở PowerShell ở folder nahcenter, chạy: npm install rồi npm start" >&2; exit 1; }
 start=$PWD; n=$#
 while [ "$n" -gt 0 ]; do

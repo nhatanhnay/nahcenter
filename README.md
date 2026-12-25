@@ -4,11 +4,11 @@
 
 One window for the Claude Code sessions and terminals of all your projects, on Windows and inside WSL.
 
-![Four projects in the left column, one session open](docs/main.png)
+![Four projects in the left column, one session open](docs/main-en.png)
 
 > **Unofficial project.** Nah Center is not made, endorsed or supported by Anthropic. It runs Claude Code, unmodified, through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), and you use your own account or API key.
 >
-> **The interface is in Vietnamese only for now.** An English interface is a welcome contribution.
+> The interface comes in English and Vietnamese. It follows your Windows language and can be changed in **Settings**.
 
 ## What it does
 
@@ -19,22 +19,32 @@ One window for the Claude Code sessions and terminals of all your projects, on W
 - **Model, effort and Ultracode** next to the prompt box, changeable while Claude is working.
 - **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open in a tab beside the conversation. Colour codes get a swatch.
 - **Picks up after a usage limit.** If a session stops halfway because the limit ran out, it continues by itself when the limit resets.
+- **Keeps working when you close it.** Sessions run in a small background process, so closing the app, updating it, or a crash doesn't stop Claude halfway. Open the app again and you are back where it is.
+- **Search your history** by session name or by what was said, and jump straight to that message.
 - **Remote Control** on for every session, so you can follow along from claude.ai/code or the Claude app.
 - Also: rewind, permission modes, session history (including sessions started in VS Code), Windows notifications, an editor for instruction files (with a button that has Claude write CLAUDE.md for you), web tabs, RAM per project.
 
-![The activity panel: RAM, CPU, three agents running, and the files Claude made](docs/agents.png)
+![The activity panel: RAM, CPU, three agents running, and the files Claude made](docs/agents-en.png)
 
 ## Requirements
 
 - Windows 10 (1809 or later) or Windows 11. macOS and Linux desktops are not supported yet.
-- [Node.js](https://nodejs.org) 22.12 or later (check with `node -v`)
-- [Git](https://git-scm.com/downloads/win)
 - One of: a Claude plan that includes Claude Code, or an API key from the [Claude Console](https://platform.claude.com)
 - For WSL projects: WSL with Claude Code installed in it
 
 ## Install
 
-In PowerShell:
+1. Download **[Nah-Center-Setup.exe](https://github.com/nhatanhnay/nahcenter/releases/latest/download/Nah-Center-Setup.exe)** and run it. It needs no admin rights, no Git and no Node.js.
+2. While installing, it downloads Claude Code from npm, where Anthropic publishes it. That is a few hundred MB, so give it a few minutes.
+3. The app opens when it is done, and is in the Start Menu from then on.
+
+The file isn't code-signed yet, so Windows SmartScreen may show a warning: choose **More info**, then **Run anyway**. If you would rather not, use the source install below.
+
+Nah Center updates itself from this repository. To remove it, use Windows **Settings** → **Apps**.
+
+### From source
+
+You need [Node.js](https://nodejs.org) 22.12 or later and [Git](https://git-scm.com/downloads/win). In PowerShell:
 
 ```powershell
 git clone https://github.com/nhatanhnay/nahcenter
@@ -61,11 +71,11 @@ Windows and WSL keep separate sign-ins. Sign in once in each place where you hav
 
 ### Windows projects
 
-1. Open a Windows project in Nah Center (**Thêm project** adds a folder).
-2. Click **Cài đặt** (Settings, bottom left), then **Đổi tài khoản…** (Change account).
+1. Open a Windows project in Nah Center (**Add project** adds a folder).
+2. Click **Settings** at the bottom left, then **Switch account…**
 3. A terminal tab opens with Claude Code's own `auth login` command already typed. Press Enter.
 4. Finish in the browser. If the terminal asks for a code, paste the one from the browser.
-5. Nah Center notices the new sign-in within a few seconds and shows your email in **Cài đặt**.
+5. Nah Center notices the new sign-in within a few seconds and shows your email in **Settings**.
 
 If you have Claude Code installed on Windows, running `claude auth login` in any terminal does the same thing.
 
@@ -84,7 +94,7 @@ If you have Claude Code installed on Windows, running `claude auth login` in any
    claude auth login
    ```
 
-   Or open a WSL project in Nah Center and use **Cài đặt** → **Đổi tài khoản…** as above.
+   Or open a WSL project in Nah Center and use **Settings** → **Switch account…** as above.
 
 ### With an API key
 
@@ -98,11 +108,11 @@ Put the key in Claude Code's settings file. On Windows that is `%USERPROFILE%\.c
 }
 ```
 
-If the file already has content, add the `env` part to it. **Cài đặt** then shows "Đang dùng API key". This file is plain text, so keep it out of any repo. Remote Control and the usage bars need a Claude account and stay off with an API key.
+If the file already has content, add the `env` part to it. **Settings** then shows "Using an API key". This file is plain text, so keep it out of any repo. Remote Control and the usage bars need a Claude account and stay off with an API key.
 
 ### Changing accounts
 
-Use **Cài đặt** → **Đổi tài khoản…** again. Open sessions reconnect with the new account and keep their conversation. The browser signs in with whichever account it is currently on, so switch accounts at claude.ai first. The change also applies to `claude` and the VS Code extension in the same place, because they share the sign-in.
+Use **Settings** → **Switch account…** again. Open sessions reconnect with the new account and keep their conversation. The browser signs in with whichever account it is currently on, so switch accounts at claude.ai first. The change also applies to `claude` and the VS Code extension in the same place, because they share the sign-in.
 
 ## Accounts and Anthropic's terms
 
@@ -119,7 +129,7 @@ nah ../web ../api   add several folders at once
 nah --ram           compare the RAM used by VS Code and Nah Center
 ```
 
-For a chat that has nothing to do with a project, pick **Chat thường, không cần project** in the same menu as **Thêm project**. It runs in a `nah-chat` folder in your home folder.
+For a chat that has nothing to do with a project, pick **Plain chat, no project** in the same menu as **Add project**. It runs in a `nah-chat` folder in your home folder.
 
 To use `nah .` from inside WSL, open WSL in the nahcenter folder (`/mnt/c/...`) and run this once:
 
@@ -127,7 +137,7 @@ To use `nah .` from inside WSL, open WSL in the nahcenter folder (`/mnt/c/...`) 
 mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
 ```
 
-New sessions start in Auto mode, as in Claude Code, where another model reviews most steps for you. If you would rather approve each step, choose **Hỏi trước** (Ask first) under "Phiên mới bắt đầu ở chế độ" in **Cài đặt**.
+New sessions start in Auto mode, as in Claude Code, where another model reviews most steps for you. If you would rather approve each step, choose **Ask first** under "New sessions start in" in **Settings**.
 
 | Key | Action |
 |---|---|
@@ -135,7 +145,7 @@ New sessions start in Auto mode, as in Claude Code, where another model reviews 
 | Ctrl+Shift+J | Go to the next project that needs you |
 | Ctrl+Tab | Next tab in the project |
 | Ctrl+Shift+T / W | New tab / close tab |
-| Ctrl+Shift+H | Past Claude sessions, searchable by name |
+| Ctrl+Shift+H | Past Claude sessions, searchable by name and content |
 | Ctrl+Shift+E | Instruction files |
 | Ctrl+Shift+A | Activity panel |
 | Ctrl+Shift+O | Add a project |
@@ -147,17 +157,25 @@ New sessions start in Auto mode, as in Claude Code, where another model reviews 
 
 Rings in the left column: solid yellow needs you, spinning blue is running, green has finished and is unread, grey has nothing new.
 
+## Closing the app while Claude works
+
+Claude sessions run in a separate background process. If you close the app while Claude is busy, it asks whether to keep running, stop everything, or stay. If you keep it running, Claude carries on, and opening Nah Center again reconnects you to the same point, including any question waiting for an answer. A crash or an update doesn't interrupt sessions either. When all the work is done, the background process exits by itself.
+
+- Idle sessions close with the app, and so do terminals.
+- While the app is closed there is no Windows notification when Claude finishes. You see the result when you open the app.
+- To turn this off, use **Keep unfinished sessions running after closing** in **Settings**.
+
 ## Updates
 
-The app checks this repo when it starts and every 30 minutes. When `main` has a new commit, it downloads it and shows a button at the bottom left. The update is applied when you click that button or the next time you open the app. If an update needs new packages, it asks first. Closing the app also stops Claude Code, so if a session is still working when you click, you can choose to wait: the app updates by itself once every session has finished.
+The app checks this repo when it starts and every 30 minutes. When `main` has a new commit, it downloads it and shows a button at the bottom left. The update is applied when you click that button or the next time you open the app. Sessions keep running in the background while the app reopens. If an update needs new packages, it asks first, and in that case running sessions have to stop: you can choose to wait, and the app updates by itself once every session has finished.
 
-This means that you run whatever is on `main`. To decide for yourself, turn off **Tự cập nhật từ GitHub** in **Cài đặt**, and update with `git pull` when you want to. If you have changed files in the folder, the app does not overwrite them.
+This means that you run whatever is on `main`. To decide for yourself, turn off **Update automatically from GitHub** in **Settings**. With a source install you can then use `git pull` when you want to. If you have changed files in the folder, the app does not overwrite them.
 
 ## What leaves your machine
 
 - Claude Code sends your conversations to Anthropic, as it does everywhere else.
-- Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Cài đặt**.
-- Nah Center itself contacts only GitHub, for updates, plus whatever pages you open in its web tabs. It has no analytics and no server.
+- Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Settings**.
+- Nah Center itself contacts only GitHub, for updates, and npm, to download libraries, plus whatever pages you open in its web tabs. It has no analytics and no server.
 
 ## Troubleshooting
 
@@ -166,17 +184,17 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 | `nah` is not recognized | Open a new terminal. If it still fails, run `npm link` again in the nahcenter folder. |
 | "running scripts is disabled on this system" | PowerShell is blocking npm's scripts. Type `nah.cmd` (and `npm.cmd`) instead, or allow scripts for your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
 | npm 12 says install scripts for `node-pty` were blocked | Safe to ignore on Windows. The files it needs come prebuilt. |
-| "chưa đăng nhập" (not signed in) in a session | Sign in for the place that project lives in, Windows or WSL, then send your message again. |
+| A session says it isn't signed in | Sign in for the place that project lives in, Windows or WSL, then send your message again. |
 | WSL project cannot find Claude Code | Install it inside WSL with the command above, then open a new session. |
 | Remote Control icon is yellow | It could not connect, or the session uses an API key. The rest of the session still works. |
 
-To remove Nah Center: close it, run `npm rm -g nahcenter`, then delete the nahcenter folder, `%APPDATA%\nahcenter` and the "Nah Center" shortcut in the Start Menu. Your Claude Code sessions and settings are kept in `.claude` and are not touched.
+To remove Nah Center: if you used the installer, go to Windows **Settings** → **Apps**. For a source install, close it, run `npm rm -g nahcenter`, then delete the nahcenter folder, `%APPDATA%\nahcenter` and the "Nah Center" shortcut in the Start Menu. Your Claude Code sessions and settings are kept in `.claude` and are not touched.
 
 ## Status
 
-A personal project, built for one person's daily work and shared as it is. Automated checks run on Linux with a simulated WSL, so problems on real Windows machines are possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
+A personal project, built for one person's daily work and shared as it is. Most checks run on Linux with a simulated WSL, and each installer is tried on a real Windows machine before release, but without WSL or a GPU. Problems are still possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
 
-Pull requests are welcome. The code is plain JavaScript without a build step: `src/main.js` is the Electron main process, `src/claude.js` talks to the Agent SDK, `src/wsl.js` handles WSL, and the other files in `src/` are the interface.
+Pull requests are welcome. The code is plain JavaScript without a build step: `src/main.js` is the Electron main process, `src/engine.js` talks to the Agent SDK and usually runs in the background process (`src/host.js`), `src/wsl.js` handles WSL, and the other files in `src/` are the interface.
 
 ## Licence
 

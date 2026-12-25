@@ -1,5 +1,5 @@
 const { T } = require('./i18n');
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, protocol } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, protocol, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -87,7 +87,7 @@ function setupUsage() {
     own = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')).statusLine || {};
   } catch {}
   const command = `node "${slash(path.join(__dirname, 'usage-statusline.js'))}" "${slash(usageFile())}"`;
-  fs.writeFileSync(claudeSettings(), JSON.stringify({ remoteControlAtStartup: loadState().remote !== false, statusLine: { ...own, type: 'command', command } }, null, 2));
+  fs.writeFileSync(claudeSettings(), JSON.stringify({ remoteControlAtStartup: loadState().remote !== false, ...(which('node') ? { statusLine: { ...own, type: 'command', command } } : {}) }, null, 2));      // máy không có Node.js thì usage chỉ lấy từ các phiên trong app
   fs.unwatchFile(usageFile());
   fs.watchFile(usageFile(), { interval: 2000 }, () => { const u = readUsage(); if (u) keepUsage('|', u); });
 }
@@ -295,19 +295,21 @@ const up = require('../bin/update'), ROOT = path.join(__dirname, '..');
 const seen = process.argv.find(a => a.startsWith('--da-xet='))?.slice(9), flagFile = () => path.join(app.getPath('userData'), 'ban-moi');
 let update = { state: '' }, updating = false;
 async function checkUpdate() {
-  const s = await up.check(ROOT, true).catch(e => ({ state: 'error', why: e.message })); update = { ...s, at: Date.now() };
+  const s = await up.check(ROOT, true, net.fetch).catch(e => ({ state: 'error', why: e.message })); update = { ...s, at: Date.now() };
   try { if (s.state === 'new') fs.writeFileSync(flagFile(), '1'); else if (s.state !== 'error') fs.rmSync(flagFile(), { force: true }); } catch {}
   send('update', update); return update;
 }
 ipcMain.handle('update:check', checkUpdate);
 // tắt app rồi để launcher thay file và mở lại
+// Bản cài sẵn không cần Node.js: chính file của app chạy được như Node.
+const nodeExe = () => up.packed(ROOT) ? process.execPath : which('node');
 function relaunch() {
-  const node = which('node'); if (!node) return false;
-  spawn(node, [path.join(ROOT, 'bin', 'nah.js'), `--cap-nhat=${process.pid}`, ...pending.map(f => `--folder=${f}`)], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: cleanEnv() }).unref(); return true;
+  const node = nodeExe(); if (!node) return false;
+  spawn(node, [path.join(ROOT, 'bin', 'nah.js'), `--cap-nhat=${process.pid}`, ...pending.map(f => `--folder=${f}`)], { cwd: up.packed(ROOT) ? DATA : ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: { ...cleanEnv(), ...(up.packed(ROOT) ? { ELECTRON_RUN_AS_NODE: '1' } : {}) } }).unref(); return true;
 }
-ipcMain.handle('update:apply', (_, sure) => { if (update.state !== 'new') return false; if (!which('node')) return false; updating = true; if (sure) forceClose = true; app.quit(); return true; });
+ipcMain.handle('update:apply', (_, sure) => { if (update.state !== 'new' || !nodeExe()) return false; updating = true; if (sure && (!atWork || update.install || (loadState().keep !== false && chats.bridge.background()))) forceClose = true; app.quit(); return true; });
 app.on('will-quit', () => { try { if (fs.readFileSync(up.pidFile, 'utf8') === String(process.pid)) fs.rmSync(up.pidFile, { force: true }); } catch {} if (updating) { updating = false; relaunch(); } });
-async function justUpdated() { if (!seen) return null; if (seen === 'loi') return { error: true }; const r = await up.git(ROOT, 'log', '--format=%s', `${seen}..HEAD`); return r.ok ? { news: r.out.split('\n').filter(Boolean) } : null; }
+async function justUpdated() { if (!seen) return null; if (seen === 'loi') return { error: true }; const news = await up.newsSince(ROOT, seen); return news ? { news } : null; }
 ipcMain.on('notify', (_, o) => toasts.show(o));
 ipcMain.on('unnotify', (_, id) => toasts.clear(id));
 ipcMain.on('attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
@@ -463,5 +465,5 @@ else {
   app.on('window-all-closed', () => app.quit());
   let gone = false;
   app.on('before-quit', () => { toasts.clearAll(); });
-  app.on('will-quit', e => { if (gone) return; e.preventDefault(); killAll(); Promise.race([leave(), new Promise(r => setTimeout(r, 2500))]).finally(() => { gone = true; app.quit(); }); });
+  app.on('will-quit', e => { if (gone) return; e.preventDefault(); killAll(); Promise.race([leave(), new Promise(r => setTimeout(r, 2500))]).finally(() => setTimeout(() => { gone = true; app.quit(); }, 20)); });      // đợi một nhịp: gọi quit ngay trong lúc will-quit còn chạy thì Electron bỏ qua
 }

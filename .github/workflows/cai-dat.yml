@@ -1,0 +1,48 @@
+# Dựng file cài đặt rồi cài và chạy thử ngay trên Windows thật. Chỉ khi thử đạt trên nhánh main thì mới đăng lên trang Releases.
+name: Cài đặt
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'thu-*']
+    paths: ['package.json', 'cai-dat/**', 'bin/**', '.github/workflows/cai-dat.yml']
+concurrency: { group: 'cai-dat-${{ github.ref }}', cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  dung:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y nsis
+      - run: node cai-dat/dung.js dist
+      - uses: actions/upload-artifact@v4
+        with: { name: cai-dat, path: "dist/Nah-Center-Setup.exe\ndist/cai-dat.json", compression-level: 0 }
+  thu:
+    needs: dung
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: cai-dat, path: dist }
+      - run: node cai-dat/thu.js dist
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: anh, path: 'dist/anh/**' }
+  dang:
+    needs: thu
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: cai-dat, path: dist }
+      - run: |
+          tag="v$(node -p "require('./package.json').version")"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "$GITHUB_SHA" --title "Nah Center ${tag#v}" --notes-file cai-dat/ghi-chu.md --latest
+          gh release upload "$tag" dist/Nah-Center-Setup.exe dist/cai-dat.json --clobber

@@ -742,5 +742,15 @@ const EN = {
   ' trong terminal.': ' in a terminal.',
   'VS Code Server trong WSL': 'VS Code Server in WSL',
   'đã sửa lỗi': 'fixed',
+  'Chưa tải được Claude Code ({}). Kiểm tra mạng rồi bấm Thử lại.': 'Couldn\'t download Claude Code ({}). Check your connection, then click Try again.',
+  'Đã tải xong Claude Code.': 'Claude Code is downloaded.',
+  'Đang tải Claude Code từ npm: {}%': 'Downloading Claude Code from npm: {}%',
+  'Đang tải {}: {}/{} MB': 'Downloading {}: {}/{} MB',
+  'Chưa tải được Claude Code ({}). Nah Center sẽ tải lại khi mở.': 'Couldn\'t download Claude Code ({}). Nah Center will try again when it opens.',
+  'Chưa tải đủ thư viện:': 'Some libraries couldn\'t be downloaded:',
+  'tải chưa đủ': 'the download was cut short',
+  'mã kiểm tra không khớp: {}': 'checksum mismatch: {}',
+  'đường dẫn lạ trong gói: {}': 'unexpected path in package: {}',
+  'gói tải về bị thiếu': 'the downloaded package is incomplete',
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = EN;

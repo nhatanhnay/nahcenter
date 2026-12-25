@@ -14,6 +14,6 @@ contextBridge.exposeInMainWorld('nah', {
   chatFiles: call('chat:files'), chatAttach: call('chat:attach'), chatPickFiles: call('chat:pickfiles'), openFile: call('open-file'), view: call('view'), exist: call('exist'), openOut: tell('open-out'),
   guideList: call('guide:list'), guideRead: call('guide:read'), guideWrite: call('guide:write'), guideStat: call('guide:stat'),
   onChatMsg: on('chat:msg'), onChatAsk: on('chat:ask'), onChatAskGone: on('chat:askgone'), onChatEnd: on('chat:end'), onChatTitle: on('chat:title'), onChatCtx: on('chat:ctx'),
-  onData: on('pty:data'), onExit: on('pty:exit'), onAdd: on('add'), onUsage: on('usage'), onUpdate: on('update'), updateCheck: call('update:check'), updateApply: call('update:apply'),
+  onData: on('pty:data'), onExit: on('pty:exit'), onAdd: on('add'), onUsage: on('usage'), onUpdate: on('update'), onLibs: on('libs'), updateCheck: call('update:check'), updateApply: call('update:apply'),
   pathOf: f => webUtils.getPathForFile(f),
 });
