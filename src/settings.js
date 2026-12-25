@@ -66,7 +66,8 @@ function paintRam() {
 function ramMenu() {
   if (!ram) return;
   const rows = Object.entries(ram.chats).map(([id, m]) => [terms.get(id), chatMb(m)]).filter(x => x[0] && x[1]).sort((a, b) => b[1] - a[1]), claude = rows.reduce((s, x) => s + x[1], 0);
-  openMenu($('#ram'), [{ title: `RAM đang chiếm: ${heavy(ram.app + claude)}`, sub: `Nah Center ${heavy(ram.app)}, Claude Code ${heavy(claude)}` }, ...(rows.length ? [null] : []),
+  const inside = rows.reduce((s, x) => s + (byId(x[0].pid).wsl ? x[1] : 0), 0), out = claude - inside;      // Claude Code của project WSL nằm trong máy ảo WSL
+  openMenu($('#ram'), [{ title: `RAM đang chiếm: ${heavy(ram.app + claude)}`, sub: [`Nah Center ${heavy(ram.app)} (Windows)`, inside && `Claude Code ${heavy(inside)} (WSL)`, out && `Claude Code ${heavy(out)} (Windows)`].filter(Boolean).join(', ') }, ...(rows.length ? [null] : []),
     ...rows.map(([t, mb]) => { const p = byId(t.pid); return [`${p.name}: ${label(t)}`, () => { p.cur = p.terms.indexOf(t); show(p.id); }, heavy(mb)]; })]);
   $('#menu').classList.add('wide'); $('#menu').place();
 }

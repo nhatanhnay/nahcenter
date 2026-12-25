@@ -345,3 +345,4 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .acts:has(.ok){opacity:1}
 .uacct{color:var(--dim);margin-bottom:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uacct+.urow{margin-top:0}.collapsed .uacct{display:none}
 #menu .mh.acct{color:var(--text);font-weight:600}#menu .mh.acct .dim{font-weight:400}
+#menu .chips button[aria-checked=true]:focus,#menu .chips button[aria-checked=true]:hover{background:var(--btn)}

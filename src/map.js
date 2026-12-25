@@ -127,7 +127,7 @@ function drawMap(t) {
   // tổng quan
   const live = run.length, done = all.length - live;
   M.sum.replaceChildren();
-  const big = el('div', 'mbig'); big.append(el('b', '', r?.total ? fmtMB(r.total) : '–'), el('span', 'dim', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : r ? 'RAM phiên này đang dùng' : 'đang đo RAM')); M.sum.append(big);
+  const big = el('div', 'mbig'); big.append(el('b', '', r?.total ? fmtMB(r.total) : '–'), el('span', 'dim', !t.live ? 'phiên chưa chạy' : r?.none ? 'không đo được với bản Claude Code này' : r ? `RAM phiên này đang dùng trong ${byId(t.pid).wsl ? 'WSL' : 'Windows'}` : 'đang đo RAM')); M.sum.append(big);
   if (r?.total) {
     const parts = [['core', 'Claude Code, dùng chung cho mọi agent', r.core], ['cmd', 'Lệnh đang chạy', r.cmd], ['rest', 'MCP và tiến trình khác', r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
     for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = el('div', ''); k.append(el('i', c), el('span', '', name), el('b', '', fmtMB(kb))); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
