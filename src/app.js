@@ -129,7 +129,7 @@ const THEME = {       // màu terminal của VS Code
   black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510', blue: '#2472c8', magenta: '#bc3fbc', cyan: '#11a8cd', white: '#e5e5e5',
   brightBlack: '#666666', brightRed: '#f14c4c', brightGreen: '#23d18b', brightYellow: '#f5f543', brightBlue: '#3b8eea', brightMagenta: '#d670d6', brightCyan: '#29b8db', brightWhite: '#e5e5e5',
 };
-function newTerm(p, { cmd, name, sid, login, noEnter, account } = {}) {
+function newTerm(p, { cmd, name, sid, login, noEnter } = {}) {
   const x = new Terminal({
     theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: sizes.mono, lineHeight: 1.1,
     scrollback: 3000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
@@ -139,7 +139,7 @@ function newTerm(p, { cmd, name, sid, login, noEnter, account } = {}) {
   x.loadAddon(fit);
   x.loadAddon(new WebLinksAddon.WebLinksAddon((e, url) => openLink(byId(t.pid), url, e)));
   const host = el('div', 'host');
-  const t = { id: 't' + nextId++, kind: 'term', login, account, noEnter, focus: () => x.focus(), pid: p.id, x, fit, host, status: 'idle', last: 0, since: 0, typed: 0, sized: 0, used: false, line: '', check: false,
+  const t = { id: 't' + nextId++, kind: 'term', login, noEnter, focus: () => x.focus(), pid: p.id, x, fit, host, status: 'idle', last: 0, since: 0, typed: 0, sized: 0, used: false, line: '', check: false,
     name: name || p.wsl || shells.find(s => s.id === (sid || shellId))?.name || 'Terminal' };
   terms.set(t.id, t);
   p.terms.push(t);
@@ -176,7 +176,7 @@ function newTerm(p, { cmd, name, sid, login, noEnter, account } = {}) {
 async function start(t, p, sid, cmd) {
   t.sid = sid || shellId; t.cmd = cmd; t.dead = false; t.sized = Date.now();
   if (cmd) { t.pendingCmd = cmd; t.used = true; reportUsed(); }
-  const r = await nah.spawn({ id: t.id, cwd: p.path, shellId: t.sid, cols: t.x.cols, rows: t.x.rows, login: t.login, account: t.account ?? p.account ?? '' });
+  const r = await nah.spawn({ id: t.id, cwd: p.path, shellId: t.sid, cols: t.x.cols, rows: t.x.rows, login: t.login });
   if (r.error) { t.dead = true; t.x.write(`\x1b[31m${r.error}\x1b[0m\r\n`); }
   else if (terms.has(t.id)) nah.resize(t.id, t.x.cols, t.x.rows);
   else nah.kill(t.id);
@@ -192,7 +192,7 @@ nah.onExit((id, code) => {
   t.dead = true; t.used = false; t.check = false; reportUsed();
   t.x.write(`\r\n\x1b[90mShell đã thoát (mã ${code}). Nhấn Enter để mở lại.\x1b[0m\r\n`);
   setStatus(t, visible(t) ? 'idle' : 'done');
-  if (t.login) { const p = byId(t.pid); if (!code) closeTerm(t); loginDone(p, code, t.account || ''); }      // xong thì đóng luôn tab đăng nhập
+  if (t.login) { const p = byId(t.pid); if (!code) closeTerm(t); loginDone(p, code); }      // xong thì đóng luôn tab đăng nhập
 });
 const busyTab = t => t.used || t.working || t.bgRun;
 const reportUsed = () => nah.touched([...terms.values()].filter(busyTab).length);
@@ -233,11 +233,13 @@ function show(id, slot) {
 function wake() {
   for (const id of slots) {
     const p = byId(id); if (!p || p.missing || p.started) continue;
-    p.started = true;
-    for (const c of p.chats || []) newChat(p, c, true);
-    p.cur = Math.max(0, p.terms.findIndex(t => t.sid && t.sid === p.curSid));
-    if (!p.terms.length) newChat(p); else render();
+    startProject(p); if (!p.terms.length) newChat(p); else render();
   }
+}
+function startProject(p) {
+  if (p.started) return; p.started = true;
+  for (const c of p.chats || []) newChat(p, c, true);
+  p.cur = Math.max(0, p.terms.findIndex(t => t.sid && t.sid === p.curSid));
 }
 async function removeProject(p) {
   const n = p.terms.filter(busyTab).length;
@@ -261,8 +263,8 @@ function nextNeed() {
   }
 }
 const save = () => nah.save({
-  projects: projects.map(p => ({ id: p.id, path: p.path, name: p.name, account: p.account || undefined,
-    chats: p.started ? p.terms.filter(t => t.kind === 'chat' && t.sid).map(({ sid, title, custom, model, mode, effort }) => ({ sid, title, custom, model, mode, effort })) : p.chats,
+  projects: projects.map(p => ({ id: p.id, path: p.path, name: p.name,
+    chats: p.started ? p.terms.filter(t => t.kind === 'chat' && t.sid).map(({ sid, title, custom, model, mode, effort, hold }) => ({ sid, title, custom, model, mode, effort, hold: hold || undefined })) : p.chats,
     curSid: p.started ? curTerm(p)?.sid : p.curSid })), layout: { slots, active }, shellId,
   collapsed: document.body.classList.contains('collapsed'),
 });
@@ -316,6 +318,7 @@ function openMenu(anchor, items) {
   const item = (cls, text, fn, on) => { const b = el('button', cls, text); b.setAttribute('role', 'menuitem'); if (on !== undefined) b.setAttribute('aria-checked', !!on); b.onclick = () => { closeMenu(); fn(); }; return b; };
   for (const it of items) {
     if (!it) m.append(el('hr'));
+    else if (it instanceof Node) m.append(it);
     else if (it.check) { const b = item('mi', '', () => {}, it.on()); b.append(el('span', '', it.check)); b.setAttribute('role', 'menuitemcheckbox'); b.onclick = () => { const v = !it.on(); it.flip(v); b.setAttribute('aria-checked', v); }; m.append(b); }      // bật tắt, giữ bảng mở
     else if (it.step) {
       const row = el('div', 'stepr'), v = el('b', '', it.value()), b = (d, path, name) => { const x = el('button'); x.append(svg(path)); x.title = name; x.setAttribute('aria-label', `${it.step}: ${name}`); x.onclick = () => { it.set(it.value() + d); draw(); m.place(); }; return x; }, less = b(-1, 'M3.5 8h9', 'nhỏ hơn'), more = b(1, 'M8 3.5v9M3.5 8h9', 'to hơn');
@@ -396,7 +399,8 @@ function fillPane(s, p, i) {
   });
   head.append(tabs);
   if (!p.missing) head.append(iconBtn(ICON.plus, 'Mở phiên Claude hoặc terminal mới', b => openMenu(b, [
-    ['Phiên Claude mới', () => newChat(p)], { chips: MODELS.map(([n, m]) => [n, () => newChat(p, { model: m })]) }, null, { title: 'Terminal' },
+    // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
+    { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) }, null, { title: 'Terminal' },
     ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
     ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
   ])));
@@ -441,7 +445,7 @@ function renderList() {
     const txt = el('div', 'txt'); txt.append(el('div', 'name', p.name), el('div', 'sub'));
     const x = iconBtn(ICON.x, `Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
     x.addEventListener('click', e => e.stopPropagation());
-    r.append(el('span', 'ring', i + 1), txt, x);
+    r.append(el('span', 'ring', i + 1), txt, el('span', 'pram'), x);
     r.onclick = e => { if (!e.target.closest('.x')) show(p.id); };
     r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(p.id); } };
     r.ondragstart = e => { dragId = p.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.name); };
@@ -469,7 +473,7 @@ function paint() {
     const line = st && (s === 'need' ? st.line : own(st) || st.line);
     const sub = p.missing ? 'Không tìm thấy folder' : s === 'idle' ? (own(ct) || p.branch || p.path) : LABEL[s] + (line ? ': ' + line : '');
     const n = r.querySelector('.sub'); if (n.textContent !== sub) n.textContent = sub;
-    r.setAttribute('aria-label', `${p.name}${LABEL[s] ? ', ' + LABEL[s] : ''}`);
+    r.setAttribute('aria-label', `${p.name}${LABEL[s] ? ', ' + LABEL[s] : ''}`); projRam(r, p);
   });
   document.querySelectorAll('.tab').forEach(b => { const t = terms.get(b.dataset.t); if (!t) return;
     b.dataset.s = t.status; const sp = b.querySelector('span'), l = label(t);
@@ -487,7 +491,7 @@ function paint() {
 // ================= usage =================
 let usages = {};
 function paintUsage() {
-  const p = activeProject(), usage = usages[acctKey(p)], many = p && acctsAt(p).length > 1, who = p && acctOf(p).email;
+  const usage = usages[acctKey(activeProject())];      // Windows và WSL đăng nhập riêng nên usage cũng riêng
   const box = $('#usage'), now = Date.now(), rows = [];
   for (const [key, name, short] of [['five', '5 giờ', '5h'], ['week', 'Tuần', '7d']]) {
     const u = usage?.[key]; if (!u) continue;
@@ -503,7 +507,6 @@ function paintUsage() {
     rows.push(r);
   }
   if (!rows.length) rows.push(el('p', '', 'Usage Claude sẽ hiện sau câu trả lời đầu tiên.'));
-  if (many) { const a = el('div', 'uacct', who || 'Chưa đăng nhập'); a.title = `Tài khoản của project ${p.name}`; rows.unshift(a); }      // nhiều tài khoản thì phải biết số này của ai
   box.replaceChildren(...rows);
 }
 nah.onUsage((key, u) => { usages[key] = u; paintUsage(); });
@@ -545,8 +548,8 @@ nah.onAdd(addProjects);
   const loaded = document.readyState === 'loading' ? new Promise(r => addEventListener('DOMContentLoaded', r, { once: true })) : null;
   const s = await nah.init(); await loaded;
   win = s.platform === 'win32'; build = s.build;
-  usages = s.usages || {}; accts = s.accts || {};
-  distros = s.distros; remoteOn = s.remote; newMode = s.newMode || 'default'; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
+  usages = s.usages || {}; accts = s.acct || {};
+  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapWidth = s.mapWidth || mapWidth; models = s.models || []; commands = s.commands || [];
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);
@@ -555,5 +558,6 @@ nah.onAdd(addProjects);
   const last = s.layout?.slots?.[s.layout.active || 0];
   slots = [byId(last) ? last : projects[0]?.id ?? null];
   if (s.add.length) addProjects(s.add); else { render(); wake(); focusActive(); }
+  wakeHolds();
   if (projects.some(p => p.wsl)) branches();
 })();

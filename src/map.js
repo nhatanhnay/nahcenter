@@ -27,7 +27,7 @@ const byTask = (t, id) => id && [...t.agents.values()].find(a => a.taskId === id
 function cmdSeen(t, id, input, owner) { if (!t.cmds.has(id)) t.cmds.set(id, { id, text: '', on: true }); const c = t.cmds.get(id); c.text = input.command || c.text; c.desc = input.description || c.desc; if (owner !== undefined) c.owner = owner; return c; }
 function trackResult(t, id, data, text, error, old) {
   const c = t.cmds.get(id); if (c) { if (data?.backgroundTaskId || (!data && /^Command running in background/.test(text || ''))) { c.bg = true; c.taskId ||= data?.backgroundTaskId; if (old) c.on = false; } else c.on = false; }
-  const a = t.agents.get(id); if (!a) return false;
+  const a = t.agents.get(id); if (!a) return false; a.taskId ||= /agentId:\s*([\w-]+)/.exec(text || '')?.[1];
   if (data?.status === 'async_launched' || /^Async agent launched/.test(text || '')) { a.bg = true; if (old) a.state = 'stop'; if (data?.resolvedModel) a.model = pretty(data.resolvedModel); return true; }
   const n = k => +(new RegExp(`${k}(?::|>) *(\\d+)`).exec(text || '')?.[1] || 0);
   agentEnd(t, a, error ? 'bad' : 'ok', data?.totalTokens ? data : { total_tokens: n('total_tokens') || n('subagent_tokens'), tool_uses: n('tool_uses'), duration_ms: n('duration_ms') || (old ? 1 : 0) });

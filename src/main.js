@@ -73,7 +73,7 @@ const usageFile = () => path.join(app.getPath('userData'), 'usage.json');
 const claudeSettings = () => path.join(app.getPath('userData'), 'claude-settings.json');
 const slash = p => p.replace(/\\/g, '/');
 function readUsage() { try { return JSON.parse(fs.readFileSync(usageFile(), 'utf8')); } catch { return null; } }
-// usage theo từng tài khoản, khóa là "nơi|mã tài khoản"; file trên là của tài khoản mặc định phía Windows, do status line trong terminal ghi
+// usage theo nơi đăng nhập, khóa là "|" cho Windows, "<tên bản WSL>|" cho WSL; file trên là của Windows, do status line trong terminal ghi
 const usagesFile = () => path.join(app.getPath('userData'), 'usages.json');
 function readUsages() { let m = {}; try { m = JSON.parse(fs.readFileSync(usagesFile(), 'utf8')); } catch {} return m; }
 function setupUsage() {
@@ -178,7 +178,7 @@ function createWindow() {
         message: 'Đóng Nah Center?',
         detail: `${touched} tab đang có việc sẽ bị dừng. Danh sách project và các phiên Claude vẫn được giữ.`,
       });
-      if (r === 1) { e.preventDefault(); return; }
+      if (r === 1) { e.preventDefault(); updating = false; return; }
     }
     saveState({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
   });
@@ -198,19 +198,27 @@ ipcMain.handle('init', async () => {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
       : { ...p, ...about(p.path), missing: !await isDirA(p.path), branch: await branchOf(p.path) })),
-    remote: s.remote !== false, newMode: s.newMode, notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
+    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapWidth: s.mapWidth, models: s.models, commands: s.commands, distros: await wsl.distros(),
     layout: s.layout, shellId: s.shellId, collapsed: s.collapsed,
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này
       claudeArgs: ['cmd', 'gitbash', 'default'].includes(id) ? `--settings "${slash(claudeSettings())}"` : '' })),
-    usages: readUsages(), accts: s.accts,
+    usages: readUsages(), acct: await oneLogin(s),
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
     add: await describe(pending.splice(0)),
-    platform: process.platform, version: app.getVersion(),
+    platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, autoGo: s.autoGo !== false, updated: await justUpdated(),
     build: WIN ? Number(os.release().split('.')[2]) : 0,
   };
 });
+// chuyển từ bản 1.7 (mỗi project một tài khoản) về một đăng nhập cho mỗi nơi
+async function oneLogin(s) {
+  if (!s.accts) return s.acct;
+  const acct = {}, extra = []; for (const [place, l] of Object.entries(s.accts)) for (const { id, ...a } of l) if (id) extra.push([place, id]); else acct[place] = a;
+  const us = readUsages(); for (const k of Object.keys(us)) if (!k.endsWith('|')) delete us[k]; try { fs.writeFileSync(usagesFile(), JSON.stringify(us)); } catch {}
+  saveState({ acct }); Promise.all(extra.map(x => chats.accounts.dropExtra(...x))).then(() => saveState({ accts: undefined }));      // đăng xuất chưa xong mà tắt app thì lần sau làm lại
+  return acct;
+}
 function about(p) { const w = wsl.parse(p); return { wsl: w ? w.distro : '', root: w ? w.dir : p }; }
 async function describe(list) {
   const out = await Promise.all(list.map(async raw => {
@@ -262,6 +270,24 @@ ipcMain.on('save', (_, patch) => {
   else if (patch.notify === false) toasts.clearAll();
 });
 ipcMain.on('touched', (_, n) => { touched = n; });
+// ---------- tự cập nhật từ GitHub ----------
+const up = require('../bin/update'), ROOT = path.join(__dirname, '..');
+const seen = process.argv.find(a => a.startsWith('--da-xet='))?.slice(9), flagFile = () => path.join(app.getPath('userData'), 'ban-moi');
+let update = { state: '' }, updating = false;
+async function checkUpdate() {
+  const s = await up.check(ROOT, true).catch(e => ({ state: 'error', why: e.message })); update = { ...s, at: Date.now() };
+  try { if (s.state === 'new') fs.writeFileSync(flagFile(), '1'); else if (s.state !== 'error') fs.rmSync(flagFile(), { force: true }); } catch {}
+  send('update', update); return update;
+}
+ipcMain.handle('update:check', checkUpdate);
+// tắt app rồi để launcher thay file và mở lại
+function relaunch() {
+  const node = which('node'); if (!node) return false;
+  spawn(node, [path.join(ROOT, 'bin', 'nah.js'), `--cap-nhat=${process.pid}`, ...pending.map(f => `--folder=${f}`)], { cwd: ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: cleanEnv() }).unref(); return true;
+}
+ipcMain.handle('update:apply', () => { if (update.state !== 'new') return false; if (!which('node')) return false; updating = true; app.quit(); return true; });
+app.on('will-quit', () => { try { if (fs.readFileSync(up.pidFile, 'utf8') === String(process.pid)) fs.rmSync(up.pidFile, { force: true }); } catch {} if (updating) relaunch(); });
+async function justUpdated() { if (!seen) return null; if (seen === 'loi') return { error: true }; const r = await up.git(ROOT, 'log', '--format=%s', `${seen}..HEAD`); return r.ok ? { news: r.out.split('\n').filter(Boolean) } : null; }
 ipcMain.on('notify', (_, o) => toasts.show(o));
 ipcMain.on('unnotify', (_, id) => toasts.clear(id));
 ipcMain.on('attention', () => { if (win && !win.isFocused()) win.flashFrame(true); });
@@ -359,14 +385,13 @@ ipcMain.handle('open-file', async (_, cwd, file, line) => {
   return true;
 });
 
-ipcMain.handle('pty:spawn', async (_, { id, cwd, shellId, cols, rows, login, account }) => {
-  let acc = {}; if (account) try { acc = chats.accounts.vars(await chats.accounts.dirOf(cwd, account)); } catch (e) { return { error: e.message }; }
-  const w = wsl.parse(cwd), inner = w && (login ? wsl.loginArgs(w, acc) : { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir], env: wsl.passEnv(acc) });
+ipcMain.handle('pty:spawn', (_, { id, cwd, shellId, cols, rows, login }) => {
+  const w = wsl.parse(cwd), inner = w && (login ? wsl.loginArgs(w) : { file: wsl.EXE, args: ['-d', w.distro, '--cd', w.dir] });
   const cli = login && chats.bundledCli();
   const sh = inner ? { name: w.distro, ...inner } : cli ? { name: 'Đăng nhập', file: cli, args: ['auth', 'login'] } : shells.find(s => s.id === shellId) || shells[0];
   if (!sh) return { error: 'Không tìm thấy shell nào trên máy.' };
   if (!w && !isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
-  const env = { ...cleanEnv(), ...(w ? {} : acc), ...(inner?.env || {}), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
+  const env = { ...cleanEnv(), ...(inner?.env || {}), TERM: 'xterm-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'NahCenter' };
   env.NAH_CLAUDE_SETTINGS = claudeSettings();
   let p;
   try { p = pty.spawn(sh.file, sh.args, { name: 'xterm-256color', cwd: w ? os.homedir() : cwd, env, cols, rows }); }
@@ -391,7 +416,14 @@ else {
     if (win && ready) send('add', describe(folders)); else pending.push(...folders);
     front();
   });
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    // mở từ Start Menu hay taskbar thì không qua lệnh nah: có bản mới tải sẵn thì đi vòng qua launcher trước khi hiện cửa sổ
+    if (seen === undefined && loadState().autoUpdate !== false && fs.existsSync(flagFile())) {
+      const s = await up.check(ROOT, false).catch(() => ({})); fs.rmSync(flagFile(), { force: true });
+      if (s.state === 'new' && !s.install && relaunch()) return app.quit();      // phải cài thư viện thì mất vài phút, để bạn tự bấm
+    }
+    try { fs.writeFileSync(up.pidFile, String(process.pid)); } catch {}
+    const look = () => { if (loadState().autoUpdate !== false) checkUpdate(); }; setTimeout(look, 12000); setInterval(look, 30 * 60e3);
     if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
     protocol.handle('nahfile', serveFile);
     shells = findShells();

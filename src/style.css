@@ -298,8 +298,8 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .palr .pl{flex:none;min-width:150px}.palr .ps{flex:1;min-width:0;font-size:calc(12.5px*var(--z));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.palr .pv{color:var(--dim);font-size:calc(12.5px*var(--z));flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .palr.cmd .pl{font:calc(13.5px*var(--m)) var(--mono)}
 .sw{width:32px;height:18px;border-radius:9px;background:#4a4a4a;position:relative;flex:none;transition:background .15s}.sw::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#cccccc;transition:transform .15s}[aria-checked=true]>.sw{background:var(--btn)}[aria-checked=true]>.sw::after{transform:translateX(14px);background:#ffffff}
-.range{appearance:none;width:104px;height:18px;border-radius:9px;margin:0;flex:none;cursor:pointer;background:radial-gradient(circle,#9d9d9d 1.6px,transparent 2px) 0 0/calc((100% - 18px)/var(--n)) 100% content-box,linear-gradient(90deg,var(--run) calc(9px + (100% - 18px)*var(--at)/var(--n)),#4a4a4a 0);padding:0}
-.range{background:linear-gradient(90deg,var(--btn) calc(9px + (100% - 18px)*var(--at)/var(--n)),#4a4a4a 0)}.range::-webkit-slider-thumb{appearance:none;width:18px;height:18px;border-radius:50%;background:#ffffff;border:0}
+.range{--h:18px;--on:var(--btn);appearance:none;width:104px;height:var(--h);border-radius:9px;margin:0;flex:none;cursor:pointer;padding:0}
+.range{background:linear-gradient(90deg,var(--on) calc(var(--h)/2 + (100% - var(--h))*var(--at)/var(--n)),#4a4a4a 0)}.range::-webkit-slider-thumb{appearance:none;width:var(--h);height:var(--h);border-radius:50%;background:#ffffff;border:0}
 .range:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 .me{position:relative}.back{position:absolute;right:6px;top:6px;opacity:0;background:#3c3c3c}.me:hover .back,.back:focus-visible{opacity:1}
 .acts{position:absolute;right:0;top:-6px;display:flex;gap:2px;opacity:0;background:#2b2b2b;border-radius:6px}.step:hover>.acts,.acts:focus-within{opacity:1}.acts .icon{width:26px;height:26px}.acts .ok{color:var(--done)}
@@ -318,8 +318,9 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .cache{display:flex;align-items:center;gap:5px;font-size:calc(12.5px*var(--z));color:var(--dim);padding:0 6px;white-space:nowrap;font-variant-numeric:tabular-nums}.cache svg{width:14px;height:14px}.cache.gone{color:var(--faint)}
 .pill.mode{display:flex;align-items:center;gap:6px}.pill.mode svg{width:15px;height:15px}
 @media (prefers-reduced-motion:reduce){.mapb.live i,.rc{animation:none!important}}
-@container (max-width:720px){.rc{padding:0 6px;border-radius:6px}.rc span{display:none}.rc svg{display:block}.cache span{display:none}}
-@container (max-width:540px){.mapb span,.pill.mode span{display:none}.fchip{max-width:120px}}
+/* thanh chật thì rút gọn dần, thứ ít cần đọc nhất trước (fitBar trong chat.js) */
+.bar>.chips2:not(:empty){min-width:80px}
+.n1 .rc{padding:0 6px;border-radius:6px}.n1 .rc span{display:none}.n1 .rc svg{display:block}.n2 .cache span{display:none}.n3 .mapb span{display:none}.n4 .eff span{display:none}.n4 .eff .range{width:58px}.n5 .pill.mode span{display:none}.n6 .pill.ultra{display:none}.n7{flex-wrap:wrap}
 
 /* màu code theo Dark+ của VS Code */
 .hljs{background:none;color:var(--text)}.hljs-string,.hljs-meta .hljs-string{color:#ce9178}.hljs-number{color:#b5cea8}.hljs-comment,.hljs-quote{color:#6a9955;font-style:normal}.hljs-title.function_{color:#dcdcaa}.hljs-title.class_,.hljs-built_in,.hljs-type{color:#4ec9b0}.hljs-attr,.hljs-attribute,.hljs-variable,.hljs-template-variable,.hljs-property,.hljs-params{color:#9cdcfe}.hljs-regexp{color:#d16969}.hljs-section{color:#569cd6;font-weight:600}
@@ -343,6 +344,16 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .ubar{display:block}#menu .chips{flex-wrap:wrap}#menu .chips button{white-space:nowrap}#menu.wide{width:max-content;min-width:330px;max-width:min(460px,calc(100vw - 16px))}
 .collapsed #ram,.collapsed #usage{padding-left:0;padding-right:0}.collapsed #ram b{font-size:calc(11px*var(--z));white-space:nowrap}
 .acts:has(.ok){opacity:1}
-.uacct{color:var(--dim);margin-bottom:9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.uacct+.urow{margin-top:0}.collapsed .uacct{display:none}
 #menu .mh.acct{color:var(--text);font-weight:600}#menu .mh.acct .dim{font-weight:400}
 #menu .chips button[aria-checked=true]:focus,#menu .chips button[aria-checked=true]:hover{background:var(--btn)}
+/* effort và Ultracode cạnh tên model */
+.eff{display:flex;align-items:center;gap:7px;height:28px;padding:0 6px 0 3px;font-size:calc(12.5px*var(--z));color:var(--dim);white-space:nowrap}.eff.own{color:var(--text)}.eff .range{--h:14px;width:78px}.eff span{min-width:calc(44px*var(--z))}
+.pill.ultra{color:var(--dim)}.pill.ultra[aria-pressed=true]{background:#46345c;color:#e3cffb}.eff.ultra .range{--on:#a97bdc}
+/* tải thêm hội thoại cũ */
+.older{display:flex;align-items:center;justify-content:center;gap:12px;padding:4px 0 14px;font-size:calc(12.5px*var(--z))}.older .ghost{height:30px;padding:0 12px;font-size:inherit}
+.report .foldb{max-width:100%;text-align:left}.report .foldb>span:first-child{flex:none}.report .rline{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--faint)}.report.open .rline{display:none}.report .fbody{border-left:2px solid #454545;padding:2px 0 2px 14px;margin-top:6px}
+#update{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;margin-top:8px;border-radius:6px;background:var(--btn);color:#ffffff;font-size:calc(12.5px*var(--z));flex:none;width:100%}#update:hover{background:#026ec1}#update svg{stroke:#ffffff}.collapsed #update{justify-content:center;padding:0}.collapsed #update span{display:none}
+.card.hold{border-color:#6b5a1e}
+/* RAM theo project: ở mỗi dòng bên trái và trong bảng RAM */
+.pram{flex:none;align-self:center;color:var(--faint);font-size:calc(11.5px*var(--z));font-variant-numeric:tabular-nums;white-space:nowrap;min-width:28px;text-align:right}.proj .x{position:absolute;right:8px}.proj:hover .pram,.proj:has(.x:focus-visible) .pram{visibility:hidden}.collapsed .pram{display:none}
+#menu .pgroup{display:flex;justify-content:space-between;gap:16px;color:var(--text);font-weight:600;padding-top:9px}#menu .pgroup b{font-variant-numeric:tabular-nums}

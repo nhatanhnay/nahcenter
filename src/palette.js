@@ -4,7 +4,7 @@ let styles = [], flags = { switchModelsOnFlag: true }, marks = {};
 
 // ================= bảng lệnh =================
 function sections(t) {
-  const p = byId(t.pid), row = modelRow(t.model), levels = row?.supportedEffortLevels || (row?.supportsEffort === false ? [] : EFFORT.map(e => e[0]));
+  const p = byId(t.pid), row = modelRow(t.model), levels = levelsOf(t);
   const level = t.effort || t.effortNow, say = c => () => submit(t, c), conf = f => () => openDocs(p, f);
   return [
     ['Ngữ cảnh', [
@@ -26,6 +26,7 @@ function sections(t) {
       ...(row?.supportsThinkingOff ? [{ label: 'Suy nghĩ trước khi trả lời', find: 'thinking', on: () => t.think !== false, flip: async v => { t.think = v; const r = await nah.chatFlags(t.id, { alwaysThinkingEnabled: v }); if (r.error) toast(r.error); } }] : []),
       SWITCH.hints,
       SWITCH.flagged,
+      SWITCH.go,
     ]],
     ['Tùy chỉnh', [
       { label: 'File hướng dẫn', sub: 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
@@ -40,7 +41,7 @@ function sections(t) {
     ]],
     ['Tài khoản', [
       { label: 'Usage chi tiết', find: 'usage cost', act: say('/usage') },
-      { label: 'Đổi tài khoản', sub: `Cho project ${p.name}`, value: acctOf(p).email || (acctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => acctMenu(p, t.bSlash) },
+      { label: 'Đổi tài khoản', sub: `Cho mọi project ${p.wsl ? 'trong ' : ''}${where_(p)}`, value: acctOf(p).email || (acctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => login(p) },
     ]],
     ['Lệnh', commands.map(c => ({ label: '/' + c.name, sub: c.description, find: '', cmd: c }))],
   ];
@@ -76,7 +77,7 @@ function fillPal(t, q) {
 }
 function pick_(P, i, mouse) { if (!P.rows.length || i < 0) return; P.i = i; P.rows.forEach((x, k) => x.e.classList.toggle('on', k === i)); if (!mouse) { if (i === 0) P.list.scrollTop = 0; else P.rows[i].e.scrollIntoView({ block: 'nearest' }); } }
 function slider(e, r) {
-  const s = r.slide, name = v => EFFORT.find(x => x[0] === v)?.[1] || v, now = el('span', 'dim ps', s.known ? name(s.levels[s.at]) : 'Mặc định của model'), inp = el('input', 'range');
+  const s = r.slide, name = effortName, now = el('span', 'dim ps', s.known ? name(s.levels[s.at]) : 'Mặc định của model'), inp = el('input', 'range');
   inp.type = 'range'; inp.min = 0; inp.max = s.levels.length - 1; inp.step = 1; inp.value = s.at; inp.tabIndex = -1; inp.setAttribute('aria-label', 'Effort'); inp.style.setProperty('--n', s.levels.length - 1);
   const paint_ = () => { inp.style.setProperty('--at', inp.value); inp.setAttribute('aria-valuetext', name(s.levels[inp.value])); }; paint_();
   inp.oninput = () => { paint_(); now.textContent = name(s.levels[inp.value]); }; inp.onchange = () => s.set(s.levels[inp.value]);
@@ -94,6 +95,7 @@ function palKey(t, e) {
 function putCmd(t, c) { closePal(t); const rest = t.pal.typed ? '' : t.ta.value; t.ta.value = `/${c.name} ${rest}`; t.ta.focus(); t.ta.setSelectionRange(c.name.length + 2, c.name.length + 2); grow(t); footer(t); }
 function runPal(t, r, e) {
   if (r.slide) return;
+  if (/^(effort|model)$/.test(r.cmd?.name)) { const typed = t.pal.typed; closePal(t, true); if (typed) { t.ta.value = ''; grow(t); } return void submit(t, '/' + r.cmd.name); }      // hai lệnh này có nút riêng trên thanh
   if (r.flip) { const v = !r.on(); e.setAttribute('aria-checked', v); return void r.flip(v); }        // bật tắt thì giữ bảng mở
   if (r.cmd && r.cmd.argumentHint && !/^\[|^<optional/.test(r.cmd.argumentHint)) return putCmd(t, r.cmd);      // lệnh cần tham số
   const typed = t.pal.typed; closePal(t, true); if (typed) { t.ta.value = ''; grow(t); footer(t); }
@@ -149,12 +151,13 @@ function decorate(t, s, uuid) {
 }
 function markList(t) {
   const l = marks[t.sid] || [];
-  openMenu(t.bSlash, l.length ? [{ title: 'Câu trả lời đã lưu trong phiên này' }, ...l.map(m => [m.text, () => { const s = t.col.querySelector(`[data-uuid="${m.uuid}"]`); if (!s) return toast('Câu trả lời này nằm ở phần cũ, chưa hiện trong khung chat.'); bring(s); }])] : [{ title: 'Chưa lưu câu trả lời nào', sub: 'Rê chuột vào một câu trả lời rồi bấm biểu tượng đánh dấu.' }]);
+  openMenu(t.bSlash, l.length ? [{ title: 'Câu trả lời đã lưu trong phiên này' }, ...l.map(m => [m.text, async () => { const find = () => t.col.querySelector(`[data-uuid="${m.uuid}"]`); while (!find() && await loadOlder(t)); const s = find(); if (s) bring(s); else toast('Không tìm thấy câu trả lời này trong phiên.'); }])] : [{ title: 'Chưa lưu câu trả lời nào', sub: 'Rê chuột vào một câu trả lời rồi bấm biểu tượng đánh dấu.' }]);
 }
 async function exportText(t) {
   const p = byId(t.pid), h = await nah.chatHistory(t.sid, p.path, true), out = [`# ${label(t)}`, `${p.name}, ${new Date().toLocaleString('vi-VN')}`];
   for (const m of h.messages) {
     const c = m.message?.content, bs = typeof c === 'string' ? [{ type: 'text', text: c }] : c || [];
+    if (m.type === 'user') { const r = relayOf(t, textOf(c), m.origin); if (r) { out.push(...r.map(x => `### ${x.title}\n\n${x.body}`)); continue; } if (m.is_meta) continue; }
     for (const b of bs) {
       if (b.type === 'text') { const s = m.type === 'user' ? cleanUser(b.text) : b.text; if (s?.trim() && !/^\[Request interrupted/.test(s)) out.push(m.type === 'user' ? `## Bạn\n\n${s}` : s); }
       else if (b.type === 'tool_use') out.push(`> ${brief(p, { name: b.name, input: b.input || {} }).replace(/\n/g, ' ')}`);

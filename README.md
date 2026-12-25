@@ -15,7 +15,7 @@ npm link
 
 `npm install` tải vài trăm MB, vì có Electron và một bản Claude Code cho project Windows.
 
-Cập nhật: đóng Nah Center, vào folder này gõ `git pull`, rồi gõ `nah`. Thư viện mới (nếu có) tự cài khi mở.
+App tự cập nhật từ GitHub (xem mục Cập nhật). Muốn làm tay thì đóng app, vào folder này gõ `git pull`, rồi gõ `nah`.
 
 Muốn gõ `nah .` ngay trong WSL, mở WSL ở folder nahcenter (`/mnt/c/...`) và chạy một lần:
 
@@ -40,15 +40,15 @@ Project trong WSL có nhãn **WSL**. Claude Code chạy bên trong WSL, dùng đ
 
 ## Tài khoản Claude
 
-Cài đặt (góc trái dưới) hiện email và gói đang dùng của project đang mở. Bấm "Đổi tài khoản…" để thêm tài khoản khác hoặc chọn tài khoản cho riêng project đó. Các phiên đang mở tự nối lại, hội thoại giữ nguyên.
-Tài khoản mặc định là của `~/.claude`, dùng chung với lệnh `claude` và extension VS Code. Tài khoản thêm vào nằm ở `~/.nahcenter/accounts`, chỉ tách phần đăng nhập; lịch sử phiên, cài đặt, CLAUDE.md, skills vẫn dùng chung. MCP toàn cục được chép sang một lần lúc thêm.
-WSL và Windows giữ đăng nhập riêng. Có nhiều tài khoản thì usage ở góc trái là của tài khoản mà project đang mở dùng.
+Cài đặt (góc trái dưới) hiện email và gói đang dùng. Bấm "Đổi tài khoản…" để đăng nhập tài khoản khác trong trình duyệt. Xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên.
+Trình duyệt đang đăng nhập sẵn tài khoản cũ thì đổi tài khoản ở claude.ai trước.
+Đăng nhập do chính Claude Code thực hiện và dùng chung với lệnh `claude` và extension VS Code. Nah Center không đọc hay lưu mật khẩu, token. WSL và Windows giữ đăng nhập riêng, nên usage ở góc trái là của nơi mà project đang mở nằm.
 Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi bản nằm trong extension Claude Code của VS Code; có nhiều bản thì dùng bản mới nhất.
 
 ## Phiên Claude
 
-- Model và effort: bấm tên model ở ô nhập. Đổi lúc nào cũng được, kể cả khi Claude đang chạy, và chỉ áp dụng cho phiên đó.
-- Quyền: bấm nút cạnh nút gửi (mặc định ghi "Hỏi trước"), hoặc Shift+Tab, để chọn Auto, Kế hoạch... Trong bảng đó có mục đặt chế độ mặc định cho phiên mới.
+- Model: bấm tên model ở ô nhập. Effort: thanh kéo ngay cạnh đó. Ultracode: nút bật tắt, để Claude chia việc lớn cho nhiều agent (tốn usage hơn). Đổi lúc nào cũng được, kể cả khi Claude đang chạy, và chỉ áp dụng cho phiên đó.
+- Quyền: bấm nút cạnh nút gửi hoặc Shift+Tab để chọn Auto, Hỏi trước, Kế hoạch... Phiên mới bắt đầu ở Auto như Claude Code; đổi được trong bảng đó hoặc trong Cài đặt.
 - `@` để nhắc file, `/` để mở bảng lệnh, dán hoặc thả ảnh và file vào ô nhập.
 - Bảng lệnh (nút `/`): đính kèm, quay lại, lưu câu trả lời, xuất hội thoại, model, effort, Ultracode, MCP, kiểu trả lời, quyền, và mọi lệnh cùng skill của Claude Code. Enter để chạy, Tab để điền lệnh rồi gõ thêm.
 - Quay lại: rê chuột vào tin nhắn của bạn rồi bấm mũi tên cong. Khôi phục được code, hội thoại, hoặc tách thành phiên mới. File chỉ bị đổi bằng lệnh terminal thì không khôi phục được.
@@ -61,11 +61,12 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Phiên cũ: nút đồng hồ. Có cả phiên bạn đã mở bằng VS Code hoặc terminal ở cùng project.
 - Đừng mở cùng một phiên ở hai nơi cùng lúc.
 - Gợi ý câu tiếp theo: sau mỗi lượt, Claude đoán câu bạn sắp nhắn và hiện chữ mờ trong ô nhập. Tab hoặc → để lấy, Esc để bỏ, gõ câu khác thì nó tự ẩn. Tắt ở nút `/`, mục "Gợi ý câu tiếp theo".
+- Mở lại phiên dài thì app hiện khoảng 400 mục cuối. Cuộn lên gần đầu là tự tải tiếp phần cũ hơn.
 - Hội thoại dài: app chỉ dựng phần gần màn hình để đỡ RAM, cuộn tới đâu dựng tới đó. Muốn chép cả hội thoại thì dùng "Xuất hội thoại" ở nút `/`, đừng dùng Ctrl+A.
 
 ## Cài đặt và RAM
 
-Góc trái dưới có RAM đang chiếm (cả app và mọi phiên Claude Code, bấm vào để xem từng phiên) và nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
+Góc trái dưới có RAM đang chiếm (cả app và mọi phiên Claude Code, bấm vào để xem từng project, từng phiên; mỗi dòng project cũng ghi RAM của nó) và nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
 Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
 
 ## Thông báo của Windows
@@ -73,6 +74,16 @@ Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nh�
 Khi bạn đang ở app khác, Nah Center báo lúc một phiên cần bạn (có tiếng) hoặc vừa xong (không tiếng). Bấm vào thông báo để mở đúng phiên đó.
 Terminal chỉ báo khi có câu hỏi hoặc chuông. Tắt bật ở nút `/`, mục "Thông báo của Windows"; bật lại thì có một thông báo thử.
 Windows bắt buộc app phải có lối tắt trong Start Menu mới hiện được thông báo, nên Nah Center tự tạo lối tắt "Nah Center" ở đó.
+
+## Hết limit giữa chừng
+
+Phiên đang chạy dở mà hết limit thì app hiện giờ limit có lại, tới giờ đó tự cho Claude chạy tiếp đúng chỗ dừng. Chỉ cần để app mở. Bạn nhắn tin thì khỏi đợi; đổi sang tài khoản còn limit thì chạy tiếp ngay. Tắt app rồi mở lại thì phiên vẫn đợi tiếp; nếu limit đã có lại từ lâu trong lúc app tắt thì app hỏi trước. Sau 3 lần tự chạy tiếp liền nhau thì nghỉ, đợi bạn. Tắt ở Cài đặt, mục "Tự chạy tiếp khi limit có lại".
+
+## Cập nhật
+
+App tự hỏi GitHub lúc mở và mỗi 30 phút. Có commit mới thì nó tải sẵn và hiện nút "Có bản mới, cập nhật" ở góc trái dưới. Bấm nút đó thì app tắt, thay file rồi tự mở lại; không bấm thì lần mở app kế tiếp cũng tự áp dụng. Phải cài thêm thư viện thì app hỏi trước, vì mất vài phút.
+
+App dùng chính git và quyền truy cập đã dùng để tải repo về, và so theo commit nên không cần tăng số phiên bản. Nếu bạn có sửa code trong folder nahcenter thì app không ghi đè. Tắt ở Cài đặt, mục "Tự cập nhật từ GitHub".
 
 ## Agent và RAM
 

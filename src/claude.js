@@ -22,7 +22,7 @@ function bundledCli() {
 const SYS = new Set(['bridge_state', 'init', 'status', 'compact_boundary', 'local_command_output', 'informational', 'api_retry', 'task_started', 'task_progress', 'task_updated', 'task_notification', 'background_tasks_changed']);
 function slim(m) {
   if (m.type === 'system') { if (!SYS.has(m.subtype)) return null; const { prompt, ...rest } = m; return rest; }
-  if (!['system', 'assistant', 'user', 'stream_event', 'result', 'conversation_reset', 'command_lifecycle', 'prompt_suggestion'].includes(m.type)) return null;
+  if (!['system', 'assistant', 'user', 'stream_event', 'result', 'conversation_reset', 'command_lifecycle', 'prompt_suggestion', 'rate_limit_event'].includes(m.type)) return null;
   if (m.type === 'stream_event' && m.parent_tool_use_id) return null;
   if (m.type === 'user' && m.tool_use_result && typeof m.tool_use_result === 'object') {
     const { status, totalTokens, totalDurationMs, totalToolUseCount, resolvedModel, backgroundTaskId, structuredPatch, type, numLines, totalLines, stdout, stderr, interrupted, file, filenames, numFiles } = m.tool_use_result;
@@ -38,7 +38,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     c.usageAt = Date.now();
     try {
       const r = await c.q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
-      if (r.rate_limits) onUsage(r.rate_limits, `${c.wsl?.distro || ''}|${c.account}`);
+      if (r.rate_limits) onUsage(r.rate_limits, `${c.wsl?.distro || ''}|`);
     } catch {}                                 // API thử nghiệm: thiếu thì giữ số cũ
   }
   // 'summary' tính từ lượt trả lời gần nhất, không gọi thêm API
@@ -71,13 +71,13 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     if (!starting.has(o.id)) starting.set(o.id, begin(o).finally(() => starting.delete(o.id)));
     return starting.get(o.id);
   });
-  async function begin({ id, cwd, model, mode, effort, resume, forkAt, flags, account }) {
+  async function begin({ id, cwd, model, mode, effort, resume, forkAt, flags }) {
     if (chats.has(id)) return { ok: true };
     let query;
     try { ({ query } = await sdk()); }
     catch { return { error: 'Thiếu thư viện Claude Agent SDK. Mở Warp ở folder nahcenter, chạy "npm install" rồi mở lại Nah Center.' }; }
 
-    const w = wsl.parse(cwd); let acc = {};
+    const w = wsl.parse(cwd);
     let inWsl = {};
     if (w) {
       let p = await wsl.probe(w.distro);
@@ -85,10 +85,9 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
       if (!p) return { error: `Không gọi được WSL (${w.distro}). Thử mở ${w.distro} trong Warp một lần rồi quay lại.` };
       if (!p.bin) return { error: `Chưa có Claude Code trong WSL (${w.distro}).`, install: true };
       if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${w.dir} (${w.distro})` };
-      inWsl = { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: o => wsl.spawnClaude(w, p.bin, o, acc) };
+      inWsl = { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: o => wsl.spawnClaude(w, p.bin, o) };
     } else if (!await isDir(cwd)) return { error: `Folder không còn ở đây: ${cwd}` };
-    if (account) try { acc = accounts.vars(await accounts.dirOf(cwd, account)); } catch (e) { return { error: e.message }; }
-    const c = { id, cwd, account: account || '', wsl: w, queue: [], wake: null, asks: new Map(), closed: false, sid: forkAt ? null : resume, err: '' };
+    const c = { id, cwd, wsl: w, queue: [], wake: null, asks: new Map(), closed: false, sid: forkAt ? null : resume, err: '' };
     async function* input() {
       while (!c.closed) {
         while (c.queue.length) yield c.queue.shift();
@@ -106,7 +105,7 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
         title: o.title, defaultToNo: !!o.defaultToNo, agent: !!o.agentID });
     });
     c.q = query({ prompt: input(), options: {
-      cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), ...(w ? {} : acc), CLAUDE_AGENT_SDK_CLIENT_APP: 'nahcenter/1.7' },
+      cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), CLAUDE_AGENT_SDK_CLIENT_APP: `nahcenter/${app.getVersion()}` },
       ...(model && model !== 'default' ? { model } : {}), ...(effort ? { effort } : {}),
       ...inWsl, systemPrompt: { type: 'preset', preset: 'claude_code' }, tools: { type: 'preset', preset: 'claude_code' },
       stderr: d => { c.err = (c.err + String(d).replace(/\0/g, '')).slice(-1500); },
@@ -129,13 +128,13 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     try {
       const init = await Promise.race([c.q.initializationResult(), new Promise((_, no) => setTimeout(no, 60000, new Error('Claude Code không phản hồi sau 60 giây.')))]);
       c.pid = Number(init.pid) || 0;
-      let real = 'default';
-      if (mode && mode !== 'default') real = (await setMode(c, mode)).mode;
+      // luôn đặt rõ, vì Claude Code tự có chế độ mặc định riêng; không được (gói hay model chưa hỗ trợ) thì về hỏi trước
+      const ask = await setMode(c, mode || 'default'), real = ask.mode || (await setMode(c, 'default')).mode || 'default';
       refreshUsage(c, true);
       if (flags) await c.q.applyFlagSettings(flags).catch(() => {});
       if (resume) refreshContext(c);
       const st = await c.q.getSettings?.().catch(() => null), ac = init.account || {};
-      return { ok: true, mode: real, effortNow: st?.applied?.effort || '', ultraOk: st?.applied?.ultracodeAvailable, style: init.output_style, styles: init.available_output_styles || [], account: { email: ac.email, plan: ac.subscriptionType, apiKeySource: ac.apiKeySource }, models: init.models, commands: init.commands.map(({ name, description, argumentHint }) => ({ name, description, argumentHint })) };
+      return { ok: true, mode: real, modeAsked: mode, modeError: ask.error, effortNow: st?.applied?.effort || '', ultraOk: st?.applied?.ultracodeAvailable, style: init.output_style, styles: init.available_output_styles || [], account: { email: ac.email, plan: ac.subscriptionType, apiKeySource: ac.apiKeySource }, models: init.models, commands: init.commands.map(({ name, description, argumentHint }) => ({ name, description, argumentHint })) };
     } catch (e) {
       stop(id);
       return { error: c.err.trim() || e.message };
@@ -152,10 +151,10 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     try { c.q.close(); } catch {}
   }
 
-  ipcMain.handle('chat:send', (_, id, { uuid, text, images }) => {
+  ipcMain.handle('chat:send', (_, id, { uuid, text, images, auto }) => {
     const c = chats.get(id); if (!c) return false;
     const content = [...(images || []).map(i => ({ type: 'image', source: { type: 'base64', media_type: i.type, data: i.data } })), ...(text ? [{ type: 'text', text }] : [])];
-    c.queue.push({ type: 'user', uuid, parent_tool_use_id: null, message: { role: 'user', content } });
+    c.queue.push({ type: 'user', uuid, parent_tool_use_id: null, message: { role: 'user', content }, ...(auto ? { origin: { kind: 'auto-continuation' } } : {}) });
     c.wake?.();
     return true;
   });
@@ -213,12 +212,17 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
       return l.filter(s => !s.archived).map(s => ({ sid: s.sessionId, title: s.customTitle || s.summary, time: s.lastModified }));
     } catch { return []; }
   });
-  ipcMain.handle('chat:history', async (_, sid, cwd, full) => {
+  // từng trang 400 mục tính từ cuối; before: uuid của mục cũ nhất đang hiện
+  const asked = m => m.type === 'user' && !(Array.isArray(m.message?.content) && m.message.content.some(b => b.type === 'tool_result'));
+  ipcMain.handle('chat:history', async (_, sid, cwd, full, before) => {
     try {
       const { getSessionMessages } = await sdk();
       const w = wsl.parse(cwd);
       const all = (await getSessionMessages(sid, w ? { sessionStore: await wsl.store(w) } : { dir: cwd })).filter(m => !m.parent_tool_use_id);
-      return { cut: full ? 0 : Math.max(0, all.length - 400), messages: (full ? all : all.slice(-400)).map(({ type, uuid, message }) => ({ type, uuid, message })) };
+      const end = before ? all.findIndex(m => m.uuid === before) : all.length; if (end < 0) return { error: 'Không tìm thấy chỗ nối.', messages: [] };
+      let from = full ? 0 : Math.max(0, end - 400);
+      for (let i = from; i > Math.max(0, from - 200); i--) if (asked(all[i])) { from = i; break; }      // cắt ở một tin bạn nhắn, để không lệnh nào lìa khỏi kết quả của nó
+      return { cut: from, messages: all.slice(from, end).map(({ type, uuid, message, origin, is_meta }) => ({ type, uuid, message, origin, is_meta })) };
     } catch (e) { return { error: e.message, messages: [] }; }
   });
   ipcMain.handle('chat:rename', async (_, sid, title, cwd) => {
@@ -283,7 +287,6 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage }) {
     return new Set(all.map(f => f.slice(f.lastIndexOf('/') + 1).trim()).filter(f => names.includes(f)));
   }
   require('./guides')({ ipcMain, filesOf });
-  ipcMain.handle('acct:status', (_, cwd, id) => accounts.status(cwd, id));
-  ipcMain.handle('acct:logout', (_, cwd, id) => accounts.logout(cwd, id));
+  ipcMain.handle('acct:status', (_, place) => accounts.status(place));
   return { accounts, findFile, filesOf, findNames, stopAll: () => { ram.stop(); for (const id of [...chats.keys()]) stop(id); }, bundledCli };
 };

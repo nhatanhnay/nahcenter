@@ -53,17 +53,14 @@ function probe(distro, again) {
   return probes.get(distro);
 }
 // env: các biến SDK đặt thêm; chỉ chuyển biến của Claude, không mang cấu hình phía Windows sang
-function spawnClaude({ distro, dir }, bin, { args, env, signal }, more = {}) {
-  const extra = { NAH_BIN: bin, ...more };
+function spawnClaude({ distro, dir }, bin, { args, env, signal }) {
+  const extra = { NAH_BIN: bin };
   for (const [k, v] of Object.entries(env || {})) if (/^CLAUDE_(CODE_|AGENT_SDK)/.test(k) && v != null && process.env[k] !== v) extra[k] = v;
   return spawn(EXE, ['-d', distro, '--cd', dir, ...BOOT], { env: { ...process.env, ...wslEnv(args, extra) }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, signal });
 }
-const loginArgs = ({ distro, dir }, more) => ({ file: EXE, args: ['-d', distro, '--cd', dir, ...BOOT], env: wslEnv(['auth', 'login'], more) });
+const loginArgs = ({ distro, dir }) => ({ file: EXE, args: ['-d', distro, '--cd', dir, ...BOOT], env: wslEnv(['auth', 'login']) });
 // lệnh ngắn của Claude Code, lấy kết quả
 const claude = ({ distro, dir }, args, more) => run(['-d', distro, '--cd', dir, ...BOOT], { env: wslEnv(args, more) });
-const bash = (distro, script, more) => { const env = { NAH_SH: Buffer.from(script).toString('base64'), ...more }; return run(['-d', distro, ...BOOT], { env: { ...env, WSLENV: [process.env.WSLENV, ...Object.keys(env).map(k => `${k}/u`)].filter(Boolean).join(':') } }); };
-// biến cần mang vào một terminal WSL thường
-const passEnv = more => Object.keys(more).length ? { ...more, WSLENV: [process.env.WSLENV, ...Object.keys(more).map(k => `${k}/u`)].filter(Boolean).join(':') } : {};
 // một script bash chạy lâu, nhận lệnh qua stdin
 function shell(distro, script) {
   const env = { NAH_SH: Buffer.from(script).toString('base64') };
@@ -121,4 +118,4 @@ async function rename(w, sid, title) {
 
 const find = ({ distro, dir }, ...names) => run(['-d', distro, '--cd', dir, '--exec', 'find', '.', '-maxdepth', '8', '-name', 'node_modules', '-prune', '-o', '-type', 'f', '(', ...names.flatMap((n, i) => [...(i ? ['-o'] : []), '-name', n.replace(/[[\]*?\\]/g, '\\$&')]), ')', '-print'], { timeout: 15000 });
 
-module.exports = { shell, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, loginArgs, claude, bash, passEnv, git, listSessions, titleOf, store, rename };
+module.exports = { shell, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, loginArgs, claude, git, listSessions, titleOf, store, rename };
