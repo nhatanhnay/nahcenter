@@ -343,7 +343,7 @@ const extOf = f => path.extname(f).slice(1).toLowerCase(), kindOf = f => Object.
 const OUT = new Set([...Object.keys(KIND).filter(k => k !== 'page').flatMap(k => Object.keys(KIND[k])), 'html', 'htm', 'avi', 'wmv', 'flv', 'docx', 'doc', 'odt', 'rtf', 'xlsx', 'xls', 'ods', 'csv', 'tsv', 'pptx', 'ppt', 'odp', 'txt', 'zip', '7z', 'rar', 'psd', 'ai', 'fig']);
 // giao diện chỉ đọc được file main.js vừa cấp mã; trang HTML đọc thêm được file cùng folder với nó
 const passes = new Map();
-function pass(full, dir) { const id = require('crypto').randomBytes(12).toString('hex'); passes.set(id, { full, dir: dir && path.dirname(full) }); if (passes.size > 60) passes.delete(passes.keys().next().value); return `nahfile://${id}/${encodeURIComponent(path.basename(full))}`; }
+function pass(full, dir) { const id = require('crypto').randomBytes(12).toString('hex'); passes.set(id, { full, dir: dir && path.dirname(full) }); if (passes.size > 400) passes.delete(passes.keys().next().value); return `nahfile://${id}/${encodeURIComponent(path.basename(full))}`; }
 protocol.registerSchemesAsPrivileged([{ scheme: 'nahfile', privileges: { standard: true, secure: true, stream: true } }]);
 async function serveFile(req) {
   const u = new URL(req.url), g = passes.get(u.hostname), no = c => new Response('', { status: c }); if (!g) return no(404);

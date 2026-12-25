@@ -125,6 +125,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Quay lại: rê chuột vào tin nhắn của bạn rồi bấm mũi tên cong. Khôi phục được code, hội thoại, hoặc tách thành phiên mới. File chỉ bị đổi bằng lệnh terminal thì không khôi phục được.
 - Đồng hồ ở ô nhập là hạn của prompt cache: nhắn tiếp trước khi hết thì nhanh và đỡ tốn usage hơn.
 - Đường dẫn file: bấm vào là xem ngay trong app. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Mũi tên trái phải để chuyển giữa các ảnh và video. Ctrl+bấm thì mở trong VS Code.
+- File Claude gửi cho bạn: ảnh và video hiện ngay trong hội thoại, bấm vào ảnh để phóng to; loại khác là nút bấm để xem.
 - Loại khác (Word, Excel, AVI...) có nút "Mở bằng app khác". File chạy được như .exe thì chỉ mở folder chứa nó.
 - Mã màu như `#00c471` hay `hsl(48 95% 54%)` có ô màu bên cạnh.
 - Link web: bấm vào thì hỏi mở trong Nah Center (thành một tab của project) hay bằng trình duyệt. Tích "Lần sau làm luôn, không hỏi" để nhớ lựa chọn; đổi lại ở nút `/`, mục "Khi bấm link". Chuột phải vào link thì luôn được chọn.
@@ -157,6 +158,7 @@ Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RA
 
 ## File hướng dẫn
 
+Project chưa có CLAUDE.md thì tab này có nút **Để Claude viết**: Claude xem qua project rồi viết file, bằng lệnh `/init` của Claude Code, trong một phiên riêng.
 Nút quyển sách trên mỗi project mở CLAUDE.md và các file hướng dẫn khác, chia theo lúc Claude đọc.
 Ô tìm phía trên mở được mọi file chữ trong project, hoặc tạo file .md mới. Lưu bằng Ctrl+S.
 
@@ -211,6 +213,7 @@ Nhấp đúp vào tab để đổi tên.
 ## Cập nhật
 
 App tự hỏi GitHub lúc mở và mỗi 30 phút. Có commit mới thì nó tải sẵn và hiện nút "Có bản mới, cập nhật" ở góc trái dưới. Bấm nút đó thì app tắt, thay file rồi tự mở lại; không bấm thì lần mở app kế tiếp cũng tự áp dụng. Phải cài thêm thư viện thì app hỏi trước, vì mất vài phút.
+App tắt thì Claude Code cũng dừng theo. Đang có phiên chạy dở mà bấm cập nhật thì app hỏi: đợi các phiên xong rồi tự cập nhật, hoặc cập nhật ngay.
 
 Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn tự quyết thì tắt ở Cài đặt, mục "Tự cập nhật từ GitHub", rồi khi nào cần thì tự `git pull`. Nếu bạn có sửa code trong folder nahcenter thì app không ghi đè.
 

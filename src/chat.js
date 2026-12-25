@@ -141,6 +141,8 @@ function toolView(p, tool, asking) {
     case 'ExitPlanMode': Object.assign(v, { verb: 'Kế hoạch', md: i.plan || '' }); break;
     case 'EnterPlanMode': v.verb = 'Chuyển sang lên kế hoạch'; break;
     case 'AskUserQuestion': Object.assign(v, { verb: 'Hỏi bạn', md: (i.questions || []).map(q => `**${q.question}**${tool.answers?.[q.question] ? '\n' + tool.answers[q.question] : ''}`).join('\n\n') }); break;
+    case 'SendUserFile': Object.assign(v, { verb: 'Gửi bạn', main: i.caption || '', sent: sentFiles(i) }); break;
+    case 'SendUserMessage': Object.assign(v, { verb: 'Nhắn bạn', md: i.message || '', sent: sentFiles(i) }); break;
     default: {
       const m = /^mcp__(.+?)__(.+)$/.exec(tool.name);
       if (m) v.verb = `${m[1].replace(/_/g, ' ')}: ${m[2].replace(/_/g, ' ')}`;
@@ -167,7 +169,25 @@ function toolBody(p, v, clip) {
   if (v.cmd == null && v.out) { const o = strip(v.out); if (o) { const ob = codeBox(o.split('\n').map(l => ({ h: esc(l) })), { clip: 5, wrap: true }); ob.classList.add('out'); parts.push(ob); } }
   if (v.todos) { const u = el('ul', 'todos'); for (const d of v.todos) u.append(el('li', d.status, d.content)); parts.push(u); }
   if (v.md) { const d = el('div', 'md small'); md(d, v.md); parts.push(d); }
+  if (v.sent?.length && v.out === undefined) parts.push(sentBox(p, v.sent));      // có v.out là gửi lỗi
   return parts;
+}
+// file Claude gửi cho bạn: ảnh và video hiện luôn, loại khác là nút bấm để xem
+const sentFiles = i => [i.files ?? i.attachments ?? []].flat().map(f => typeof f === 'string' ? f : f?.path || f?.file_path).filter(Boolean);
+function sentBox(p, files) {
+  const box = el('div', 'sent' + (files.length === 1 ? ' one' : ''));
+  for (const f of files) {
+    const name = f.split(/[\\/]/).pop(), chip = note => { const b = btn('file', name, e => openAt(p, f, 0, e), f); b.dataset.f = f; const s = el('span', 'sfile'); s.append(b, ...(note ? [el('span', 'dim', note)] : [])); return s; };
+    if (!MEDIA.test(f)) { box.append(chip()); continue; }
+    const hold = el('span', 'shold'); hold.title = name; box.append(hold);
+    nah.view(p.path, f).then(r => {
+      if (!r.url) return hold.replaceWith(chip('không còn file này'));
+      const m = el(r.kind === 'video' ? 'video' : 'img'); m.onerror = () => hold.replaceWith(chip());
+      if (r.kind === 'video') { m.controls = true; m.preload = 'metadata'; } else { m.alt = name; m.onclick = e => openAt(p, f, 0, e); }
+      m.src = r.url; hold.replaceChildren(m);
+    });
+  }
+  return box;
 }
 function drawTool(t, tool) {
   const p = byId(t.pid), v = toolView(p, tool); v.path = tool.input?.file_path || tool.input?.notebook_path;
@@ -279,7 +299,7 @@ function put(t, node) {
   t.col.insertBefore(node, t.busy); scroll(t); return node;
 }
 // Các bước đọc, tìm, chạy lệnh liền nhau được gộp thành một dòng khi đã xong. Sửa file thì luôn để riêng.
-const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite']);
+const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite', 'SendUserFile', 'SendUserMessage']);
 function fold(t) {
   const run = t.run || []; t.run = [];
   const tools = run.filter(x => t.col.contains(x.step)); if (tools.length < 2) return;
@@ -577,7 +597,7 @@ function toolStep(t, id, name, input) {
   if (!x) {
     if (LOUD.has(name)) fold(t);
     x = { id, name, input, step: step(t, 'tool') }; t.tools.set(id, x);
-    watch(t, x.step, { holder: x.step.lastChild, draw: () => drawTool(t, x), guess: () => LOUD.has(name) ? 190 : 120, busy: () => !x.result && !x.old, words: () => x.input.file_path ? `\`${x.input.file_path}\`` : '' });
+    watch(t, x.step, { holder: x.step.lastChild, draw: () => drawTool(t, x), guess: () => LOUD.has(name) ? 190 : 120, busy: () => !x.result && !x.old, words: () => [x.input.file_path, ...(name.startsWith('SendUser') ? sentFiles(x.input) : [])].filter(Boolean).map(f => `\`${f}\``).join(' ') });
     if (!LOUD.has(name)) (t.run ||= []).push(x);
   } else x.input = input;
   if (isAgent(name)) agentSeen(t, id, input, { old: t.quiet }); else if ((name === 'Bash' || name === 'PowerShell') && !t.quiet) cmdSeen(t, id, input, null);

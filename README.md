@@ -19,7 +19,7 @@ One window for the Claude Code sessions and terminals of all your projects, on W
 - **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open inside the app. Colour codes get a swatch.
 - **Picks up after a usage limit.** If a session stops halfway because the limit ran out, it continues by itself when the limit resets.
 - **Remote Control** on for every session, so you can follow along from claude.ai/code or the Claude app.
-- Also: rewind, permission modes, session history (including sessions started in VS Code), Windows notifications, an editor for instruction files, web tabs, RAM per project.
+- Also: rewind, permission modes, session history (including sessions started in VS Code), Windows notifications, an editor for instruction files (with a button that has Claude write CLAUDE.md for you), web tabs, RAM per project.
 
 ![The agent map: three agents running, one finished, one background command](docs/agents.png)
 
@@ -146,7 +146,7 @@ Rings in the left column: solid yellow needs you, spinning blue is running, gree
 
 ## Updates
 
-The app checks this repo when it starts and every 30 minutes. When `main` has a new commit, it downloads it and shows a button at the bottom left. The update is applied when you click that button or the next time you open the app. If an update needs new packages, it asks first.
+The app checks this repo when it starts and every 30 minutes. When `main` has a new commit, it downloads it and shows a button at the bottom left. The update is applied when you click that button or the next time you open the app. If an update needs new packages, it asks first. Closing the app also stops Claude Code, so if a session is still working when you click, you can choose to wait: the app updates by itself once every session has finished.
 
 This means that you run whatever is on `main`. To decide for yourself, turn off **Tự cập nhật từ GitHub** in **Cài đặt**, and update with `git pull` when you want to. If you have changed files in the folder, the app does not overwrite them.
 
