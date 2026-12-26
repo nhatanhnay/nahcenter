@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'thu-*']
-    paths: ['package.json', 'cai-dat/**', 'bin/**', 'src/toasts.js', '.github/workflows/cai-dat.yml']
+    paths: ['package.json', 'cai-dat/**', 'bin/**', 'src/toasts.js', 'src/codex*.js', '.github/workflows/cai-dat.yml']
 concurrency: { group: 'cai-dat-${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -32,6 +32,8 @@ jobs:
       # bản cài từ mã nguồn: tên trong Task Manager
       - run: npm ci --no-fund --no-audit
       - run: node cai-dat/thu-git.js
+      # phiên ChatGPT: Codex thật trên Windows, mô hình giả
+      - run: node cai-dat/thu-codex.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: anh, path: 'dist/anh/**' }

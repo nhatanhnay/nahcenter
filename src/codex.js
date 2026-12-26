@@ -8,7 +8,7 @@ const TAG = 'gpt-', sidOf = id => id && TAG + id, idOf = sid => String(sid || ''
 // bốn chế độ của app ứng với vùng an toàn và người duyệt của Codex
 const MODE = { default: { write: false }, acceptEdits: { write: true }, plan: { write: false, plan: true }, auto: { write: true, auto: true } };
 const READ = { type: 'readOnly', networkAccess: false }, WRITE = { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false };
-const QUIET = ['thread/started', 'thread/settings/updated', 'thread/readState/changed', 'turn/diff/updated', 'item/commandExecution/outputDelta', 'item/fileChange/outputDelta', 'item/reasoning/textDelta', 'rawResponseItem/completed', 'mcpServer/startupStatus/updated', 'skills/changed', 'remoteControl/status/changed', 'app/list/updated', 'deprecationNotice'];
+const QUIET = ['thread/started', 'thread/settings/updated', 'thread/readState/changed', 'turn/diff/updated', 'item/commandExecution/outputDelta', 'item/fileChange/outputDelta', 'item/reasoning/textDelta', 'rawResponseItem/completed', 'mcpServer/startupStatus/updated', 'skills/changed', 'remoteControl/status/changed', 'app/list/updated', 'deprecationNotice', 'guardianWarning'];      // guardianWarning: nhắc lại mỗi lần tự duyệt; bị chặn thì lý do đã nằm ngay ở bước đó
 const GO_PLAN = 'The user approved the plan. Implement it now.';
 
 module.exports = function codex({ send, env, version, data, onUsage, onIdle = () => {}, onStop = () => {} }) {
@@ -229,7 +229,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
       case 'thread/name/updated': if (!a && p.threadName) send('chat:title', c.id, c.title = p.threadName); return;
       case 'item/autoApprovalReview/completed': if (p.targetItemId && p.review?.status === 'denied') c.why.set(p.targetItemId, T`Bước tự duyệt đã chặn: ${p.review.rationale || ''}`); return;
       case 'error': if (p.willRetry && !a) emit(c, { type: 'system', subtype: 'api_retry' }); return;
-      case 'warning': case 'guardianWarning': return a ? undefined : emit(c, { type: 'system', subtype: 'informational', level: 'warning', content: p.message });
+      case 'warning': return a ? undefined : emit(c, { type: 'system', subtype: 'informational', level: 'warning', content: p.message });
       case 'model/rerouted': return a ? undefined : emit(c, { type: 'system', subtype: 'informational', level: 'notice', content: T`OpenAI vừa chuyển lượt này sang ${p.toModel || p.model || ''}.` });
       case 'turn/completed': return a ? over(c, a, p.turn) : ended(c, p.turn);
     }

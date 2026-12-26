@@ -132,6 +132,8 @@ Section "Uninstall"
   DeleteRegKey HKCU "Software\Classes\CLSID\{7C1E5B0A-3D52-4F0B-9B7E-2A6D4C81F3E9}"
   SetOutPath "$TEMP"
   !include "${XOA}"
+  RMDir /r "$LOCALAPPDATA\nahcenter\codex"      ; Codex app tải về cho phiên ChatGPT; đăng nhập và lịch sử nằm ở .codex nên không đụng tới
+  RMDir "$LOCALAPPDATA\nahcenter"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
 SectionEnd

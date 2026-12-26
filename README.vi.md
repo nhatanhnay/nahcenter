@@ -2,17 +2,18 @@
 
 [English](README.md)
 
-Một cửa sổ chứa phiên Claude Code và terminal của mọi project, trên Windows và trong WSL.
+Một cửa sổ chứa phiên Claude Code, phiên ChatGPT và terminal của mọi project, trên Windows và trong WSL.
 
 ![Bốn project ở cột trái, một phiên đang mở](docs/main.png)
 
-> **Dự án không chính thức.** Nah Center không do Anthropic làm, bảo trợ hay hỗ trợ. App chạy Claude Code nguyên bản qua [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), bằng tài khoản hoặc API key của chính bạn.
+> **Dự án không chính thức.** Nah Center không do Anthropic hay OpenAI làm, bảo trợ hay hỗ trợ. App chạy Claude Code nguyên bản qua [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), và chạy ChatGPT qua [Codex](https://github.com/openai/codex) nguyên bản của OpenAI, đều bằng tài khoản hoặc API key của chính bạn.
 
 ## Cần có
 
 - Windows 10 (1809 trở lên) hoặc Windows 11. Chưa hỗ trợ macOS và Linux.
 - Một trong hai: gói Claude có kèm Claude Code, hoặc API key lấy ở [Claude Console](https://platform.claude.com)
 - Có project trong WSL thì cần WSL và Claude Code cài bên trong nó
+- Muốn dùng phiên ChatGPT thì cần gói ChatGPT có kèm Codex, như Plus
 
 ## Cài
 
@@ -92,6 +93,14 @@ Ghi key vào file cài đặt của Claude Code. Trên Windows là `%USERPROFILE
 
 File đã có nội dung thì chỉ thêm phần `env` vào. **Cài đặt** sẽ ghi "Đang dùng API key". File này là chữ thường, ai mở cũng đọc được, nên đừng đưa vào repo. Remote Control và thanh usage cần tài khoản Claude nên không chạy với API key.
 
+### ChatGPT
+
+1. Bấm **+** trong project rồi chọn **Mở phiên ChatGPT**.
+2. Lần đầu, tab mời bạn tải Codex: khoảng 165 MB, bung ra khoảng 500 MB, lấy từ npm là nơi OpenAI phát hành. Windows và mỗi bản WSL có một bản riêng.
+3. Bấm **Đăng nhập ChatGPT** rồi làm tiếp trong trình duyệt. Đã dùng lệnh `codex` ở đó thì có sẵn đăng nhập rồi.
+
+Trình duyệt không quay lại được app thì chọn **Dùng mã thay thế**. Tài khoản ChatGPT cũng riêng cho Windows và từng bản WSL.
+
 ### Đổi tài khoản
 
 Cũng ở **Cài đặt**, **Đổi tài khoản…** Đổi xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên. Trình duyệt đang ở tài khoản nào thì đăng nhập bằng tài khoản đó, nên đổi ở claude.ai trước. Lệnh `claude` và extension VS Code ở cùng nơi cũng đổi theo, vì dùng chung đăng nhập.
@@ -100,6 +109,7 @@ Cũng ở **Cài đặt**, **Đổi tài khoản…** Đổi xong thì các phi�
 
 - Mật khẩu và token không đi qua Nah Center. Claude Code tự đăng nhập, trong terminal của nó và trình duyệt của bạn, rồi tự giữ thông tin đăng nhập.
 - Mỗi người dùng tài khoản hoặc key của mình. Việc bạn dùng Claude theo điều khoản của Anthropic, không theo giấy phép của dự án này.
+- ChatGPT cũng vậy: Codex tự đăng nhập và tự giữ thông tin trong `.codex` ở folder home, việc bạn dùng theo điều khoản của OpenAI.
 - [Trang pháp lý của Anthropic](https://code.claude.com/docs/en/legal-and-compliance) yêu cầu người làm sản phẩm trên Agent SDK dùng API key. Muốn làm sản phẩm hay dịch vụ từ mã nguồn này thì đọc trang đó trước. Chưa chắc có nên dùng gói Claude với Nah Center không thì dùng API key.
 
 ## Dùng
@@ -125,6 +135,16 @@ mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
 
 Project trong WSL có nhãn **WSL**. Claude Code chạy bên trong WSL, dùng đúng đăng nhập, cài đặt, CLAUDE.md và lịch sử ở đó.
 Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi bản nằm trong extension Claude Code của VS Code; có nhiều bản thì dùng bản mới nhất.
+
+## Phiên ChatGPT
+
+- Nút **+** có cả hai bên, chọn model nào là mở tab của bên đó. Tab ChatGPT có nhãn **GPT**.
+- Khung chat, lịch sử, tìm kiếm, bảng Hoạt động, giải phóng RAM, chạy tiếp khi tắt app và khi hết limit đều giống phiên Claude. Đứng ở tab nào thì góc trái dưới hiện limit của bên đó.
+- Codex canh bằng một vùng an toàn chứ không hỏi từng lệnh. Hỏi trước: đọc thoải mái, sửa thì hỏi. Tự sửa file: làm trong project, muốn ra ngoài hay dùng mạng thì hỏi. Auto: như Tự sửa file, model khác xét duyệt thay bạn.
+- Đổi model, effort hay chế độ lúc đang chạy thì có hiệu lực từ lượt sau.
+- Không có Remote Control và Ultracode vì đó là của Claude. Quay lại thì chỉ quay được hội thoại, không quay được code, vì Codex không giữ bản cũ của file.
+- Project có CLAUDE.md mà không có AGENTS.md thì phiên ChatGPT cũng đọc CLAUDE.md.
+- Gõ `/review` để nhờ xem lại thay đổi chưa commit, `$tên` để gọi skill của Codex.
 
 ## Phiên Claude
 
@@ -265,7 +285,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 ## Dữ liệu nào rời khỏi máy
 
-- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu.
+- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT thì gửi lên OpenAI qua Codex.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
 - Bản thân Nah Center chỉ gọi tới GitHub để cập nhật và npm để tải thư viện, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 
@@ -280,7 +300,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 | Project WSL không tìm thấy Claude Code | Cài trong WSL bằng lệnh ở trên, rồi mở phiên mới. |
 | Biểu tượng Remote Control màu vàng | Chưa kết nối được, hoặc phiên đang dùng API key. Phần còn lại của phiên vẫn chạy. |
 
-Gỡ Nah Center: cài bằng file cài đặt thì vào **Settings**, **Apps** của Windows. Cài từ mã nguồn thì đóng app, chạy `npm rm -g nahcenter`, rồi xóa folder nahcenter, `%APPDATA%\nahcenter` và lối tắt "Nah Center" trong Start Menu. Phiên và cài đặt của Claude Code nằm trong `.claude`, không bị đụng tới.
+Gỡ Nah Center: cài bằng file cài đặt thì vào **Settings**, **Apps** của Windows. Cài từ mã nguồn thì đóng app, chạy `npm rm -g nahcenter`, rồi xóa folder nahcenter, `%APPDATA%\nahcenter`, `%LOCALAPPDATA%\nahcenter` và lối tắt "Nah Center" trong Start Menu. Phiên và cài đặt của Claude Code nằm trong `.claude`, không bị đụng tới.
 
 ## Tình trạng
 
@@ -290,6 +310,6 @@ Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cầ
 
 ## Giấy phép
 
-[MIT](LICENSE), áp dụng cho mã nguồn trong repo này. Claude Code và Claude Agent SDK được cài từ npm và theo điều khoản riêng của Anthropic.
+[MIT](LICENSE), áp dụng cho mã nguồn trong repo này. Claude Code và Claude Agent SDK được cài từ npm và theo điều khoản riêng của Anthropic. Codex được tải từ npm khi bạn dùng ChatGPT lần đầu, theo [Apache License 2.0](https://github.com/openai/codex/blob/main/LICENSE).
 
 Icon trong `src/icons.js` lấy từ [It's Hover](https://www.itshover.com) và sửa lại cho hợp app, theo [Apache License 2.0](src/icons-LICENSE.txt). Icon loại file trong `src/filetypes` lấy từ [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme), theo [MIT License](src/filetypes/LICENSE.txt).
