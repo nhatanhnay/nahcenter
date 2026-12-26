@@ -1,4 +1,4 @@
-// Tiến trình nền giữ các phiên Claude và ChatGPT. App nối vào đây qua một đường ống riêng trên máy; app tắt, cập nhật hay lỗi thì phiên đang dở vẫn chạy.
+// Tiến trình nền giữ các phiên Claude, ChatGPT và Gemini. App nối vào đây qua một đường ống riêng trên máy; app tắt, cập nhật hay lỗi thì phiên đang dở vẫn chạy.
 // Chạy bằng chính file của app ở chế độ Node, nên không cần cài thêm gì. Không còn app nào nối vào và không còn phiên nào chạy thì tự thoát.
 // Cách nói chuyện: mỗi dòng một JSON. App gửi { n, call, args }, ở đây trả { n, ok } hoặc { n, no }, và tự gửi { ev, args } khi có gì mới.
 const { T } = require('./i18n');
@@ -33,7 +33,7 @@ const server = net.createServer(sock => {
   let me = false;
   sock.on('error', () => {});
   lines(sock, async m => {
-    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, gpt: true }) + '\n'); }
+    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, ais: ['gpt', 'gem'] }) + '\n'); }
     const f = own[m.call] || (sock === app && eng.calls[m.call]), back = o => { if (!sock.destroyed) sock.write(JSON.stringify({ n: m.n, ...o }) + '\n'); };
     if (!f) return back({ no: T('Không có lệnh này.') });
     try { back({ ok: await f(...(m.args || [])) ?? null }); } catch (e) { back({ no: e.message }); }

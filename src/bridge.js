@@ -14,7 +14,7 @@ module.exports = function bridge({ data, env, version, onEvent, onUsage }) {
       const c = { pid: h.pid, sock, call: (call, args = []) => new Promise((yes, no) => { if (sock.destroyed) return no(new Error(T('mất nối'))); wait.set(++n, { yes, no }); sock.write(JSON.stringify({ n, call, args }) + '\n'); }) };
       sock.on('connect', () => sock.write(JSON.stringify({ token: h.token, peek, lang: T.lang() }) + '\n')); sock.on('error', () => {});
       host.lines(sock, m => {
-        if (m.hi) { up = true; clearTimeout(t); c.proto = m.proto; c.gpt = !!m.gpt; return ok(c); }
+        if (m.hi) { up = true; clearTimeout(t); c.proto = m.proto; c.ais = m.ais || []; return ok(c); }
         if (m.ev) return event(m.ev, ...m.args);
         const w = wait.get(m.n); if (!w) return; wait.delete(m.n); 'no' in m ? w.no(new Error(m.no)) : w.yes(m.ok);
       });
@@ -53,8 +53,9 @@ module.exports = function bridge({ data, env, version, onEvent, onUsage }) {
   async function call(name, args) {
     if (name === 'chat:stop') { mine.delete(args[0]); if (!conn && !local) return; }
     if (name === 'chat:start') { if (args[0].resume && await inOld(args[0].resume)) return { error: T('Phiên này đang chạy nốt bằng bản Nah Center trước. Đợi nó xong rồi bấm Thử lại.'), old: true }; mine.add(args[0].id); }
-    // tiến trình nền của bản trước còn giữ phiên đang dở: nó chưa biết ChatGPT, đợi nó xong
-    if ((name.startsWith('gpt:') || /^gpt-/.test(args[0]?.resume || args[0]) || args[0]?.ai === 'gpt') && !(await get()).local && !conn?.gpt) { const error = T('Vài phiên đang chạy nốt bằng bản Nah Center trước. Đợi xong, tắt app mở lại là dùng được ChatGPT.'); return name === 'chat:history' ? { error, messages: [] } : name === 'chat:pics' ? [] : { error, old: true }; }
+    // tiến trình nền của bản trước còn giữ phiên đang dở: nó chưa biết ChatGPT hay Gemini, đợi nó xong
+    const kin = /^(gpt|gem):/.exec(name)?.[1] || /^(gpt|gem)-/.exec(String(args[0]?.resume || args[0] || ''))?.[1] || args[0]?.ai;
+    if (kin && !(await get()).local && !conn?.ais.includes(kin)) { const error = T`Vài phiên đang chạy nốt bằng bản Nah Center trước. Đợi xong, tắt app mở lại là dùng được ${{ gpt: 'ChatGPT', gem: 'Gemini' }[kin]}.`; return name === 'chat:history' ? { error, messages: [] } : name === 'chat:pics' ? [] : { error, old: true }; }
     try { return await (await get()).call(name, args); }
     catch (e) { if (/^chat:(start|send)$/.test(name)) return name === 'chat:send' ? false : { error: e.message }; return name === 'chat:history' ? { error: e.message, messages: [] } : /^chat:(sessions|pics|mcp)$/.test(name) ? [] : { error: e.message }; }
   }

@@ -4,7 +4,7 @@
 // chỉ chạy tiếp tối đa 3 lần liền; bạn nhắn tin thì đếm lại từ đầu.
 let autoGo = true;
 const LIMITS = { five_hour: T('5 giờ'), seven_day: T('tuần'), seven_day_opus: T('tuần của Opus'), seven_day_sonnet: T('tuần của Sonnet') }, MAX_GO = 3;
-const GO = "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.", GO_GPT = GO.replace('claude.ai ', '');
+const GO = "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.", GO_KIN = GO.replace('claude.ai ', '');
 const hm = ms => { const d = new Date(ms), at = d.toLocaleTimeString(LOC.time, { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === new Date().toDateString() ? at : `${at} ${[T('Chủ nhật'), T('thứ Hai'), T('thứ Ba'), T('thứ Tư'), T('thứ Năm'), T('thứ Sáu'), T('thứ Bảy')][d.getDay()]}`; };
 const isLimit = s => /^You've (hit|reached) your .*limit/i.test(s || '');
 
@@ -32,7 +32,7 @@ async function goOn(t) {
   const h = t.hold; if (!h || t.working) return; dropHold(t); t.goes = h.n + 1;
   await openChat(t); if (!await start_(t)) return;
   note(t, T`Limit đã có lại, ${who(t)} chạy tiếp.`); const uuid = crypto.randomUUID(); t.sent.add(uuid); setWorking(t, true, T('Đang nghĩ'));
-  if (!await nah.chatSend(t.id, { uuid, text: isGpt(t) ? GO_GPT : GO, auto: true })) { setWorking(t, false); note(t, T('Chưa chạy tiếp được. Nhắn một tin để tiếp tục.'), 'bad'); }
+  if (!await nah.chatSend(t.id, { uuid, text: kin(t) ? GO_KIN : GO, auto: true })) { setWorking(t, false); note(t, T('Chưa chạy tiếp được. Nhắn một tin để tiếp tục.'), 'bad'); }
 }
 // máy ngủ dậy thì nhịp kế tiếp sẽ thấy đã qua giờ
 setInterval(() => { for (const t of terms.values()) if (t.hold?.on && !t.working && Date.now() >= t.hold.at + t.hold.wait) goOn(t); }, 5000);

@@ -1,4 +1,4 @@
-// Phần của phiên nằm trong app: chuyển lệnh sang nơi chạy Claude và ChatGPT (engines.js, thường ở tiến trình nền), đo RAM, tìm và đính kèm file.
+// Phần của phiên nằm trong app: chuyển lệnh sang nơi chạy Claude, ChatGPT và Gemini (engines.js, thường ở tiến trình nền), đo RAM, tìm và đính kèm file.
 const { T } = require('./i18n');
 const { app, ipcMain, dialog, net, shell } = require('electron'), os = require('os');
 const path = require('path');
@@ -12,7 +12,7 @@ const IMG = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', 
 
 module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTerms }) {
   const accounts = require('./accounts')({ bundledCli, env });
-  const bridge = require('./bridge')({ data: app.getPath('userData'), env, version: app.getVersion(), onEvent: (ev, ...a) => ev === 'gpt:open' ? /^https?:\/\//i.test(a[0]) && shell.openExternal(a[0]) : send(ev, ...a), onUsage });
+  const bridge = require('./bridge')({ data: app.getPath('userData'), env, version: app.getVersion(), onEvent: (ev, ...a) => ev === 'open:url' ? /^https?:\/\//i.test(a[0]) && shell.openExternal(a[0]) : send(ev, ...a), onUsage });
   // bản cài sẵn mà chưa có Claude Code (lúc cài bị mất mạng, hoặc vừa cập nhật): tải từ npm rồi mới mở phiên
   const ROOT = path.join(__dirname, '..'), packed = require('../bin/update').packed(ROOT); let ready = !packed, fetching = null;
   async function libs() {
@@ -24,13 +24,14 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTer
       if (c === 'start') { const error = await libs(); if (error) return { error }; } else if (!require('../bin/libs').missing(ROOT).length) ready = true; else return c === 'history' ? { messages: [] } : c === 'send' ? false : /^(sessions|pics|mcp)$/.test(c) ? [] : {};
     } return bridge.call('chat:' + c, a); });
   ipcMain.on('chat:stop', (_, id) => bridge.call('chat:stop', [id]));
-  // ChatGPT: hỏi tình trạng, đăng nhập, tải Codex về lần đầu
-  for (const c of ['status', 'login', 'cancel', 'logout']) ipcMain.handle('gpt:' + c, (_, ...a) => bridge.call('gpt:' + c, a));
-  const codex = require('./codex-bin')(app.getPath('userData')), getting = new Map();
-  ipcMain.handle('gpt:get', (_, place) => {
-    if (!getting.has(place)) getting.set(place, codex.get(place, { fetch: net.fetch, say: pct => send('gpt:got', place, pct) }).then(() => ({}), e => ({ error: T`Chưa tải được Codex (${e.message}).` })).finally(() => getting.delete(place)));
-    return getting.get(place);
+  // ChatGPT và Gemini: hỏi tình trạng, đăng nhập, tải chương trình của họ về lần đầu
+  for (const k of ['gpt', 'gem']) for (const c of ['status', 'login', 'code', 'cancel', 'logout']) ipcMain.handle(`${k}:${c}`, (_, ...a) => bridge.call(`${k}:${c}`, a));
+  const agy = require('./agy-bin')(), BIN = { gpt: [require('./codex-bin')(app.getPath('userData')), 'Codex'], gem: [agy, 'Antigravity CLI'] }, getting = new Map();
+  ipcMain.handle('ai:get', (_, ai, place, how) => {
+    const k = `${ai} ${place}`, [bin, name] = BIN[ai]; if (!getting.has(k)) getting.set(k, bin[how === 'update' ? 'update' : 'get'](place, { fetch: net.fetch, say: pct => send('ai:got', ai, place, pct) }).then(() => ({}), e => ({ error: how === 'update' ? T`Chưa cập nhật được ${name} (${e.message}).` : T`Chưa tải được ${name} (${e.message}).` })).finally(() => getting.delete(k)));
+    return getting.get(k);
   });
+  ipcMain.handle('ai:size', async (_, place) => { try { return await agy.latest(place, net.fetch); } catch { return null; } });
   ipcMain.handle('save-text', async (_, cwd, name, text) => {
     const r = await dialog.showSaveDialog(getWin(), { title: T('Lưu hội thoại'), defaultPath: path.join(cwd, name), filters: [{ name: 'Markdown', extensions: ['md', 'txt'] }] });
     if (r.canceled || !r.filePath) return ''; await fs.promises.writeFile(r.filePath, text); return path.basename(r.filePath);

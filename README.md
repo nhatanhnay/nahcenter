@@ -2,18 +2,18 @@
 
 [Tiếng Việt](README.vi.md)
 
-One window for the Claude Code sessions, ChatGPT sessions and terminals of all your projects, on Windows and inside WSL.
+One window for the Claude Code, ChatGPT and Gemini sessions and the terminals of all your projects, on Windows and inside WSL.
 
 ![Four projects in the left column, one session open](docs/main-en.png)
 
-> **Unofficial project.** Nah Center is not made, endorsed or supported by Anthropic or OpenAI. It runs Claude Code, unmodified, through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), and ChatGPT through OpenAI's own [Codex](https://github.com/openai/codex), also unmodified. You use your own accounts or API keys.
+> **Unofficial project.** Nah Center is not made, endorsed or supported by Anthropic, OpenAI or Google. It runs Claude Code, unmodified, through the [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), ChatGPT through OpenAI's own [Codex](https://github.com/openai/codex), and Gemini through Google's own [Antigravity CLI](https://antigravity.google/docs/cli/acp/), all unmodified. You use your own accounts or API keys.
 >
 > The interface comes in English and Vietnamese. It follows your Windows language and can be changed in **Settings**.
 
 ## What it does
 
 - **Many projects, one pane.** Projects sit in the left column with a ring that shows which one is running, finished or waiting for you. Only one session or terminal is on screen at a time.
-- **ChatGPT next to Claude.** Click **+** and pick either one for a new tab. ChatGPT runs on the ChatGPT plan you already have, in the same chat view, with the same history, permission prompts, activity panel and usage bars. Claude can also hand work to a ChatGPT session and read the answer.
+- **ChatGPT and Gemini next to Claude.** Click **+** and pick one for a new tab. They run on the ChatGPT and Google AI plans you already have, in the same chat view, with the same history, permission prompts, activity panel and usage bars. Claude can also hand work to a ChatGPT or Gemini session and read the answer.
 - **Windows and WSL side by side.** A WSL project runs Claude Code inside WSL, with the sign-in, settings, CLAUDE.md and history that live there.
 - **Activity panel.** RAM and CPU of the session, a map of its agents (what each one is doing, for how long, and what its commands use) and the files Claude made. Stop a single agent without stopping the rest.
 - **Machine at a glance.** CPU, disk and GPU charts (GPU needs an NVIDIA driver), the app's RAM, and RAM, swap and `/tmp` of WSL while a WSL project is running.
@@ -33,6 +33,7 @@ One window for the Claude Code sessions, ChatGPT sessions and terminals of all y
 - One of: a Claude plan that includes Claude Code, or an API key from the [Claude Console](https://platform.claude.com)
 - For WSL projects: WSL with Claude Code installed in it
 - For ChatGPT sessions: a ChatGPT plan that includes Codex, such as Plus
+- For Gemini sessions: a Google account that Antigravity accepts, for example one with Google AI Pro
 
 ## Install
 
@@ -120,6 +121,14 @@ If the file already has content, add the `env` part to it. **Settings** then sho
 
 If the browser can't get back to the app, choose **Use a code instead**. ChatGPT accounts also have one sign-in for Windows and one for each WSL distro.
 
+### Gemini
+
+1. Click **+** in a project and choose **Open a Gemini session**.
+2. If the machine has no Antigravity CLI yet, the tab offers to download it. It comes from Google's own release storage, is checked against Google's checksum, and goes where Google's installer puts it, so `agy` in a terminal is the same program. Windows and each WSL distro get their own copy.
+3. Click **Sign in to Google** and finish in your browser. In WSL, copy the code from the last page into the tab. If you already use `agy` there, you are already signed in.
+
+With a personal account, Google may use what you send to improve its models by default. To turn that off, run `agy` in a terminal, type `/config` and switch off **Enable Telemetry**.
+
 ### Changing accounts
 
 Use **Settings** → **Switch account…** again. Open sessions reconnect with the new account and keep their conversation. The browser signs in with whichever account it is currently on, so switch accounts at claude.ai first. The change also applies to `claude` and the VS Code extension in the same place, because they share the sign-in.
@@ -129,6 +138,7 @@ Use **Settings** → **Switch account…** again. Open sessions reconnect with t
 - Your password and tokens never pass through Nah Center. Claude Code does the signing in, in its own terminal and your browser, and keeps the credentials itself.
 - Use your own account or key, one per person. Your use falls under Anthropic's terms, not under this project's licence.
 - The same goes for ChatGPT: Codex does the signing in and keeps the credentials, in `.codex` in your home folder, and your use falls under OpenAI's terms.
+- And for Gemini: `agy` does the signing in and keeps the credentials. Section 6 of [Google's Antigravity terms](https://antigravity.google/terms) allows another interface to run the unmodified program through ACP, which is what Nah Center does, and forbids other software from using its sign-in tokens, which Nah Center never reads.
 - Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance) asks developers who build products on the Agent SDK to use API keys. If you want to build a product or service from this code, read that page first. If you are unsure about using a subscription with Nah Center, use an API key.
 
 ## Using it
@@ -148,9 +158,9 @@ To use `nah .` from inside WSL, open WSL in the nahcenter folder (`/mnt/c/...`) 
 mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
 ```
 
-**Let Claude hand work to ChatGPT.** Ask for it in a Claude session, for example "have ChatGPT write the tests for this file" or "ask that ChatGPT session to review your change". Claude opens a ChatGPT tab next to its own, or writes to one that is already there, then gets the answer and carries on. It can also hand out several tasks and get the answers later. ChatGPT works in the same folder but does not see your conversation with Claude, only what Claude writes to it. It never gets more permission than Claude has at that moment or than its own tab allows, and it asks you in its own tab. Stopping Claude while it waits stops that task too. Claude only has this once Codex has been downloaded.
+**Let Claude hand work to ChatGPT or Gemini.** Ask for it in a Claude session, for example "have ChatGPT write the tests for this file" or "ask that Gemini session to review your change". Claude opens a tab for it next to its own, or writes to one that is already there, then gets the answer and carries on. It can also hand out several tasks and get the answers later. The other side works in the same folder but does not see your conversation with Claude, only what Claude writes to it. It never gets more permission than Claude has at that moment or than its own tab allows, and it asks you in its own tab. Stopping Claude while it waits stops that task too. Claude only has this once Codex or Antigravity CLI is on the machine.
 
-ChatGPT sessions have no Remote Control or Ultracode, those are Claude features. Rewinding a ChatGPT session goes back in the conversation but not in the code, because Codex keeps no old copies of files. A project that has a CLAUDE.md but no AGENTS.md uses the CLAUDE.md for both.
+ChatGPT and Gemini sessions have no Remote Control or Ultracode, those are Claude features. Rewinding one goes back in the conversation but not in the code, because Codex and Antigravity CLI keep no old copies of files. ChatGPT reads AGENTS.md, or CLAUDE.md if there is no AGENTS.md. Gemini reads GEMINI.md and AGENTS.md. Auto mode in a Gemini session needs the sandbox of your operating system; where that is missing, the session asks first instead.
 
 New sessions start in Auto mode, as in Claude Code, where another model reviews most steps for you. If you would rather approve each step, choose **Ask first** under "New sessions start in" in **Settings**.
 
@@ -198,7 +208,7 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 
 ## What leaves your machine
 
-- Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex, and so does anything Claude hands to ChatGPT.
+- Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex and Gemini sessions go to Google through Antigravity CLI, and so does anything Claude hands to them.
 - Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Settings**.
 - Nah Center itself contacts only GitHub, for updates, and npm, to download libraries, plus whatever pages you open in its web tabs. It has no analytics and no server.
 
@@ -219,10 +229,10 @@ To remove Nah Center: if you used the installer, go to Windows **Settings** → 
 
 A personal project, built for one person's daily work and shared as it is. Most checks run on Linux with a simulated WSL, and each installer is tried on a real Windows machine before release, but without WSL or a GPU. Problems are still possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
 
-Pull requests are welcome. The code is plain JavaScript without a build step: `src/main.js` is the Electron main process, `src/engine.js` talks to the Agent SDK and `src/codex.js` to Codex, both usually in the background process (`src/host.js`), `src/wsl.js` handles WSL, and the other files in `src/` are the interface.
+Pull requests are welcome. The code is plain JavaScript without a build step: `src/main.js` is the Electron main process, `src/engine.js` talks to the Agent SDK, `src/codex.js` to Codex and `src/agy.js` to Antigravity CLI, all usually in the background process (`src/host.js`), `src/wsl.js` handles WSL, and the other files in `src/` are the interface.
 
 ## Licence
 
-[MIT](LICENSE). It covers the code in this repo. Claude Code and the Claude Agent SDK are installed from npm and stay under Anthropic's own terms. Codex is downloaded from npm the first time you use ChatGPT and is under the [Apache License 2.0](https://github.com/openai/codex/blob/main/LICENSE).
+[MIT](LICENSE). It covers the code in this repo. Claude Code and the Claude Agent SDK are installed from npm and stay under Anthropic's own terms. Codex is downloaded from npm the first time you use ChatGPT and is under the [Apache License 2.0](https://github.com/openai/codex/blob/main/LICENSE). Antigravity CLI is downloaded from Google the first time you use Gemini and stays under Google's own terms.
 
 The icons in `src/icons.js` are adapted from [It's Hover](https://www.itshover.com), under the [Apache License 2.0](src/icons-LICENSE.txt). File type icons in `src/filetypes` come from [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme), under the [MIT License](src/filetypes/LICENSE.txt).

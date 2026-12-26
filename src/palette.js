@@ -4,7 +4,7 @@ let styles = [], flags = { switchModelsOnFlag: true }, marks = {};
 
 // ================= bảng lệnh =================
 function sections(t) {
-  const p = byId(t.pid), g = isGpt(t), row = g ? null : modelRow(t.model), levels = levelsOf(t);
+  const p = byId(t.pid), g = kin(t), row = g ? null : modelRow(t.model), levels = levelsOf(t);
   const level = t.effort || t.effortNow, say = c => () => submit(t, c), conf = f => () => openDocs(p, f);
   return [
     [T('Ngữ cảnh'), [
@@ -28,7 +28,7 @@ function sections(t) {
       SWITCH.go,
     ]],
     [T('Tùy chỉnh'), [
-      { label: T('File hướng dẫn'), sub: g ? 'AGENTS.md, CLAUDE.md' : 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
+      { label: T('File hướng dẫn'), sub: g ? g.docs : 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
       ...(g ? [] : [{ label: T('Kết nối MCP'), find: 'mcp server', act: () => mcpMenu(t) },
       { label: T('Kiểu trả lời'), value: t.style && t.style !== 'default' ? t.style : '', find: 'output style', act: () => styleMenu(t) },
       { label: T('Quyền và hook của project'), sub: '.claude/settings.local.json', find: 'permissions hooks settings', act: conf('.claude/settings.local.json') }]),
@@ -38,11 +38,11 @@ function sections(t) {
       SWITCH.notify,
       { label: T('Hoạt động'), sub: 'Ctrl+Shift+A', find: 'agent ram cpu card gpu tasks output file hoat dong', act: () => t.map || toggleMap(t) },
     ]],
-    [T('Tài khoản'), g ? [{ label: T('Đổi tài khoản ChatGPT'), sub: T`Cho mọi project ${inPlace(p)}`, value: gptAcctOf(p).email || (gptAcctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => gptLogin(p) }] : [
+    [T('Tài khoản'), g ? [{ label: T`Đổi tài khoản ${g.own}`, sub: T`Cho mọi project ${inPlace(p)}`, value: kinAcct(g, p).email || (kinAcct(g, p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => kinLogin(g, p) }] : [
       { label: T('Usage chi tiết'), find: 'usage cost', act: say('/usage') },
       { label: T('Đổi tài khoản'), sub: T`Cho mọi project ${inPlace(p)}`, value: acctOf(p).email || (acctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => login(p) },
     ]],
-    [T('Lệnh'), (g ? gptCommands : commands).map(c => ({ label: (c.skill ? '$' : '/') + c.name, sub: c.description, find: '', cmd: c }))],
+    [T('Lệnh'), (g ? g.commands : commands).map(c => ({ label: (c.skill ? '$' : '/') + c.name, sub: c.description, find: '', cmd: c }))],
   ];
 }
 const plainVi = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -123,7 +123,7 @@ async function rewindMenu(t, uuid, anchor) {
     [T('Quay lại hội thoại'), () => forkAt(t, uuid, true), T('Giữ nguyên code')],
     ...(n ? [[T('Khôi phục cả hai'), async () => { if (await rewindCode(t, uuid, d)) forkAt(t, uuid, true); }, T('Code và hội thoại')]] : []),
     [T('Tách thành phiên mới từ đây'), () => forkAt(t, uuid, false), T('Phiên này giữ nguyên')],
-    ...(n ? [] : [null, { title: '', sub: isGpt(t) ? T('Codex không giữ bản cũ của file nên chỉ quay lại được hội thoại.') : T('Không có thay đổi file nào để khôi phục từ điểm này.') }]),
+    ...(n ? [] : [null, { title: '', sub: kin(t) ? T`${kin(t).cli} không giữ bản cũ của file nên chỉ quay lại được hội thoại.` : T('Không có thay đổi file nào để khôi phục từ điểm này.') }]),
   ]);
 }
 async function rewindCode(t, uuid, d) {

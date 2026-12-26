@@ -2,11 +2,11 @@
 
 [English](README.md)
 
-Một cửa sổ chứa phiên Claude Code, phiên ChatGPT và terminal của mọi project, trên Windows và trong WSL.
+Một cửa sổ chứa phiên Claude Code, ChatGPT, Gemini và terminal của mọi project, trên Windows và trong WSL.
 
 ![Bốn project ở cột trái, một phiên đang mở](docs/main.png)
 
-> **Dự án không chính thức.** Nah Center không do Anthropic hay OpenAI làm, bảo trợ hay hỗ trợ. App chạy Claude Code nguyên bản qua [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), và chạy ChatGPT qua [Codex](https://github.com/openai/codex) nguyên bản của OpenAI, đều bằng tài khoản hoặc API key của chính bạn.
+> **Dự án không chính thức.** Nah Center không do Anthropic, OpenAI hay Google làm, bảo trợ hay hỗ trợ. App chạy Claude Code nguyên bản qua [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), chạy ChatGPT qua [Codex](https://github.com/openai/codex) nguyên bản của OpenAI, và chạy Gemini qua [Antigravity CLI](https://antigravity.google/docs/cli/acp/) nguyên bản của Google, đều bằng tài khoản hoặc API key của chính bạn.
 
 ## Cần có
 
@@ -14,6 +14,7 @@ Một cửa sổ chứa phiên Claude Code, phiên ChatGPT và terminal của m�
 - Một trong hai: gói Claude có kèm Claude Code, hoặc API key lấy ở [Claude Console](https://platform.claude.com)
 - Có project trong WSL thì cần WSL và Claude Code cài bên trong nó
 - Muốn dùng phiên ChatGPT thì cần gói ChatGPT có kèm Codex, như Plus
+- Muốn dùng phiên Gemini thì cần tài khoản Google dùng được Antigravity, ví dụ có gói Google AI Pro
 
 ## Cài
 
@@ -101,6 +102,14 @@ File đã có nội dung thì chỉ thêm phần `env` vào. **Cài đặt** s�
 
 Trình duyệt không quay lại được app thì chọn **Dùng mã thay thế**. Tài khoản ChatGPT cũng riêng cho Windows và từng bản WSL.
 
+### Gemini
+
+1. Bấm **+** trong project rồi chọn **Mở phiên Gemini**.
+2. Máy chưa có Antigravity CLI thì tab mời bạn tải. File lấy từ kho phát hành của chính Google, so mã kiểm tra của Google, rồi đặt đúng chỗ bộ cài của họ vẫn đặt, nên lệnh `agy` trong terminal và phiên trong app là một. Windows và mỗi bản WSL có một bản riêng.
+3. Bấm **Đăng nhập Google** rồi làm tiếp trong trình duyệt. Ở WSL thì chép mã ở trang cuối dán vào tab. Đã dùng lệnh `agy` ở đó thì có sẵn đăng nhập rồi.
+
+Với tài khoản cá nhân, Google mặc định được dùng những gì bạn gửi để cải thiện model. Muốn tắt thì mở `agy` trong terminal, gõ `/config` rồi tắt **Enable Telemetry**.
+
 ### Đổi tài khoản
 
 Cũng ở **Cài đặt**, **Đổi tài khoản…** Đổi xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên. Trình duyệt đang ở tài khoản nào thì đăng nhập bằng tài khoản đó, nên đổi ở claude.ai trước. Lệnh `claude` và extension VS Code ở cùng nơi cũng đổi theo, vì dùng chung đăng nhập.
@@ -110,6 +119,7 @@ Cũng ở **Cài đặt**, **Đổi tài khoản…** Đổi xong thì các phi�
 - Mật khẩu và token không đi qua Nah Center. Claude Code tự đăng nhập, trong terminal của nó và trình duyệt của bạn, rồi tự giữ thông tin đăng nhập.
 - Mỗi người dùng tài khoản hoặc key của mình. Việc bạn dùng Claude theo điều khoản của Anthropic, không theo giấy phép của dự án này.
 - ChatGPT cũng vậy: Codex tự đăng nhập và tự giữ thông tin trong `.codex` ở folder home, việc bạn dùng theo điều khoản của OpenAI.
+- Gemini cũng vậy: lệnh `agy` tự đăng nhập và tự giữ thông tin. Mục 6 trong [điều khoản Antigravity của Google](https://antigravity.google/terms) cho một giao diện khác chạy chương trình nguyên bản qua ACP, đúng cách Nah Center làm, và cấm phần mềm khác dùng mã đăng nhập của nó. Nah Center không bao giờ đọc mã đó.
 - [Trang pháp lý của Anthropic](https://code.claude.com/docs/en/legal-and-compliance) yêu cầu người làm sản phẩm trên Agent SDK dùng API key. Muốn làm sản phẩm hay dịch vụ từ mã nguồn này thì đọc trang đó trước. Chưa chắc có nên dùng gói Claude với Nah Center không thì dùng API key.
 
 ## Dùng
@@ -146,15 +156,21 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Project có CLAUDE.md mà không có AGENTS.md thì phiên ChatGPT cũng đọc CLAUDE.md.
 - Gõ `/review` để nhờ xem lại thay đổi chưa commit, `$tên` để gọi skill của Codex.
 
-### Claude giao việc cho ChatGPT
+## Phiên Gemini
 
-Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này" hay "nhờ phiên ChatGPT kia xem lại đoạn vừa sửa".
+- Dùng như phiên ChatGPT, tab có nhãn **GEM**. Gói Google có kèm model Claude và GPT thì chọn được trong danh sách model; nhóm đó có limit riêng, góc trái dưới đổi theo.
+- Auto cần vùng an toàn của hệ điều hành. Máy không có thì phiên hỏi trước.
+- Gemini đọc GEMINI.md và AGENTS.md. Quay lại thì chỉ quay được hội thoại, không quay được code.
 
-- Claude mở một tab ChatGPT cạnh tab của nó, hoặc nhắn vào tab đang có, nhận câu trả lời rồi làm tiếp. Giao nhiều việc một lúc cũng được, kết quả tự gửi về sau.
-- ChatGPT làm trong cùng folder nhưng không thấy hội thoại giữa bạn và Claude, chỉ thấy những gì Claude viết cho nó.
-- Quyền luôn theo bên chặt hơn, giữa chế độ của Claude lúc đó và chế độ của tab ChatGPT. Cần hỏi thì nó hỏi bạn ở tab của nó.
+## Claude giao việc cho ChatGPT và Gemini
+
+Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này" hay "nhờ phiên Gemini kia xem lại đoạn vừa sửa".
+
+- Claude mở một tab của bên đó cạnh tab của nó, hoặc nhắn vào tab đang có, nhận câu trả lời rồi làm tiếp. Giao nhiều việc một lúc cũng được, kết quả tự gửi về sau.
+- Bên được giao làm trong cùng folder nhưng không thấy hội thoại giữa bạn và Claude, chỉ thấy những gì Claude viết cho nó.
+- Quyền luôn theo bên chặt hơn, giữa chế độ của Claude lúc đó và chế độ của tab bên kia. Cần hỏi thì nó hỏi bạn ở tab của nó.
 - Bấm dừng Claude lúc đang đợi thì việc đó cũng dừng.
-- Claude chỉ có phần này sau khi đã tải Codex.
+- Claude chỉ có phần này khi máy đã có Codex hoặc Antigravity CLI.
 
 ## Phiên Claude
 
@@ -295,7 +311,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 ## Dữ liệu nào rời khỏi máy
 
-- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT, kể cả việc Claude giao sang, thì gửi lên OpenAI qua Codex.
+- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT gửi lên OpenAI qua Codex, phiên Gemini gửi lên Google qua Antigravity CLI, kể cả việc Claude giao sang.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
 - Bản thân Nah Center chỉ gọi tới GitHub để cập nhật và npm để tải thư viện, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 

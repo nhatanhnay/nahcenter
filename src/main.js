@@ -68,7 +68,7 @@ function findShells() {
   return list;
 }
 let shells = [];
-const TOOLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['gemini', 'Gemini CLI'], ['opencode', 'OpenCode']];
+const TOOLS = [['claude', 'Claude Code'], ['codex', 'Codex'], ['agy', 'Antigravity CLI'], ['opencode', 'OpenCode']];
 
 // ---------- usage của Claude ----------
 // File settings này chỉ áp dụng cho các phiên mở trong Nah Center (claude --settings),
@@ -209,7 +209,7 @@ ipcMain.handle('init', async () => {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
       : { ...p, ...about(p.path), missing: !await isDirA(p.path), branch: await branchOf(p.path) })),
-    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapShare: s.mapShare, mapTop: s.mapTop, models: s.models, commands: s.commands, gptModels: s.gptModels, gptCommands: s.gptCommands, gptAccts: s.gptAccts, distros: await wsl.distros(),
+    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapShare: s.mapShare, mapTop: s.mapTop, models: s.models, commands: s.commands, ais: s.ais, distros: await wsl.distros(),
     layout: s.layout, shellId: s.shellId, collapsed: s.collapsed,
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này
@@ -330,7 +330,7 @@ function keepUsage(key, u) {
   send('usage', key, u);
 }
 function onUsage(r, key) {
-  if (key.startsWith('gpt:')) { const was = readUsages()[key] || {}; return keepUsage(key, { five: r.five || was.five, week: r.week || was.week }); }      // ChatGPT: codex.js đã đổi sẵn
+  if (/^(gpt|gem3?):/.test(key)) { const was = readUsages()[key] || {}; return keepUsage(key, { five: r.five || was.five, week: r.week || was.week }); }      // ChatGPT, Gemini: codex.js và agy.js đã đổi sẵn
   const one = u => u && typeof u.utilization === 'number' ? { pct: u.utilization, reset: u.resets_at ? Date.parse(u.resets_at) / 1000 : 0, at: Date.now() } : undefined;
   const old = readUsages()[key] || {}, next = { five: one(r.five_hour) || old.five, week: one(r.seven_day) || old.week };
   if (key === '|') try { fs.writeFileSync(usageFile(), JSON.stringify(next)); } catch {}

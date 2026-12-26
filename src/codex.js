@@ -1,8 +1,8 @@
 // Phần chạy ChatGPT: mỗi phiên là một tiến trình "codex app-server" của OpenAI, dùng gói ChatGPT bạn đang có, chung đăng nhập và lịch sử với lệnh codex (~/.codex).
 // Mở ra đúng những lệnh như engine.js của Claude, nên giao diện, tiến trình nền và đo RAM dùng chung được. App không đọc và không giữ mã đăng nhập.
 const { T } = require('./i18n');
-const fs = require('fs'), path = require('path'), os = require('os'), { spawn } = require('child_process');
-const wsl = require('./wsl'), M = require('./codex-msg'), { light, page, blank, keeper } = require('./live');
+const fs = require('fs'), path = require('path'), os = require('os');
+const wsl = require('./wsl'), rpc = require('./rpc'), M = require('./codex-msg'), { light, page, blank, keeper } = require('./live');
 const isDir = p => fs.promises.stat(p).then(s => s.isDirectory(), () => false);
 const TAG = 'gpt-', sidOf = id => id && TAG + id, idOf = sid => String(sid || '').slice(TAG.length);      // mã phiên ChatGPT trong app luôn bắt đầu bằng gpt-
 // bốn chế độ của app ứng với vùng an toàn và người duyệt của Codex
@@ -26,20 +26,8 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
   }
   function open(exe, w, on, end, more = []) {
     const args = [...more, 'app-server'];
-    const p = w ? wsl.talk(w, exe, args) : spawn(exe, args, { env: env(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }), wait = new Map(); let n = 0, buf = '', err = '', dead = false;
-    const put = o => { if (!dead) p.stdin.write(JSON.stringify(o) + '\n'); };
-    const r = { pid: w ? 0 : p.pid, err: () => err.trim(), put,
-      call: (method, params, ms = 60000) => new Promise((yes, no) => { if (dead) return no(new Error(T('Codex đã tắt.'))); const id = ++n, t = setTimeout(() => { wait.delete(id); no(new Error(T('Codex không phản hồi.'))); }, ms); wait.set(id, { yes, no, t }); put({ id, method, ...(params === undefined ? {} : { params }) }); }),
-      // đóng đầu vào thì Codex tự dừng các lệnh của nó rồi thoát; cứng đầu thì tắt hẳn
-      close: () => { try { p.stdin.end(); } catch {} const t = setTimeout(() => { try { p.kill(); } catch {} }, 2500); p.once('exit', () => clearTimeout(t)); } };
-    p.stdin.on('error', () => {}); p.stdout.setEncoding('utf8'); p.stderr.on('data', d => { err = (err + String(d).replace(/\0/g, '').replace(/\x1b\[[\d;]*m/g, '')).slice(-1500); });
-    p.stdout.on('data', d => { buf += d; for (let i; (i = buf.indexOf('\n')) >= 0;) { const l = buf.slice(0, i); buf = buf.slice(i + 1); let m; try { m = JSON.parse(l); } catch { continue; }
-      if (m.pid && !m.method && m.id === undefined) { r.pid = m.pid; continue; }
-      if (m.method) { try { on(m.method, m.params || {}, m.id); } catch (e) { console.error('codex:', m.method, e.stack); } continue; }
-      const x = wait.get(m.id); if (!x) continue; wait.delete(m.id); clearTimeout(x.t); m.error ? x.no(Object.assign(new Error(m.error.message), { code: m.error.code })) : x.yes(m.result); } });
-    const gone = why => { if (dead) return; dead = true; for (const x of wait.values()) { clearTimeout(x.t); x.no(new Error(err.trim() || why)); } wait.clear(); end?.(err.trim() || why); };
-    p.on('error', e => gone(e.message)); p.on('exit', () => setTimeout(gone, 30, T('Codex đã tắt.')));
-    r.ready = r.call('initialize', { clientInfo: { name: 'nah_center', title: 'Nah Center', version: version || '0' }, capabilities: { experimentalApi: true, optOutNotificationMethods: QUIET } }).then(x => { put({ method: 'initialized' }); return x; });
+    const r = rpc({ exe, args, w, env: env(), name: 'Codex', on, end });
+    r.ready = r.call('initialize', { clientInfo: { name: 'nah_center', title: 'Nah Center', version: version || '0' }, capabilities: { experimentalApi: true, optOutNotificationMethods: QUIET } }).then(x => { r.put({ method: 'initialized' }); return x; });
     r.ready.catch(() => {}); return r;
   }
   // tiến trình phụ mỗi nơi một cái cho việc lặt vặt: đọc lịch sử, đăng nhập, danh sách model. Một phút không ai hỏi thì tắt.
@@ -77,7 +65,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     const a = await aide(distro); if (!a) return { error: T('Chưa có Codex.') };
     try {
       if (a.login) await a.rpc.call('account/login/cancel', { loginId: a.login }).catch(() => {});
-      const r = await a.rpc.call('account/login/start', { type: code ? 'chatgptDeviceCode' : 'chatgpt' }), id = a.login = r.loginId, over = o => { if (a.login !== id) return; a.login = ''; a.on = null; clearTimeout(t); send('gpt:signed', distro, o); }, t = setTimeout(over, 15 * 60000, { ok: false, late: true });
+      const r = await a.rpc.call('account/login/start', { type: code ? 'chatgptDeviceCode' : 'chatgpt' }), id = a.login = r.loginId, over = o => { if (a.login !== id) return; a.login = ''; a.on = null; clearTimeout(t); send('ai:signed', 'gpt', distro, o); }, t = setTimeout(over, 15 * 60000, { ok: false, late: true });
       a.on = (method, p) => { if (method === 'gone') over({ ok: false, error: T('Codex đã tắt.') }); else if (method === 'account/login/completed' && (!p.loginId || p.loginId === id)) over({ ok: p.success, error: p.error || '' }); };
       return { url: r.authUrl || r.verificationUrl, code: r.userCode || '' };
     } catch (e) { return { error: e.message }; }
@@ -113,7 +101,6 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
         commands: [{ name: 'compact', description: T('Nén hội thoại để giải phóng ngữ cảnh') }, { name: 'review', description: T('Xem lại thay đổi chưa commit'), argumentHint: '' }, { name: 'clear', description: T('Bắt đầu lại, hội thoại cũ vẫn trong lịch sử') }, ...skills.map(s => ({ name: s.name, skill: true, description: s.interface?.shortDescription || s.shortDescription || s.description }))] };
     } catch (e) { const err = e.message; stop(id); return { error: err }; }
   }
-  const opened = async c => { for (let i = 0; i < 600 && !c.init && !c.closed && chats.get(c.id) === c; i++) await new Promise(r => setTimeout(r, 100)); return !!c.init && chats.get(c.id) === c; };
   const nice = (c, id) => c.models?.find(m => m.resolvedModel === id)?.displayName || id;
   const rowOf = c => c.models?.find(m => m.value === (c.model || c.now)) || c.models?.[0];
   // Windows: vùng an toàn chưa dựng thì dựng, không được thì nói cho bạn biết
@@ -267,32 +254,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     c.end = out; job?.done(out); for (const f of c.watch.splice(0)) f(out);
   }
 
-  // ---------- Claude giao việc sang (giao.js) ----------
-  // Việc giao luôn là một lượt riêng, không chen vào lượt đang chạy. Quyền theo bên chặt hơn: Claude đang chỉ được đọc thì ChatGPT cũng vậy.
-  const RANK = ['plan', 'default', 'acceptEdits', 'auto'], tighter = (a, b) => RANK[Math.min(...[a, b].map(x => Math.max(0, RANK.indexOf(x))))];
-  // tab đang nghỉ hay chưa mở: model, effort và chế độ quyền bạn đã chọn cho nó nằm trong file trạng thái của app
-  const tabOf = sid => { try { return JSON.parse(fs.readFileSync(path.join(data, 'state.json'), 'utf8')).projects.flatMap(p => p.chats || []).find(x => x.sid === sid) || {}; } catch { return {}; } };
-  function drop(c, error = '') { const out = { status: 'closed', reply: c.last || '', files: [...(c.files || [])], error }; for (const x of (c.box || []).splice(0)) x.job?.done(out); c.job?.done(out); c.job = null; for (const f of (c.watch || []).splice(0)) f(out); }
-  const same = (a, b) => { const x = place(a), y = place(b), low = s => x.w ? s : process.platform === 'win32' ? path.normalize(s).toLowerCase() : path.normalize(s); return x.distro === y.distro && low(x.dir) === low(y.dir); };
-  let gate = Promise.resolve();      // hai bên cùng giao vào một phiên đang đóng thì mở lần lượt, để không thành hai tiến trình
-  function hand(o) { const r = gate.then(() => handIn(o)); gate = r.catch(() => {}); return r; }
-  async function handIn({ cwd, to, text, mode, model, effort, title }) {
-    if (!RANK.includes(mode)) mode = 'default'; let c = to && [...chats.values()].find(c => c.sid === to || sidOf(c.tid) === to), fresh = false;
-    if (c && !same(c.cwd, cwd)) return { error: 'elsewhere' }; if (c && !await opened(c)) c = null;
-    if (!c) {
-      if (to && !(await calls['chat:sessions'](cwd, true)).some(s => s.sid === to)) return { error: 'unknown' };
-      const id = 'giao-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), tab = to ? tabOf(to) : {}, r = await begin({ id, cwd, mode: tighter(tab.mode || mode, mode), model: model || tab.model, effort: effort || tab.effort, resume: to }); if (r.error) return { error: r.need || r.error };
-      c = chats.get(id); fresh = !to; if (fresh && title) c.wish = String(title).split('\n')[0].slice(0, 80);
-    } else { if (model) calls['chat:model'](c.id, model); if (effort) calls['chat:effort'](c.id, effort); }
-    let done; const job = { done: null, over: new Promise(ok => { done = ok; }) }, x = { uuid: 'giao-' + require('crypto').randomUUID(), input: [{ type: 'text', text, text_elements: [] }], job, mode: tighter(c.mode, mode) }; job.done = o => { job.end = o; done(o); };
-    if (!c.turn) c.tail = []; begun(c); c.box.push(x); pump(c);
-    // Claude bị dừng thì việc này cũng dừng, còn việc khác trong phiên thì để yên
-    job.cancel = () => { const i = c.box.indexOf(x); if (i >= 0) { c.box.splice(i, 1); job.done({ status: 'stopped' }); if (!c.turnId && !c.box.length) finish(c, {}); } else if (c.job === job) calls['chat:interrupt'](c.id); };
-    return { job, id: c.id, sid: sidOf(c.tid), fresh, title: c.wish || c.title, mode: c.mode, state: () => stateOf(c) };
-  }
-  const stateOf = c => c.asks.size ? 'needs_user' : c.turn ? 'working' : 'idle';
-  // những phiên đang mở của project, và chuyện gì đang diễn ra ở một phiên
-  const open_ = cwd => [...chats.values()].filter(c => c.tid && same(c.cwd, cwd)).map(c => ({ sid: sidOf(c.tid), title: c.title || c.wish || '', state: stateOf(c), end: c.end, busy: c.turn, last: c.last, next: () => new Promise(ok => c.watch.push(ok)) }));
+  const { hand, open: open_, opened, drop } = require('./hand')({ chats, calls, data, place, sidOf, begin, pump, begun, finish });      // Claude giao việc sang
 
   // ---------- Codex hỏi bạn ----------
   function raise(c, show, resolve) { show = { always: [], defaultToNo: false, ...show }; c.asks.set(show.rid, { show, resolve }); begun(c); send('chat:ask', c.id, show); }
@@ -325,7 +287,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
   // MCP server hỏi bạn: có/không, điền vài ô, hoặc mở một trang
   function elicit(c, p, base, reply) {
     const props = p.requestedSchema?.properties || {}, keys = Object.keys(props), no = a => reply({ action: a.message ? 'decline' : 'cancel', content: null, _meta: null });
-    if (p.mode === 'url') return raise(c, { ...base, name: 'WebFetch', input: { url: p.url }, reason: `${p.serverName}: ${p.message}` }, a => { if (!a.allow) return no(a); send('gpt:open', p.url); reply({ action: 'accept', content: null, _meta: null }); });
+    if (p.mode === 'url') return raise(c, { ...base, name: 'WebFetch', input: { url: p.url }, reason: `${p.serverName}: ${p.message}` }, a => { if (!a.allow) return no(a); send('open:url', p.url); reply({ action: 'accept', content: null, _meta: null }); });
     if (!keys.length) return raise(c, { ...base, name: 'Confirm', input: { server: p.serverName, message: p.message } }, a => a.allow ? reply({ action: 'accept', content: {}, _meta: null }) : no(a));
     const ask = k => props[k].title || props[k].description || k, opts = x => x.type === 'boolean' ? [{ label: T('Có') }, { label: T('Không') }] : (x.enum || (x.oneOf || []).map(o => o.const)).map((v, i) => ({ label: x.enumNames?.[i] || x.oneOf?.[i]?.title || String(v), value: v }));
     const val = (x, s) => x.type === 'boolean' ? s === T('Có') : /number|integer/.test(x.type) ? Number(s) : opts(x).find(o => o.label === s)?.value ?? s;

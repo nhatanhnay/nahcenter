@@ -150,7 +150,7 @@ function drawMap(t) {
     // Driver không cho biết riêng từng tiến trình trong WSL chiếm bao nhiêu, nên VRAM vẫn là của cả card và ghi rõ như vậy.
     if (r.card) for (const c of cards_) stat(T`Card - ${c.name}`, c.total ? heavy(c.mem) : pctOf(c.use), c.total ? T`/ ${roomy(c.total)} VRAM, tính cả card` : T('tính cả card'), T`Phiên này có lệnh đang dùng card. VRAM là của cả card, gồm cả phần Windows đang dùng.\nCard đang chạy ${pctOf(c.use)}${c.temp ? `, ${c.temp}°C` : ''}`);
     const parts = [['core', inWsl ? 'WSL' : 'Windows', r.core], ['cmd', 'Code', r.cmd], ['rest', T('MCP và khác'), r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
-    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = T`${isGpt(t) ? 'Codex' : 'Claude Code'} chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = T('Các lệnh và code phiên đang chạy'); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
+    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = T`${kin(t)?.cli || 'Claude Code'} chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = T('Các lệnh và code phiên đang chạy'); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
     M.sum.append(bar, key);
   }
   // thẻ phiên chính

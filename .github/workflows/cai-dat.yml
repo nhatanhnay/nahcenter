@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'thu-*']
-    paths: ['package.json', 'cai-dat/**', 'bin/**', 'src/toasts.js', 'src/codex*.js', '.github/workflows/cai-dat.yml']
+    paths: ['package.json', 'cai-dat/**', 'bin/**', 'src/toasts.js', 'src/codex*.js', 'src/agy*.js', 'src/rpc.js', '.github/workflows/cai-dat.yml']
 concurrency: { group: 'cai-dat-${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -34,6 +34,9 @@ jobs:
       - run: node cai-dat/thu-git.js
       # phiên ChatGPT: Codex thật trên Windows, mô hình giả
       - run: node cai-dat/thu-codex.js
+      # phiên Gemini: agy thật tải từ Google. Chỉ ở nhánh thử, để Google trục trặc thì không chặn việc phát hành
+      - run: node cai-dat/thu-agy.js
+        if: github.ref != 'refs/heads/main'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: anh, path: 'dist/anh/**' }

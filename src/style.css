@@ -7,7 +7,7 @@
   --text:#cccccc; --dim:#9d9d9d; --faint:#8b8b8b;
   --run:#4daafc; --need:#cca700; --done:#89d185; --bad:#f85149; --btn:#0078d4;
   /* số đo thuộc về đâu: Windows, WSL, hay cả máy */
-  --win:#4daafc; --gpt:#ce9178;--wsl:#b180d7; --mach:#4ec9b0;
+  --win:#4daafc; --gpt:#ce9178; --gem:#9cdcfe;--wsl:#b180d7; --mach:#4ec9b0;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -396,12 +396,13 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 #menu .pgroup{display:flex;justify-content:space-between;gap:16px;color:var(--text);font-weight:600;padding-top:9px}#menu .pgroup b{font-variant-numeric:tabular-nums}
 /* tab đã giải phóng RAM */
 .tab.nap span{opacity:.6}.empty .moon{width:36px;height:36px;color:var(--faint);--sw:1.2}
-/* phiên ChatGPT (gpt.js): thẻ GPT nhỏ ở tab và danh sách phiên, thẻ tải Codex, đăng nhập */
+/* phiên ChatGPT, Gemini (ai.js): thẻ nhỏ ở tab và danh sách phiên, thẻ tải chương trình, đăng nhập */
 .ai{flex:none;font-size:calc(10px*var(--z));font-weight:600;line-height:14px;letter-spacing:.02em;padding:0 4px;border-radius:3px;color:var(--gpt);background:color-mix(in srgb,var(--gpt) 16%,transparent)}
 #menu .mi>.ai+span,.recent>.ai+span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 #menu .mi>.ai,.recent>.ai{align-self:center}
+.ai.gem{color:var(--gem);background:color-mix(in srgb,var(--gem) 14%,transparent)}
 .tab .ai{opacity:.75}.tab.on .ai{opacity:1}
 .uai{color:var(--faint);display:block;margin-bottom:8px}.collapsed .uai{display:none}
-.hello .card{max-width:520px;margin:22px auto 0;text-align:left}.hello .card p{display:block;white-space:pre-wrap;color:var(--text)}
-.getbar{height:4px;border-radius:2px;background:#3c3c3c;margin-top:12px;overflow:hidden}.getbar i{display:block;height:100%;width:0;border-radius:2px;background:var(--run);transition:width .3s}
-.signcode{display:flex;align-items:center;gap:8px;margin-top:10px}.signcode code{font:600 calc(20px*var(--m))/1.4 Consolas,'Courier New',monospace;letter-spacing:.06em;color:var(--text);user-select:text}
+.hello .card{max-width:520px;margin:22px auto 0;text-align:left}.hello .card p{display:block;white-space:pre-wrap;color:var(--text)}.card p+p{margin-top:8px;color:var(--dim)}
+.getbar{height:4px;border-radius:2px;background:#3c3c3c;margin-top:12px;overflow:hidden}.getbar i{display:block;height:100%;width:0;border-radius:2px;background:var(--run);transition:width .3s}.vague .getbar i{width:35%!important;animation:vague 1.4s ease-in-out infinite alternate}@keyframes vague{to{transform:translateX(186%)}}@media (prefers-reduced-motion:reduce){.vague .getbar i{animation:none}}
+.signcode{display:flex;align-items:center;gap:8px;margin-top:10px}.signcode .say{flex:1;min-width:0;margin:0}.signcode code{font:600 calc(20px*var(--m))/1.4 Consolas,'Courier New',monospace;letter-spacing:.06em;color:var(--text);user-select:text}

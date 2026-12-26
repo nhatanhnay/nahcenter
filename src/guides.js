@@ -56,7 +56,8 @@ module.exports = function guides({ ipcMain, filesOf }) {
     if (!start.length && hasAgents) start.push(agents);
     if (!start.includes(main[0]) && !start.includes(main[1])) add('start', main[0], T('chưa có, bấm để tạo'), true);
     for (const f of start) add('start', f, f === main[2] ? T('chỉ mình bạn') : inside(P, root, f) ? '' : T('từ folder cha'));
-    if (hasAgents && !start.includes(agents)) add('start', agents, T('phiên ChatGPT đọc file này'));      // không có AGENTS.md thì phiên ChatGPT đọc CLAUDE.md, xem codex.js
+    if (hasAgents && !start.includes(agents)) add('start', agents, T('phiên ChatGPT và Gemini đọc file này'));      // không có AGENTS.md thì phiên ChatGPT đọc CLAUDE.md, xem codex.js
+    if (names.has('GEMINI.md')) add('start', P.join(root, 'GEMINI.md'), T('phiên Gemini đọc file này'));
     const user = W.claude ? P.join(W.claude, 'CLAUDE.md') : null, imp = new Map();
     for (const f of [...start, ...(user ? [user] : [])]) await imports(W, f, imp);
     for (const [f, by] of imp) if (!by.startsWith(W.claude || '\0')) add('start', f, T`gọi từ ${P.basename(by)}`);
@@ -68,7 +69,7 @@ module.exports = function guides({ ipcMain, filesOf }) {
     for (const [d, n] of [['skills', 'skill'], ['agents', 'agent'], ['commands', T('lệnh')]]) for (const f of await mdIn(W, P.join(root, '.claude', d))) if (d !== 'skills' || P.basename(f) === 'SKILL.md') add('need', f, n);
     // 3. dùng chung
     if (user) { const u = await has(user); add('user', user, u ? '' : T('chưa có, bấm để tạo'), !u); for (const [f, by] of imp) add('user', f, T`gọi từ ${P.basename(by)}`); }
-    const both = W.home && P.join(W.home, '.codex', 'AGENTS.md'); if (both && await has(both)) add('user', both, 'ChatGPT');
+    for (const [f, n] of W.home ? [['.codex/AGENTS.md', 'ChatGPT'], ['.gemini/GEMINI.md', 'Gemini'], ['.gemini/AGENTS.md', 'Gemini']] : []) { const both = P.join(W.home, ...f.split('/')); if (await has(both)) add('user', both, n); }
     if (W.claude) {
       for (const f of await mdIn(W, P.join(W.claude, 'rules'))) add('user', f);
       for (const f of await mdIn(W, P.join(W.claude, 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'), 'memory'), 1)) add('user', f, T('Claude tự ghi nhớ cho project này'));

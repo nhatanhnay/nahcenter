@@ -106,8 +106,8 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       send('chat:ask', c.id, show);
     });
     // giao.js: công cụ để Claude giao việc cho ChatGPT. Hỏi WSL có khi lâu, nên quá một chút thì mở phiên trước, công cụ thêm vào sau
-    const kit = Promise.resolve(helpers?.(c)).catch(() => null), mcpServers = await Promise.race([kit, new Promise(r => setTimeout(r, 150))]); c.helped = !!mcpServers;
-    c.q = query({ prompt: input(), options: { ...(mcpServers ? { mcpServers } : {}), allowedTools: ['mcp__chatgpt__list', 'mcp__chatgpt__check'],
+    const kit = Promise.resolve(helpers?.(c)).catch(() => null), mcpServers = await Promise.race([kit, new Promise(r => setTimeout(r, 150))]); c.helped = Object.keys(mcpServers || {}).join();
+    c.q = query({ prompt: input(), options: { ...(mcpServers ? { mcpServers } : {}), allowedTools: ['chatgpt', 'gemini'].flatMap(k => [`mcp__${k}__list`, `mcp__${k}__check`]),
       cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), CLAUDE_AGENT_SDK_CLIENT_APP: `nahcenter/${version}` },
       ...(model && model !== 'default' ? { model } : {}), ...(effort ? { effort } : {}),
       ...inWsl, systemPrompt: { type: 'preset', preset: 'claude_code' }, tools: { type: 'preset', preset: 'claude_code' },
@@ -144,7 +144,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       return { error: c.err.trim() || e.message };
     }
   }
-  async function help(c, s) { if (!s || c.helped || c.closed) return; c.helped = true; await c.q.setMcpServers(s).catch(() => { c.helped = false; }); }
+  async function help(c, s) { const k = Object.keys(s || {}).join(), was = c.helped; if (!k || k === was || c.closed) return; c.helped = k; await c.q.setMcpServers(s).catch(() => { c.helped = was; }); }
   async function setMode(c, mode) {
     try { const r = await c.q.setPermissionMode(mode); c.mode = r?.mode || mode; return { mode: c.mode }; }
     catch (e) { return { mode: null, error: e.message }; }

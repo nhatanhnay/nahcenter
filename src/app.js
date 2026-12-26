@@ -408,7 +408,7 @@ function fillPane(s, p, i) {
   const tabs = el('div', 'tabs');
   p.terms.forEach((t, k) => {
     const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = b.dataset.k = t.id; b.draggable = true;
-    if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); if (isGpt(t)) b.append(gptTag()); b.append(el('span'));
+    if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); if (kin(t)) b.append(aiTag(t.ai)); b.append(el('span'));
     // tab đang chọn thì không dựng lại, để nhấp đúp đổi tên còn bắt được
     b.onclick = () => { active = i; if (p.cur !== k || p.rest) { p.cur = k; p.rest = null; render(); } seen(); focusActive(); };
     b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
@@ -423,7 +423,7 @@ function fillPane(s, p, i) {
   if (!p.missing) head.append(iconBtn('plus', T('Mở phiên hoặc terminal mới'), b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
     { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) },
-    { title: 'ChatGPT' }, { chips: gptModels.length ? gptModels.filter(m => m.value !== 'default').slice(0, 4).map(m => { const own = m.value === gptModels[0].resolvedModel; return [m.displayName.replace(/^GPT-/, ''), () => newChat(p, { ai: 'gpt', ...(own ? {} : { model: m.value }) }), own]; }) : [[T('Mở phiên ChatGPT'), () => newChat(p, { ai: 'gpt' })]] }, null, { title: 'Terminal' },
+    ...Object.values(AI).flatMap(a => [{ title: a.name }, { chips: ownModels(a).length ? ownModels(a).map(m => { const own = m.value === a.models[0].resolvedModel; return [shortModel(m), () => newChat(p, { ai: a.key, ...(own ? {} : { model: m.value }) }), own]; }) : [[T`Mở phiên ${a.name}`, () => newChat(p, { ai: a.key })]] }]), null, { title: 'Terminal' },
     ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
     ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [T`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
   ])));
@@ -456,7 +456,7 @@ function fillPane(s, p, i) {
     } else {
       // vẽ lại khung thì giữ nguyên trang này, khỏi đọc lại danh sách phiên
       const key = `${p.id} ${p.branch}`; if (body.firstChild?.dataset?.page === key) return; e.dataset.page = key; e.classList.add('start');
-      const b = el('button', 'primary', T('Phiên Claude mới')), g = el('button', 'ghost', T('Phiên ChatGPT mới')), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); g.onclick = () => newChat(p, { ai: 'gpt' }); c.onclick = () => newTerm(p); row.append(b, g, c); e.append(startHead(p), row, recents(p));
+      const b = el('button', 'primary', T('Phiên Claude mới')), g = Object.values(AI).map(a => btn('ghost', T`Phiên ${a.name} mới`, () => newChat(p, { ai: a.key }))), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); c.onclick = () => newTerm(p); row.append(b, ...g, c); e.append(startHead(p), row, recents(p));
     }
     body.replaceChildren(e);
   }
@@ -518,8 +518,8 @@ function paint() {
 // ================= usage =================
 let usages = {};
 function paintUsage() {
-  // Windows và WSL đăng nhập riêng nên usage cũng riêng; đang đứng ở tab ChatGPT thì hiện limit của ChatGPT
-  const p = activeProject(), g = isGpt(curTerm(p)), ai = g ? 'ChatGPT' : 'Claude', usage = usages[(g ? 'gpt:' : '') + acctKey(p)];
+  // Windows và WSL đăng nhập riêng nên usage cũng riêng; đang đứng ở tab ChatGPT hay Gemini thì hiện limit của bên đó
+  const p = activeProject(), t = curTerm(p), ai = who(t), key_ = p && usageKey(t, p), usage = usages[key_];
   const box = $('#usage'), now = Date.now(), rows = [];
   for (let [key, name, short] of [['five', T('5 giờ'), '5h'], ['week', T('Tuần'), '7d']]) {
     const u = usage?.[key]; if (!u) continue; if (u.mins && u.mins !== { five: 300, week: 10080 }[key]) { const d = u.mins / 1440; name = d >= 1 ? T`${Math.round(d)} ngày` : T`${Math.round(u.mins / 60)} giờ`; short = d >= 1 ? `${Math.round(d)}d` : `${Math.round(u.mins / 60)}h`; }
@@ -534,7 +534,7 @@ function paintUsage() {
     r.append(el('span', 'uname', name), el('span', 'ushort', short), el('span', 'uwhen', when), el('b', '', pct + '%'), bar);
     rows.push(r);
   }
-  if (!rows.length) rows.push(el('p', '', T`Usage ${ai} sẽ hiện sau câu trả lời đầu tiên.`)); else if (Object.keys(usages).some(k => k.startsWith('gpt:'))) rows.unshift(el('span', 'uai', ai));
+  if (!rows.length) rows.push(el('p', '', T`Usage ${ai} sẽ hiện sau câu trả lời đầu tiên.`)); else if (Object.keys(usages).some(k => /^g/.test(k))) rows.unshift(el('span', 'uai', /^gem3/.test(key_) ? T('Claude và GPT trong gói Google') : ai));
   box.replaceChildren(...rows);
 }
 nah.onUsage((key, u) => { usages[key] = u; paintUsage(); });
@@ -581,7 +581,7 @@ nah.onAdd(addProjects);
   const s = await nah.init(); await loaded;
   win = s.platform === 'win32'; build = s.build;
   usages = s.usages || {}; accts = s.acct || {};
-  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; metersOn = s.meters; watchPulse(); tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; gptModels = s.gptModels || []; gptCommands = s.gptCommands || []; gptAccts = s.gptAccts || {}; mapShare = s.mapShare || mapShare; mapTop = s.mapTop || 0; models = s.models || []; commands = s.commands || [];
+  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; metersOn = s.meters; watchPulse(); tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; loadAis(s.ais); mapShare = s.mapShare || mapShare; mapTop = s.mapTop || 0; models = s.models || []; commands = s.commands || [];
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);
