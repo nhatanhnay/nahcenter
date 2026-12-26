@@ -198,7 +198,6 @@ const EN = {
   '{} bị từ chối': '{} denied',
   'Đổi model': 'Change model',
   '\nShift+Tab để đổi': '\nShift+Tab to switch',
-  'Dừng (Esc)': 'Stop (Esc)',
   'Xếp hàng': 'Queue',
   'Gửi (Enter)': 'Send (Enter)',
   'Xếp thêm tin nhắn…': 'Queue another message…',
@@ -752,5 +751,6 @@ const EN = {
   'mã kiểm tra không khớp: {}': 'checksum mismatch: {}',
   'đường dẫn lạ trong gói: {}': 'unexpected path in package: {}',
   'gói tải về bị thiếu': 'the downloaded package is incomplete',
+  'Dừng': 'Stop',
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = EN;

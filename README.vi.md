@@ -239,7 +239,6 @@ Với terminal thường, trạng thái được đoán từ chữ in ra.
 | Ctrl+Shift+O | Thêm project |
 | Ctrl+Shift+B | Thu gọn cột trái |
 | Enter / Shift+Enter | Gửi / xuống dòng |
-| Esc | Dừng Claude |
 | 1, 2, 3 | Chọn khi Claude xin quyền |
 
 Nhấp đúp vào tab để đổi tên.

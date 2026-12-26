@@ -321,7 +321,6 @@ function buildChat(t, p) {
     if (!t.ghost.hidden && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && ['Tab', 'ArrowRight', 'Escape'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); if (e.key === 'Escape') { t.hint = ''; footer(t); } else takeHint(t); return; }
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); submit(t); }
     else if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey) { e.preventDefault(); const k = MODES.findIndex(m => m[0] === t.mode); setMode(t, MODES[(k + 1) % MODES.length][0]); }
-    else if (e.key === 'Escape' && t.working) { e.preventDefault(); stopChat(t); }
     else if (e.key === 'ArrowUp' && !ta.value && t.last) { e.preventDefault(); ta.value = t.last; footer(t); }
   });
   t.host.addEventListener('click', e => {
@@ -386,7 +385,7 @@ function footer(t) {
   t.bMode.replaceChildren(svg(MODE_ICON[t.mode] || MODE_ICON.default), el('span', '', m[1])); t.bMode.title = m[2] + T('\nShift+Tab để đổi'); t.bMode.dataset.m = t.mode;
   const stop = t.working && !hasDraft(t);
   t.bSend.replaceChildren(svg(stop ? CI.stop : CI.up)); t.bSend.disabled = !stop && !hasDraft(t);
-  t.bSend.title = stop ? T('Dừng (Esc)') : t.working ? T('Xếp hàng') : T('Gửi (Enter)'); t.bSend.setAttribute('aria-label', t.bSend.title);
+  t.bSend.title = stop ? T('Dừng') : t.working ? T('Xếp hàng') : T('Gửi (Enter)'); t.bSend.setAttribute('aria-label', t.bSend.title);
   t.bSend.classList.toggle('stop', stop); t.box.classList.toggle('working', t.working);
   const hint = hintsOn && !t.working && !t.asks.length && !t.ta.value && t.hint || ''; t.ghost.hidden = !hint; t.ghost.firstChild.textContent = t.ghost.title = hint;
   t.ta.placeholder = hint ? '' : t.working ? T('Xếp thêm tin nhắn…') : T('Nhắn cho Claude    @ nhắc file, / mở lệnh');
@@ -908,7 +907,6 @@ function drawAsk(t) {
       if (Date.now() - shown < 600) return;                 // tránh phím đang gõ dở lọt vào nút đồng ý
       const k = +e.key - 1;
       if (opts[k] && !(a.defaultToNo && opts[k][1].allow)) { e.preventDefault(); answer(t, a, opts[k][1]); }
-      else if (e.key === 'Escape') { e.preventDefault(); answer(t, a, { allow: false }); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const bs = [...list.querySelectorAll('button')], i = bs.indexOf(document.activeElement); bs[(i + (e.key === 'ArrowDown' ? 1 : bs.length - (i < 0 ? 0 : 1))) % bs.length].focus(); }
     };
   }
