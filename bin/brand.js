@@ -1,23 +1,35 @@
 // Task Manager và taskbar lấy tên, icon ghi sẵn trong electron.exe, nên mặc định app hiện là "Electron".
 // Ghi lại tên và icon của Nah Center vào đó, một lần cho mỗi bản Electron, rồi chạy app bằng "Nah Center.exe".
-// Phải đổi cả tên file: Windows nhớ tên cũ theo đường dẫn, nên electron.exe đã từng chạy thì vẫn hiện "Electron" mãi.
+// Phải đổi cả tên file, và chỉ để đúng một tên: Windows nhớ tên cũ theo đường dẫn, nên cái gì chạy dưới tên electron.exe
+// thì vẫn hiện "Electron" mãi. Để hai tên cho cùng một file cũng không được, vì Windows báo tiến trình lúc tên này lúc tên kia.
 // Không được thì thôi, app vẫn chạy bằng electron.exe.
 const { T } = require('../src/i18n');
 const fs = require('fs');
 const path = require('path');
 const NAME = 'Nah Center', REV = 1;
 
-module.exports = async (exe, root) => {
-  const own = path.join(path.dirname(exe), NAME + path.extname(exe)), did = await dress(exe, root);
+// trả về file để chạy app, cho bản cài từ mã nguồn
+module.exports = async root => {
+  const dist = path.join(root, 'node_modules', 'electron', 'dist'), own = path.join(dist, NAME + '.exe'), has = f => fs.existsSync(f), id = f => { const s = fs.statSync(f, { bigint: true }); return `${s.dev}:${s.ino}`; };
+  let raw = path.join(dist, 'electron.exe'); if (!has(own) && !has(raw)) raw = require('electron');      // chưa tải thì gói electron tự tải
   try {
-    if (!did) return fs.existsSync(own) ? own : exe;      // chưa ghi được tên mà đã chạy file này thì Windows lại nhớ nhầm "Electron"
-    if (did === 'moi') fs.rmSync(own, { force: true });      // vừa ghi lại electron.exe thì bản tên cũ đã lỗi thời
-    if (!fs.existsSync(own)) try { fs.linkSync(exe, own); } catch { fs.copyFileSync(exe, own); }      // cùng một file trên đĩa, không tốn thêm chỗ
-    return own;
-  } catch (e) { console.log(T('Chưa đổi được tên file chạy:'), e.message); return fs.existsSync(own) ? own : exe; }
+    if (!has(raw)) { sweep(dist); await dress(own, root); return own; }
+    // bản trước để hai tên cho cùng một file: chép ra file mới rồi bỏ cả hai tên cũ.
+    // Phiên chạy ngầm có thể đang giữ file cũ: Windows không cho xóa nhưng cho đổi tên, phần thừa để app dọn sau
+    if (has(own) && id(own) === id(raw)) {
+      const moi = own + '.moi', cu = own + '.cu'; fs.copyFileSync(own, moi); fs.rmSync(cu, { force: true });
+      fs.renameSync(own, cu); try { fs.renameSync(moi, own); } catch (e) { fs.renameSync(cu, own); throw e; }
+      try { fs.rmSync(raw); } catch { fs.renameSync(raw, raw + '.cu'); }
+      sweep(dist); return own;
+    }
+    // vừa cài, hoặc npm vừa đổi bản Electron
+    if (!await dress(raw, root)) return raw;
+    fs.rmSync(own, { force: true }); fs.renameSync(raw, own); return own;
+  } catch (e) { console.log(T('Chưa đổi được tên file chạy:'), e.message); return has(own) ? own : raw; }
 };
 // 'san': đã ghi từ trước, 'moi': vừa ghi xong, false: chưa ghi được
-module.exports.dress = dress;
+module.exports.dress = dress; module.exports.sweep = sweep;
+function sweep(dist) { for (const f of ['Nah Center.exe.cu', 'Nah Center.exe.moi', 'electron.exe.cu']) try { fs.rmSync(path.join(dist, f), { force: true }); } catch {} }
 async function dress(exe, root) {
   const mark = path.join(path.dirname(exe), 'nahcenter.json'), icon = path.join(root, 'src', 'icon.ico'), tmp = exe + '.moi', st = fs.statSync(exe);
   const want = JSON.stringify({ rev: REV, icon: fs.statSync(icon).size });

@@ -335,7 +335,7 @@ function onUsage(r, key) {
   if (key === '|') try { fs.writeFileSync(usageFile(), JSON.stringify(next)); } catch {}
   keepUsage(key, next);
 }
-const toasts = require('./toasts')({ getWin: () => win, enabled: () => loadState().notify !== false, go: id => { front(); send('goto', id); } });
+const { setup: setupToasts, fixPins } = require('./toasts'), toasts = setupToasts({ getWin: () => win, enabled: () => loadState().notify !== false, go: id => { front(); send('goto', id); } });
 function front() { if (!win) return; if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 const chats = require('./claude')({ send, getWin: () => win, env: cleanEnv, isDir: isDirA, onUsage, wslTerms: () => new Set([...ptys.values()].map(p => p.distro).filter(Boolean)) });
 const uriPath = p => encodeURI(p).replace(/#/g, '%23').replace(/\?/g, '%3F');
@@ -459,6 +459,7 @@ else {
     try { setupUsage(); } catch (e) { console.error('usage:', e.message); }
     createWindow();
     if (loadState().notify !== false) toasts.prepare();
+    fixPins();
     // cửa sổ ẩn thì đồng hồ của trang bị Chromium làm chậm tới cả phút, nên nhịp dò câu hỏi trong terminal lấy từ đây
     setInterval(() => { if (ptys.size && win && !win.isFocused()) send('tick'); }, 2000);
   });

@@ -8,7 +8,17 @@ const ROOT = path.join(__dirname, '..'), ICON = path.join(__dirname, 'icon.ico')
 // mở từ lối tắt cũ (electron.exe) thì cũng chuyển lối tắt sang Nah Center.exe
 const OWN = path.join(path.dirname(process.execPath), 'Nah Center.exe'), EXE = WIN && fs.existsSync(OWN) ? OWN : process.execPath;
 
-module.exports = function setupToasts({ getWin, go, enabled }) {
+// Icon đã ghim ở taskbar hay để ngoài Desktop từ hồi app còn chạy bằng electron.exe: chuyển sang Nah Center.exe, vì electron.exe không còn nữa
+module.exports.fixPins = () => {
+  if (!WIN || EXE !== OWN) return; const dir = path.dirname(OWN), old = path.join(dir, 'electron.exe').toLowerCase(), pins = path.join(app.getPath('appData'), 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned');
+  for (const d of [path.join(pins, 'TaskBar'), path.join(pins, 'StartMenu'), app.getPath('desktop'), path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs')]) {
+    let files = []; try { files = fs.readdirSync(d).filter(f => /\.lnk$/i.test(f)); } catch {}
+    for (const f of files) try { const l = path.join(d, f); if (shell.readShortcutLink(l).target.toLowerCase() === old) shell.writeShortcutLink(l, 'update', { target: OWN }); } catch {}
+  }
+  setTimeout(() => require('../bin/brand').sweep(dir), 10000).unref();
+};
+
+module.exports.setup = function setupToasts({ getWin, go, enabled }) {
   const live = new Map(), wait = new Map();      // giữ tham chiếu, nếu không thì bấm vào thông báo không có tác dụng
   let prepared = false;
 

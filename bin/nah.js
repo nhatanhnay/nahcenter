@@ -43,7 +43,7 @@ for (const arg of process.argv.slice(2)) {
       const r = spawnSync('npm install --no-fund --no-audit', { cwd: root, shell: true, stdio: 'inherit' });
       if (r.status !== 0) { console.error(T('Cài chưa xong. Đóng Nah Center nếu đang mở, rồi gõ lại: nah')); process.exit(1); }
     }
-    exe = require('electron'); if (process.platform === 'win32') exe = await require('./brand')(exe, root).catch(() => exe);
+    exe = process.platform === 'win32' ? await require('./brand')(root) : require('electron');
   }
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;

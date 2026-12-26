@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, 'thu-*']
-    paths: ['package.json', 'cai-dat/**', 'bin/**', '.github/workflows/cai-dat.yml']
+    paths: ['package.json', 'cai-dat/**', 'bin/**', 'src/toasts.js', '.github/workflows/cai-dat.yml']
 concurrency: { group: 'cai-dat-${{ github.ref }}', cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -29,6 +29,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: cai-dat, path: dist }
       - run: node cai-dat/thu.js dist
+      # bản cài từ mã nguồn: tên trong Task Manager
+      - run: npm ci --no-fund --no-audit
+      - run: node cai-dat/thu-git.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: anh, path: 'dist/anh/**' }
