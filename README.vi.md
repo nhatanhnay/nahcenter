@@ -160,6 +160,17 @@ Màu cho biết số đó thuộc về đâu: xanh dương là Windows, tím là
 Nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
 Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
 
+## Giải phóng RAM
+
+Hết giờ làm một project thì rê chuột vào nó ở cột trái rồi bấm hình trăng, hoặc nút ⋯ của project, "Giải phóng RAM". App dừng Claude Code, terminal và trang web của project đó, còn các tab thì giữ nguyên.
+
+- Bấm vào project hay tab nào thì tab đó mở lại, hội thoại đọc lại từ lịch sử. Chỉ tab bạn mở mới chiếm RAM.
+- Chữ đang gõ dở vẫn còn.
+- Phiên nào Claude đang làm dở thì để làm xong rồi mới giải phóng.
+- Terminal đã gõ lệnh, hay phiên còn lệnh chạy nền (dev server chẳng hạn), thì app hỏi trước khi dừng. Có thể chọn chừa các tab đó.
+- Terminal mở lại là một shell mới, cuộn lên để đọc chữ cũ.
+- Remote Control của các phiên đó tắt cho tới khi bạn mở lại.
+
 ## Tắt app khi Claude đang làm
 
 Phiên Claude chạy trong một tiến trình nền riêng. Tắt app lúc Claude đang làm dở thì app hỏi: để chạy ngầm, dừng hết, hay ở lại. Để chạy ngầm thì Claude làm tiếp, mở lại Nah Center là nối vào đúng chỗ đang chạy, câu hỏi đang chờ cũng còn nguyên. App lỗi hay cập nhật giữa chừng cũng không ngắt phiên. Việc xong hết thì tiến trình nền tự thoát, không chiếm RAM nữa.

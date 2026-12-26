@@ -389,5 +389,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 #update{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;margin-top:8px;border-radius:6px;background:var(--btn);color:#ffffff;font-size:calc(12.5px*var(--z));flex:none;width:100%}#update:hover{background:#026ec1}#update svg{stroke:#ffffff}.collapsed #update{justify-content:center;padding:0}.collapsed #update span{display:none}
 .card.hold{border-color:#6b5a1e}
 /* RAM theo project: ở mỗi dòng bên trái và trong bảng RAM */
-.pram{flex:none;align-self:center;color:var(--faint);font-size:calc(11.5px*var(--z));font-variant-numeric:tabular-nums;white-space:nowrap;min-width:28px;text-align:right}.proj .x{position:absolute;right:8px}.proj:hover .pram,.proj:has(.x:focus-visible) .pram{visibility:hidden}.collapsed .pram{display:none}
+.pram{flex:none;align-self:center;color:var(--faint);font-size:calc(11.5px*var(--z));font-variant-numeric:tabular-nums;white-space:nowrap;min-width:28px;text-align:right}.proj .x{position:absolute;right:8px}.proj .zz{position:absolute;right:33px;width:24px;height:24px;opacity:0}.proj:hover .zz,.proj .zz:focus-visible{opacity:1}.proj .zz[hidden]{display:none}.proj:hover:has(.zz:not([hidden])) .pram{min-width:52px}.pram svg{display:block;width:14px;height:14px;margin-left:auto}.collapsed .zz{display:none}.proj:hover .pram,.proj:has(.zz:focus-visible) .pram,.proj:has(.x:focus-visible) .pram{visibility:hidden}.collapsed .pram{display:none}
 #menu .pgroup{display:flex;justify-content:space-between;gap:16px;color:var(--text);font-weight:600;padding-top:9px}#menu .pgroup b{font-variant-numeric:tabular-nums}
+/* tab đã giải phóng RAM */
+.tab.nap span{opacity:.6}.empty .moon{width:34px;height:34px;color:var(--faint);stroke-width:1.1}

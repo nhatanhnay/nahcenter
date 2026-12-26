@@ -156,6 +156,17 @@ New sessions start in Auto mode, as in Claude Code, where another model reviews 
 
 Rings in the left column: solid yellow needs you, spinning blue is running, green has finished and is unread, grey has nothing new.
 
+## Free up RAM
+
+Done with a project for the day? Hover over it on the left and click the moon, or use **⋯** → **Free up RAM**. Nah Center stops that project's Claude Code, terminals and web pages, but keeps every tab.
+
+- Click the project or a tab to open it again. The conversation is read back from history, and only the tab you open uses RAM.
+- Text you haven't sent stays in the box.
+- A session that is still working is left to finish, then freed.
+- If you have used a terminal, or a session left a command running in the background, it asks before stopping them. You can choose to leave those alone.
+- A terminal opens with a new shell. Scroll up to read the old text.
+- Remote Control for those sessions is off until you open them again.
+
 ## Closing the app while Claude works
 
 Claude sessions run in a separate background process. If you close the app while Claude is busy, it asks whether to keep running, stop everything, or stay. If you keep it running, Claude carries on, and opening Nah Center again reconnects you to the same point, including any question waiting for an answer. A crash or an update doesn't interrupt sessions either. When all the work is done, the background process exits by itself.

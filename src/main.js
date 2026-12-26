@@ -277,11 +277,11 @@ ipcMain.handle('pick', async (_, distro) => {
   });
   return r.canceled ? [] : describe(r.filePaths);
 });
-ipcMain.handle('confirm', async (_, message, detail, ok) => {
+ipcMain.handle('confirm', async (_, message, detail, ok, alt) => {
   const r = await dialog.showMessageBox(win, {
-    type: 'question', buttons: [ok, T('Hủy')], defaultId: 1, cancelId: 1, noLink: true, message, detail,
+    type: 'question', buttons: [ok, ...(alt ? [alt] : []), T('Hủy')], defaultId: alt ? 2 : 1, cancelId: alt ? 2 : 1, noLink: true, message, detail,
   });
-  return r.response === 0;
+  return alt ? [1, 2, 0][r.response] : r.response === 0;      // có nút thứ hai thì trả 1, 2, hoặc 0 là hủy
 });
 ipcMain.on('lang', e => { e.returnValue = T.lang(); });
 ipcMain.on('save', (_, patch) => {

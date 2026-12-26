@@ -416,7 +416,7 @@ setInterval(() => { for (const t of terms.values()) if (t.kind === 'chat' && t.c
 // ---------- mở phiên ----------
 async function openChat(t) {
   if (t.opened) return; t.opened = true;
-  if (t.sid || t.fork) await loadHistory(t); else emptyView(t); t.shown = true;
+  const id = t.id; if (t.sid || t.fork) await loadHistory(t); else emptyView(t); if (t.id !== id) return; t.shown = true;      // mã đổi: vừa bị giải phóng RAM (rest.js)
   if (t.hold) drawHold(t);
   start_(t);
 }
@@ -516,8 +516,8 @@ async function historyMenu(p, anchor) {
   };
 }
 async function loadHistory(t) {
-  const p = byId(t.pid), wait = note(t, T('Đang tải hội thoại…'));
-  const h = await nah.chatHistory(t.sid || t.fork.sid, p.path);
+  const p = byId(t.pid), id = t.id, wait = note(t, T('Đang tải hội thoại…'));
+  const h = await nah.chatHistory(t.sid || t.fork.sid, p.path); if (t.id !== id) return;
   if (!t.sid) { const i = h.messages.findIndex(m => m.uuid === t.fork.at); if (i >= 0) h.messages.length = i + 1; }
   wait.remove(); t.quiet = true;
   if (h.cut) olderRow(t, t.sid || t.fork.sid, h.messages[0].uuid, h.cut);
@@ -601,7 +601,7 @@ function start_(t) {
 }
 async function setRemote(t, on) {
   t.rc = { state: on ? 'connecting' : 'off' }; t.rcOff = !on; footer(t);
-  const r = await nah.chatRemote(t.id, on, t.custom || t.title);
+  const id = t.id, r = await nah.chatRemote(id, on, t.custom || t.title); if (t.id !== id) return;
   t.rc = { ...r, url: r.url || t.rc.url }; footer(t);
 }
 function remoteMenu(t) {
@@ -631,7 +631,7 @@ async function submit(t, given) {
   // file đính kèm được gửi thành dòng @đường-dẫn ở đầu tin, Claude Code tự đọc
   if (given == null && t.files.length) { const m = t.files.map(mention).join(' '); text = /^\//.test(text) ? `${text} ${m}` : text ? `${m}\n${text}` : m; }
   const images = given == null ? t.images : []; if (given == null) { t.images = []; t.last = t.ta.value.trim(); t.ta.value = ''; t.files = []; drawThumbs(t); }
-  t.goes = 0; dropHold(t); const uuid = crypto.randomUUID(), queued = t.working; t.sent.add(uuid);
+  t.goes = 0; t.nap = false; p.rest = null; dropHold(t); const uuid = crypto.randomUUID(), queued = t.working; t.sent.add(uuid);
   const b = bubble(t, text, images, uuid); if (queued) { b.classList.add('queued'); (t.queued ||= new Map()).set(uuid, b); }
   if (!t.sid && !t.title && text) t.title = text.split('\n')[0].slice(0, 60);
   setWorking(t, true, t.working ? t.activity : T('Đang nghĩ')); scroll(t, true);

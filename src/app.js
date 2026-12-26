@@ -228,7 +228,7 @@ function show(id, slot) {
   if (slot == null) { const at = slots.indexOf(id); slot = at >= 0 ? at : active; }
   const at = slots.indexOf(id);
   if (at >= 0 && at !== slot) slots[at] = slots[slot];     // đổi chỗ hai ô
-  slots[slot] = id; active = slot;
+  slots[slot] = id; active = slot; if (byId(id)) byId(id).rest = null;
   save(); render(); wake(); seen(); focusActive();
 }
 // mở terminal đầu tiên khi project được xem, không mở hàng loạt lúc khởi động
@@ -385,7 +385,8 @@ function makePane(i) {
 }
 function iconBtn(d, label, fn) { const b = el('button', 'icon'); b.title = label; b.setAttribute('aria-label', label); b.append(svg(d)); b.onclick = () => fn(b); return b; }
 function fillPane(s, p, i) {
-  const [head, body] = s.firstChild.children, side = p && curTerm(p)?.map?.el; for (const m of s.querySelectorAll(':scope > .map')) if (m !== side) m.remove(); if (side && side.parentNode !== s) s.append(side);
+  if (p?.rest && p.rest !== curTerm(p)) p.rest = null; const napping = !!p?.rest && asleep(p.rest);
+  const [head, body] = s.firstChild.children, side = p && !napping && curTerm(p)?.map?.el; for (const m of s.querySelectorAll(':scope > .map')) if (m !== side) m.remove(); if (side && side.parentNode !== s) s.append(side);
   head.hidden = !p; head.classList.remove('tight'); head.replaceChildren();
   if (!p) {
     const e = el('div', 'empty');
@@ -411,7 +412,7 @@ function fillPane(s, p, i) {
     const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = b.dataset.k = t.id; b.draggable = true;
     if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); b.append(el('span'));
     // tab đang chọn thì không dựng lại, để nhấp đúp đổi tên còn bắt được
-    b.onclick = () => { active = i; if (p.cur !== k) { p.cur = k; render(); } seen(); focusActive(); };
+    b.onclick = () => { active = i; if (p.cur !== k || p.rest) { p.cur = k; p.rest = null; render(); } seen(); focusActive(); };
     b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
     b.onauxclick = e => { if (e.button === 1) closeTerm(t); };
     const x = el('button', 'tx'); x.title = T('Đóng (Ctrl+Shift+W)'); x.setAttribute('aria-label', T('Đóng')); x.append(svg(ICON.x));
@@ -434,12 +435,15 @@ function fillPane(s, p, i) {
     hasCode && [T('Mở trong VS Code'), () => nah.code(p.path)],
     [T('Mở folder'), () => nah.reveal(p.path)],
     [T('Chép đường dẫn'), () => navigator.clipboard.writeText(p.wsl ? p.root : p.path)],
+    p.terms.some(awake) && [T('Giải phóng RAM'), () => restProject(p), T('Dừng tiến trình, giữ các tab')],
     null, [T('Bỏ khỏi Nah Center'), () => removeProject(p)],
   ].filter(v => v !== false)));
   dots.firstChild.style.cssText = 'stroke-width:2.2;stroke-linecap:round';
   head.append(dots);
   const t = curTerm(p);
-  if (t) {
+  if (napping) restPage(p, body);
+  else if (t) {
+    if (!p.rest) wakeTab(t);
     if (body.firstChild !== t.host || body.children.length > 1) {
       const top = t.log?.scrollTop; body.replaceChildren(t.host);
       if (t.kind === 'chat') { if (t.stick) scroll(t); else t.log.scrollTop = top; wakeLog(t); } else if (t.x?.element) requestAnimationFrame(() => fitIn(body));
@@ -469,8 +473,9 @@ function renderList() {
     const txt = el('div', 'txt'); txt.append(el('div', 'name', p.name), el('div', 'sub'));
     const x = iconBtn(ICON.x, T`Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
     x.addEventListener('click', e => e.stopPropagation());
-    r.append(el('span', 'ring', i + 1), txt, el('span', 'pram'), x);
-    r.onclick = e => { if (!e.target.closest('.x')) show(p.id); };
+    const z = iconBtn(MOON, T`Giải phóng RAM của ${p.name}, giữ nguyên các tab`, () => restProject(p)); z.classList.add('zz'); z.addEventListener('click', e => e.stopPropagation());
+    r.append(el('span', 'ring', i + 1), txt, el('span', 'pram'), z, x);
+    r.onclick = e => { if (!e.target.closest('.x,.zz')) show(p.id); };
     r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(p.id); } };
     r.ondragstart = e => { dragId = p.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', p.name); };
     r.ondragend = () => { dragId = null; };
@@ -500,9 +505,9 @@ function paint() {
     r.setAttribute('aria-label', `${p.name}${LABEL[s] ? ', ' + LABEL[s] : ''}`); projRam(r, p);
   });
   document.querySelectorAll('.tab').forEach(b => { const t = terms.get(b.dataset.t); if (!t) return;
-    b.dataset.s = t.status; const sp = b.querySelector('span'), l = label(t);
+    b.dataset.s = t.status; b.classList.toggle('nap', asleep(t)); const sp = b.querySelector('span'), l = label(t);
     if (sp && sp.textContent !== l) sp.textContent = l;
-    b.title = l + (t.cmd ? T`\nMở bằng: ${t.cmd}` : '') + T('\nNhấp đúp để đổi tên');
+    b.title = l + (t.cmd ? T`\nMở bằng: ${t.cmd}` : '') + (asleep(t) ? T('\nĐã giải phóng RAM, bấm để mở lại') : '') + T('\nNhấp đúp để đổi tên');
   });
   [...$('#panes').children].forEach((s, i) => s.classList.toggle('active', i === active));
   const sum = $('#summary'); sum.replaceChildren();

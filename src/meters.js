@@ -54,8 +54,9 @@ const chatCpu = m => m?.procs.some(x => x.cpu != null) ? m.procs.reduce((s, x) =
 // RAM của một project: mọi phiên Claude của nó cộng lại, kể cả lệnh Claude đang chạy như dev server
 const projMb = p => ram ? p.terms.reduce((s, t) => s + (t.live ? chatMb(ram.chats[t.id]) : 0), 0) : 0;
 function projRam(r, p) {
-  const mb = projMb(p), n = r.querySelector('.pram'), text = mb ? heavy(mb) : ''; if (n.textContent !== text) n.textContent = text;
-  n.title = mb ? T`RAM của project ${p.name}: ${text}\n${p.terms.filter(t => t.live).length} phiên Claude, chạy trong ${p.wsl ? 'WSL' : 'Windows'}` : '';
+  const mb = projMb(p), n = r.querySelector('.pram'), text = mb ? heavy(mb) : '', nap = !mb && slept(p); if (n.textContent !== text) n.textContent = text;
+  if (nap !== !!n.querySelector('svg')) n.replaceChildren(...(nap ? [svg(MOON)] : [text])); r.querySelector('.zz').hidden = !p.terms.some(awake);
+  n.title = nap ? T('Đã giải phóng RAM. Bấm vào project để mở lại.') : mb ? T`RAM của project ${p.name}: ${text}\n${p.terms.filter(t => t.live).length} phiên Claude, chạy trong ${p.wsl ? 'WSL' : 'Windows'}` : '';
 }
 // một cột đứng: đầy tới đâu là dùng tới đó. warn: từ bao nhiêu % thì vàng, rồi đỏ
 const bars = new Map();
