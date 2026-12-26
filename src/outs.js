@@ -1,7 +1,6 @@
 'use strict';
 // Nửa dưới của bảng bên phải: danh sách file trong phiên này (output) và những file đang mở, mỗi file một tab.
 const KINDS = { sent: T('gửi bạn'), made: T('tạo mới'), edit: T('đã sửa'), ref: '' }, RANKS = { ref: 0, edit: 1, made: 2, sent: 3 };
-const PIC_ICON = 'M2.5 3.5h11v9h-11zM3 11l3-3 2.5 2.5L10.5 8.5 13 11M10.8 6.1h.01';
 const outsOf = t => t.outs ||= { list: [], tabs: [], cur: null };      // cur null: đang ở danh sách
 const gone = new Map();                                                // đường dẫn không có thật, khỏi hỏi lại trong 30 giây
 
@@ -53,7 +52,7 @@ function drawOuts(t) {
   const tab = (name, x, title) => {
     const b = el('div', 'otab' + (o.cur === x ? ' on' : '')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', o.cur === x); b.tabIndex = 0; b.title = title; b.append(el('span', '', name));
     b.onclick = () => pickSide(t, x); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSide(t, x); } };
-    if (x) { b.dataset.k = x.key; b.draggable = true; const c = el('button', 'tx'); c.title = T('Đóng'); c.setAttribute('aria-label', T`Đóng ${name}`); c.append(svg(ICON.x)); c.onclick = e => { e.stopPropagation(); closeSide(t, x); }; b.append(c); b.onauxclick = e => { if (e.button === 1) closeSide(t, x); }; }
+    if (x) { b.dataset.k = x.key; b.draggable = true; const c = el('button', 'tx'); c.title = T('Đóng'); c.setAttribute('aria-label', T`Đóng ${name}`); c.append(svg('x')); c.onclick = e => { e.stopPropagation(); closeSide(t, x); }; b.append(c); b.onauxclick = e => { if (e.button === 1) closeSide(t, x); }; }
     else if (o.list.length) b.append(el('span', 'dim', o.list.length)); return b;
   };
   const left = O.bar.scrollLeft; O.bar.replaceChildren(tab('Output', null, T('File Claude tạo, sửa, gửi hoặc nhắc tới trong phiên này')), ...o.tabs.map(x => tab(x.key.split(/[\\/]/).pop(), x, x.key))); O.bar.scrollLeft = left; O.row.see();
@@ -61,7 +60,7 @@ function drawOuts(t) {
   O.list.hidden = !!o.cur; O.view.box.hidden = !o.cur; if (o.cur) return;
   const sig = JSON.stringify(o.list.map(a => [a.key, a.kind])); if (O.list.dataset.sig === sig) return; O.list.dataset.sig = sig;
   O.list.replaceChildren(...(o.list.length ? o.list.map(a => {
-    const b = btn('oitem', null, e => openAt(p, a.file, 0, e), a.key); b.append(svg(MEDIA.test(a.file) ? PIC_ICON : FILE_ICON), el('span', 'on_', a.base), el('span', 'dim od', a.dir), el('span', 'dim ok_', KINDS[a.kind])); return b;
+    const b = btn('oitem', null, e => openAt(p, a.file, 0, e), a.key); b.append(svg(MEDIA.test(a.file) ? 'picture' : 'file'), el('span', 'on_', a.base), el('span', 'dim od', a.dir), el('span', 'dim ok_', KINDS[a.kind])); return b;
   }) : [el('p', 'dim', T('Chưa có file nào.'))]));
 }
 // mở file thành tab; đã mở rồi thì chuyển sang tab đó

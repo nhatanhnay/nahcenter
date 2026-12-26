@@ -1,7 +1,6 @@
 'use strict';
 // Bấm link: hỏi mở ở đâu. Và tab trang web ngay trong project (tiện xem localhost).
 // Trang chạy trong tiến trình riêng, không chạm được vào app; main.js giữ phần chặn.
-const WI = { back: 'M10 3L5 8l5 5', fwd: 'M6 3l5 5-5 5', reload: 'M12.8 8.6A4.9 4.9 0 118 3.1c1.7 0 3.1.8 4 2M12.6 2.4v3h-3', out: 'M9.5 3H13v3.5M13 3L7.5 8.5M11 9.5V13H3V5h3.5' };
 const LINKS = { ask: T('Hỏi mỗi lần'), app: T('Mở trong Nah Center'), web: T('Mở bằng trình duyệt') };
 let linkMode = 'ask';
 function setLinks(v) { linkMode = v; nah.save({ links: v }); }
@@ -32,14 +31,14 @@ function newWeb(p, url) {
   const host = el('div', 'host web'), bar = el('div', 'wbar'), addr = el('input', 'say'), spot = el('div', 'wspot'); let wv;
   const t = { id: 'w' + nextId++, kind: 'web', pid: p.id, host, spot, wv: null, url, status: 'idle', name: nice(url).split('/')[0], title: '', line: '', used: false };
   const ib = (d, title, fn) => { const b = btn('icon', null, fn, title); b.append(svg(d)); return b; };
-  const back = ib(WI.back, T('Trang trước (Alt+←)'), () => wv.goBack()), fwd = ib(WI.fwd, T('Trang sau (Alt+→)'), () => wv.goForward());
-  const load = ib(WI.reload, T('Tải lại (Ctrl+R)'), () => t.busy ? wv.stop() : again());
+  const back = ib('back', T('Trang trước (Alt+←)'), () => wv.goBack()), fwd = ib('forward', T('Trang sau (Alt+→)'), () => wv.goForward());
+  const load = ib('reload', T('Tải lại (Ctrl+R)'), () => t.busy ? wv.stop() : again());
   addr.value = url; addr.spellcheck = false; addr.setAttribute('aria-label', T('Địa chỉ'));
-  bar.append(back, fwd, load, addr, ib(WI.out, LINKS.web, () => nah.openUrl(t.url))); host.append(bar, spot);
+  bar.append(back, fwd, load, addr, ib('out', LINKS.web, () => nah.openUrl(t.url))); host.append(bar, spot);
   // webview gỡ khỏi trang là tải lại từ đầu, nên nó nằm ở lớp riêng và chỉ xếp chồng đúng lên chỗ trống của tab
   webSizer.observe(spot);
 
-  const state = () => { let b = false, f = false; try { b = wv.canGoBack(); f = wv.canGoForward(); } catch {} back.disabled = !b; fwd.disabled = !f; load.replaceChildren(svg(t.busy ? ICON.x : WI.reload)); load.title = t.busy ? T('Dừng tải') : T('Tải lại (Ctrl+R)'); };
+  const state = () => { let b = false, f = false; try { b = wv.canGoBack(); f = wv.canGoForward(); } catch {} back.disabled = !b; fwd.disabled = !f; load.replaceChildren(svg(t.busy ? 'x' : 'reload')); load.title = t.busy ? T('Dừng tải') : T('Tải lại (Ctrl+R)'); };
   const at = u => { t.url = u; if (document.activeElement !== addr) addr.value = u; state(); };
   const again = () => { if (t.fail) { t.fail = ''; spot.replaceChildren(); placeWebs(); wv.loadURL(t.url).catch(() => {}); } else wv.reload(); };
   const fail = (text, code) => {
@@ -51,7 +50,7 @@ function newWeb(p, url) {
     const me = wv, on = (name, f) => me.addEventListener(name, e => { if (t.wv === me) f(e); });      // trang vừa bỏ đi thì thôi nghe
     on('did-start-loading', () => { t.busy = true; state(); });
     on('did-stop-loading', () => { t.busy = false; state(); });
-    on('did-navigate', e => { t.name = nice(e.url).split('/')[0]; t.title = ''; at(e.url); paint(); });
+    on('did-navigate', e => { t.name = nice(e.url).split('/')[0]; if (e.url !== t.url) t.title = ''; at(e.url); paint(); });
     on('did-navigate-in-page', e => { if (e.isMainFrame) at(e.url); });
     on('page-title-updated', e => { t.title = e.title; paint(); });
     on('did-fail-load', e => {

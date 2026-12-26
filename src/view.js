@@ -27,9 +27,9 @@ function makeViewer(box, big) {
   v.raw = btn('ghost', T('Xem mã'), () => { v.s.raw = !v.s.raw; fillView(v); });
   v.code = btn('ghost', big ? T('Mở trong VS Code') : 'VS Code', () => nah.openFile(path(), v.s.file, v.s.line), T('Mở trong VS Code'));
   v.out = btn('ghost', T('Mở bằng app khác'), () => nah.openOut(path(), v.s.file));
-  v.dir = iconBtn('M2.5 4.5v8h11v-6.5H8L6.5 4.5z', T('Mở folder chứa file'), () => nah.openOut(path(), v.s.file, true));
+  v.dir = iconBtn('folder', T('Mở folder chứa file'), () => nah.openOut(path(), v.s.file, true));
   top.append(v.name, v.info, v.pos, el('span', 'grow'), v.raw, v.code, v.out, v.dir);
-  top.append(big ? iconBtn(ICON.x, T('Đóng (Esc)'), closeBig) : iconBtn('M9.5 3h3.5v3.5M13 3L9 7M6.5 13H3V9.5M3 13l4-4', T('Phóng to cả cửa sổ'), () => openBig(v.s.p, v.s.file, v.s.line)));
+  top.append(big ? iconBtn('x', T('Đóng (Esc)'), closeBig) : iconBtn('expand', T('Phóng to cả cửa sổ'), () => openBig(v.s.p, v.s.file, v.s.line)));
   box.classList.add('viewer'); box.append(top, v.stage); return v;
 }
 function showIn(v, s) {
@@ -87,7 +87,7 @@ const Big = makeViewer($('#viewer'), true);
 {
   const go = d => { bigList.i = (bigList.i + d + bigList.list.length) % bigList.list.length; bigList.line = 0; drawBig(); };
   const nav = (d, path, name) => { const b = btn('icon vnav ' + (d < 0 ? 'l' : 'r'), null, () => go(d), name); b.append(svg(path)); return b; };
-  Big.nav = [nav(-1, 'M10 3.5L5.5 8l4.5 4.5', T('Trước')), nav(1, 'M6 3.5L10.5 8 6 12.5', T('Sau'))]; Big.box.append(...Big.nav);
+  Big.nav = [nav(-1, 'left', T('Trước')), nav(1, 'right', T('Sau'))]; Big.box.append(...Big.nav);
   Big.stage.onclick = e => { if (e.target === Big.stage && Big.box.dataset.kind === 'image') closeBig(); };
   Big.box.onkeydown = e => {
     const many = bigList?.list.length > 1 && !/^(VIDEO|AUDIO|INPUT)$/.test(e.target.tagName);

@@ -209,3 +209,5 @@ Pull requests are welcome. The code is plain JavaScript without a build step: `s
 ## Licence
 
 [MIT](LICENSE). It covers the code in this repo. Claude Code and the Claude Agent SDK are installed from npm and stay under Anthropic's own terms.
+
+The icons in `src/icons.js` are adapted from [It's Hover](https://www.itshover.com), under the [Apache License 2.0](src/icons-LICENSE.txt).

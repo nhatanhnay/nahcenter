@@ -2,7 +2,6 @@
 // Giải phóng RAM của một project: dừng mọi tiến trình của nó nhưng giữ nguyên các tab. Bấm vào tab nào thì tab đó mở lại,
 // hội thoại đọc lại từ lịch sử. Phiên đang làm dở thì để làm xong rồi mới giải phóng.
 // t.nap: tab này nên nghỉ mỗi khi rảnh, tới lúc bạn mở nó ra. p.rest: tab đang đứng lúc bấm giải phóng ở chính project đang xem.
-const MOON = 'M13 9.6A5.6 5.6 0 016.4 3 5.4 5.4 0 108 13.4a5.4 5.4 0 005-3.8z';
 const doing = t => t.kind === 'chat' && (t.working || t.bgRun || t.asks.length > 0);
 const bgCmds = t => t.kind === 'chat' ? [...t.cmds.values()].filter(c => c.on && c.bg) : [];
 const awake = t => t.kind === 'chat' ? !!(t.live || t.starting || t.opened) : t.kind === 'term' ? !t.dead : t.kind === 'web' && t.wv.isConnected;
@@ -52,6 +51,6 @@ function wakeTab(t) {
 }
 function restPage(p, body) {
   const key = 'nghi ' + p.rest.id; if (body.firstChild?.dataset?.page === key) return;
-  const e = el('div', 'empty'), b = btn('primary', T('Mở lại'), () => show(p.id)), m = svg(MOON); e.dataset.page = key; m.setAttribute('class', 'moon');
+  const e = el('div', 'empty'), b = btn('primary', T('Mở lại'), () => show(p.id)), m = svg('moon'); e.dataset.page = key; m.classList.add('moon');
   e.append(m, el('h1', '', T('Đã giải phóng RAM')), el('p', '', T('Các tab vẫn còn nguyên. Bấm vào tab nào thì tab đó mở lại, hội thoại được đọc lại từ lịch sử.')), b); body.replaceChildren(e); b.focus();
 }

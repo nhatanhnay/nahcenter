@@ -114,7 +114,7 @@ function toggleMap(t) { if (t.map) { const v = t.map.out.view; if (outsOf(t).cur
 function buildMap(t) {
   const e = el('aside', 'map'); e.setAttribute('aria-label', T('Hoạt động')); e.style.width = `calc(${mapShare * 100}% - 4px)`;
   const top = el('div', 'maphead'), grip = el('div', 'grip'), sum = el('div', 'msum'), wrap = el('div', 'mwrap'), cv = el('div', 'mcv'), left = el('div', 'mleft'), right = el('div', 'mright');
-  top.append(el('h3', '', T('Hoạt động')), el('span', 'grow'), iconBtn(ICON.x, T('Đóng'), () => toggleMap(t)));
+  top.append(el('h3', '', T('Hoạt động')), el('span', 'grow'), iconBtn('x', T('Đóng'), () => toggleMap(t)));
   const lines = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); lines.setAttribute('class', 'medges'); lines.setAttribute('aria-hidden', 'true');
   const upper = el('div', 'mupper'), bar = el('div', 'hgrip'); if (mapTop) upper.style.height = mapTop * 100 + '%';
   cv.append(lines, left, right); wrap.append(cv); upper.append(top, sum, wrap);
@@ -132,7 +132,7 @@ function buildMap(t) {
   t.map = { el: e, sum, left, right, lines, wrap, nodes: new Map(), watch, old: false }; const low = buildOuts(t); low.prepend(bar); e.append(grip, upper, low); t.host.closest('.pane')?.append(e); watch.observe(cv); watch.observe(left); watch.observe(right);
 }
 // biểu tượng trạng thái nằm ở đầu nhánh
-const AICON = { ok: 'M4.6 8.3l2.3 2.3 4.5-4.8', old: 'M4.6 8.3l2.3 2.3 4.5-4.8', bad: 'M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8', stop: 'M6 6h4v4H6z', proc: 'M4.8 5.6L7.2 8l-2.4 2.4M8.6 10.6h2.8' };
+const AICON = { ok: 'check', old: 'check', bad: 'x', stop: 'stop', proc: 'terminal' };
 function stateIcon(state) { const i = el('span', 'mico'); if (AICON[state]) i.append(svg(AICON[state])); i.title = STATE[state] || ''; return i; }
 const STATE = { run: T('Đang chạy'), ok: T('Xong'), bad: T('Lỗi'), stop: T('Đã dừng'), old: T('Xong') };
 function drawMap(t) {
@@ -173,7 +173,7 @@ function drawMap(t) {
     put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), Math.round(use.cpu), use.card, cmds.map(c => c.id).join()], n => {
       n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.setProperty('--d', depth); n.dataset.parent = a.parent || 'main';
       const h = el('div', 'mtop'); h.append(stateIcon(a.state), btn('mname', a.name || a.type || 'Agent', () => jump(t, a.id), T('Tới chỗ này trong hội thoại')), el('span', 'mt dim'));
-      if (a.state === 'run' && a.taskId) { const x = iconBtn(CI.stop, T('Dừng agent này'), async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
+      if (a.state === 'run' && a.taskId) { const x = iconBtn('stop', T('Dừng agent này'), async () => { const e = await nah.chatStopTask(t.id, a.taskId); if (e.error) toast(e.error); }); h.append(x); }
       n.append(h); if (['run', 'bad', 'stop'].includes(a.state)) n.append(el('div', 'mact', a.state === 'run' ? a.act || T('Đang nghĩ') : STATE[a.state]));
       if (kb || cmds.length) { const c = el('div', 'mcmd'); c.append(el('code', '', (cmds.at(-1)?.text || cmds.at(-1)?.desc || '').split('\n')[0]), el('b', '', usageOf(use))); c.title = T`RAM và CPU của lệnh agent này đang chạy\n${cmds.map(c => c.text || c.desc).join('\n')}`; n.append(c); }
       const about = [a.type && a.type !== 'general-purpose' ? a.type : '', a.model, a.steps ? T`${a.steps} bước` : '', a.tokens ? fmtTok(a.tokens) : ''].filter(Boolean).join(' · '); if (about) n.append(el('div', 'mmeta dim', about));

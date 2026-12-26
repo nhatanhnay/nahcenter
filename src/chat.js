@@ -8,15 +8,11 @@ const MODES = [
   ['auto', 'Auto', T('Model khác xét duyệt hầu hết các bước thay bạn')],
 ];
 const EFFORT = [['low', T('Thấp')], ['medium', T('Vừa')], ['high', T('Cao')], ['xhigh', T('Rất cao')], ['max', T('Tối đa')]];
-const CI = {
-  slash: 'M3 2.5h10a.5.5 0 01.5.5v10a.5.5 0 01-.5.5H3a.5.5 0 01-.5-.5V3a.5.5 0 01.5-.5zM9.6 5L6.4 11', up: 'M8 13V3.5M4 7l4-4 4 4', stop: 'M4.5 4.5h7v7h-7z', down: 'M4 6.5l4 4 4-4', copy: 'M5.5 5.5h7v7h-7zM3.5 10.5v-7h7',
-  remote: 'M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM5 11.2a4.5 4.5 0 010-6.4M11 4.8a4.5 4.5 0 010 6.4M3 13.2a7.3 7.3 0 010-10.4M13 2.8a7.3 7.3 0 010 10.4',
-};
 // chép xong thì icon đổi thành dấu tích xanh một lúc
 function copyFrom(b, text) {
   navigator.clipboard.writeText(text).then(() => {
-    b.replaceChildren(svg('M3 8.5l3.4 3.4L13 5')); b.classList.add('ok'); clearTimeout(b.back);
-    b.back = setTimeout(() => { b.classList.remove('ok'); b.replaceChildren(svg(CI.copy)); }, 1500);
+    const ok = svg('check'); b.replaceChildren(ok); lively(ok); b.classList.add('ok'); clearTimeout(b.back);
+    b.back = setTimeout(() => { b.classList.remove('ok'); b.replaceChildren(svg('copy')); }, 1500);
   }, () => toast(T('Chưa chép được, thử lại nhé.')));
 }
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -40,7 +36,7 @@ function md(node, text) {
     const lang = /language-([\w+#-]+)/.exec(c.className)?.[1], raw = c.textContent;
     c.innerHTML = highlight(raw, lang);
     const b = btn('icon copy', null, () => copyFrom(b, raw), T('Chép đoạn này'));
-    b.append(svg(CI.copy)); c.parentNode.append(b);
+    b.append(svg('copy')); c.parentNode.append(b);
   }
   swatches(node); findPaths(node);
 }
@@ -256,7 +252,7 @@ function drawTool(t, tool) {
   const long = ['Agent', T('Kế hoạch'), 'Skill'].includes(v.verb);
   if (body.length) {
     if (tool.open == null) tool.open = !(long && v.verb === 'Agent') && !v.quiet;
-    const c = btn('icon chev' + (tool.open ? ' open' : ''), null, () => { tool.open = !tool.open; drawTool(t, tool); }, tool.open ? T('Thu gọn') : T('Mở ra')); c.append(svg(CI.down)); head.append(c);
+    const c = btn('icon chev' + (tool.open ? ' open' : ''), null, () => { tool.open = !tool.open; drawTool(t, tool); }, tool.open ? T('Thu gọn') : T('Mở ra')); c.append(svg('down')); head.append(c);
   }
   const b = s.lastChild; b.replaceChildren(head, ...(tool.open ? body : []));
 }
@@ -288,12 +284,12 @@ function buildChat(t, p) {
   const bar = el('div', 'bar');
   t.bModel = btn('pill', '', () => modelMenu(t)); t.bMode = btn('pill mode', '', () => modeMenu(t));
   t.bSend = btn('send', null, () => t.working && !hasDraft(t) ? stopChat(t) : submit(t));
-  t.bRemote = btn('rc', null, () => remoteMenu(t)); t.bRemote.append(svg(CI.remote), el('span', '', 'Remote Control'));
+  t.bRemote = btn('rc', null, () => remoteMenu(t)); t.bRemote.append(svg('remote'), el('span', '', 'Remote Control'));
   t.ctx = btn('icon ctx', null, () => ctxMenu(t)); t.ctx.innerHTML = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><circle class="v" cx="8" cy="8" r="5.6" pathLength="100"/></svg>';
   t.bMap = btn('mapb', null, () => toggleMap(t), T('Hoạt động của phiên này: RAM, CPU, agent và file (Ctrl+Shift+A)')); t.bMap.append(el('i'), el('span'));
-  t.chips = el('div', 'chips2'); t.cache = el('span', 'cache'); t.cache.append(svg(ICON.clock), el('span'));
-  const plus = btn('icon', null, async () => attach(t, await nah.chatPickFiles(p.path)), T('Đính kèm file hoặc ảnh')); plus.append(svg(ICON.plus));
-  const slash = t.bSlash = btn('icon', null, () => t.pal && !t.pal.hidden ? closePal(t, true) : openPal(t, false), T('Bảng lệnh')); slash.append(svg(CI.slash)); slash.onmousedown = e => e.preventDefault();
+  t.chips = el('div', 'chips2'); t.cache = el('span', 'cache'); t.cache.append(svg('clock'), el('span'));
+  const plus = btn('icon', null, async () => attach(t, await nah.chatPickFiles(p.path)), T('Đính kèm file hoặc ảnh')); plus.append(svg('plus'));
+  const slash = t.bSlash = btn('icon', null, () => t.pal && !t.pal.hidden ? closePal(t, true) : openPal(t, false), T('Bảng lệnh')); slash.append(svg('slash')); slash.onmousedown = e => e.preventDefault();
   bar.append(plus, slash, t.ctx, t.bRemote, t.bMap, t.bModel, effortBar(t), t.bUltra, t.chips, el('span', 'grow'), t.cache, t.bMode, t.bSend);
   // câu Claude đoán bạn sắp nhắn: chữ mờ trong ô trống, Tab để lấy
   t.ghost = el('div', 'ghosttext'); t.ghost.hidden = true; const tab = btn('gtab', 'Tab', () => takeHint(t), T('Dùng gợi ý này')); tab.tabIndex = -1; tab.onmousedown = e => e.preventDefault(); t.ghost.append(el('span'), tab);
@@ -369,7 +365,7 @@ function fold(t) {
   const text = [n.read && T`đọc ${n.read} file`, n.find && T`tìm ${n.find} lần`, n.run && T`chạy ${n.run} lệnh`, n.web && T`tra web ${n.web} lần`, n.plan && T('cập nhật danh sách việc'), n.other && T`dùng ${n.other} công cụ khác`].filter(Boolean).join(', ');
   const f = el('div', 'step fold ' + (bad ? 'bad' : 'ok')), body = el('div', 'fbody'), first = tools[0].step, last = tools.at(-1).step;
   const b = btn('foldb', null, () => { f.classList.toggle('open'); b.setAttribute('aria-expanded', f.classList.contains('open')); }); b.setAttribute('aria-expanded', false);
-  b.append(el('span', '', text[0].toUpperCase() + text.slice(1)), ...(bad ? [el('span', 'minus', T`${bad} lỗi`)] : []), ...(no ? [el('span', 'dim', T`${no} bị từ chối`)] : []), svg(CI.down));
+  b.append(el('span', '', text[0].toUpperCase() + text.slice(1)), ...(bad ? [el('span', 'minus', T`${bad} lỗi`)] : []), ...(no ? [el('span', 'dim', T`${no} bị từ chối`)] : []), svg('down'));
   f.append(el('i', 'dot'), el('div', 'sbody')); f.lastChild.append(b, body); first.before(f);
   for (let x = f.nextSibling; x;) { const nx = x.nextSibling, end = x === last; body.append(x); if (end) break; x = nx; }
 }
@@ -384,7 +380,7 @@ function footer(t) {
   const m = MODES.find(x => x[0] === t.mode) || [t.mode, t.mode, ''];
   t.bMode.replaceChildren(svg(MODE_ICON[t.mode] || MODE_ICON.default), el('span', '', m[1])); t.bMode.title = m[2] + T('\nShift+Tab để đổi'); t.bMode.dataset.m = t.mode;
   const stop = t.working && !hasDraft(t);
-  t.bSend.replaceChildren(svg(stop ? CI.stop : CI.up)); t.bSend.disabled = !stop && !hasDraft(t);
+  t.bSend.replaceChildren(svg(stop ? 'stop' : 'up')); t.bSend.disabled = !stop && !hasDraft(t);
   t.bSend.title = stop ? T('Dừng') : t.working ? T('Xếp hàng') : T('Gửi (Enter)'); t.bSend.setAttribute('aria-label', t.bSend.title);
   t.bSend.classList.toggle('stop', stop); t.box.classList.toggle('working', t.working);
   const hint = hintsOn && !t.working && !t.asks.length && !t.ta.value && t.hint || ''; t.ghost.hidden = !hint; t.ghost.firstChild.textContent = t.ghost.title = hint;
@@ -396,7 +392,7 @@ function footer(t) {
   t.bRemote.title = { connected: T('Remote Control đang bật'), connecting: T('Đang bật Remote Control'), failed: T('Chưa bật được Remote Control'), off: T('Remote Control đang tắt') }[rc]; t.bRemote.setAttribute('aria-label', t.bRemote.title);
 }
 
-const MODE_ICON = { default: 'M8 14A6 6 0 108 2a6 6 0 000 12zM6.3 6.4a1.8 1.8 0 113 1.4c-.7.5-1.3.8-1.3 1.6M8 11.3v.1', acceptEdits: 'M3 13l.7-2.8 6.9-6.9 2.1 2.1-6.9 6.9z', plan: 'M3 4.5h10M3 8h10M3 11.5h6', auto: 'M8 14A6 6 0 108 2a6 6 0 000 12zM5.9 10.6L8 5.3l2.1 5.3M6.6 9h2.8' };
+const MODE_ICON = { default: 'shield', acceptEdits: 'pen', plan: 'list', auto: 'sparkles' };
 function ctxMenu(t) {
   const pct = t.window && t.used0 ? Math.round(100 * t.used0 / t.window) : 0;
   openMenu(t.ctx, [{ title: pct || t.used0 ? T`Ngữ cảnh đã dùng ${pct}%` : T('Ngữ cảnh còn trống'), sub: t.used0 && t.window ? T`${fmtTok(t.used0)} trong ${fmtTok(t.window)}. Khi gần đầy, Claude tự nén.` : '' }, [T('Nén hội thoại ngay'), () => submit(t, '/compact')], [T('Xóa ngữ cảnh'), () => submit(t, '/clear')]]);
@@ -642,10 +638,10 @@ async function submit(t, given) {
 }
 function bubble(t, text, images = [], uuid) {
   const b = el('div', 'me'); if (uuid) b.dataset.u = uuid;
-  if (uuid && !/^\//.test(text || '')) { t.trail.push({ uuid, prompt: text || '' }); const r = btn('icon back', null, () => rewindMenu(t, uuid, r), T('Quay về trước tin nhắn này')); r.append(svg('M5.5 3L2.5 6l3 3M2.5 6h7a4 4 0 010 8H6')); b.append(r); } else if (uuid) t.trail.push({ uuid });
+  if (uuid && !/^\//.test(text || '')) { t.trail.push({ uuid, prompt: text || '' }); const r = btn('icon back', null, () => rewindMenu(t, uuid, r), T('Quay về trước tin nhắn này')); r.append(svg('rewind')); b.append(r); } else if (uuid) t.trail.push({ uuid });
   if (images.length) { const r = el('div', 'pics'); for (const i of images) { const im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name || T('Ảnh đính kèm'); r.append(im); } b.append(r); }
   const [files, rest] = splitFiles(text || '');
-  if (files.length) { const r = el('div', 'mfiles'), p = byId(t.pid); for (const f of files) { const c = btn('fchip', null, () => openAt(p, f), f); c.append(svg(FILE_ICON), el('span', '', f.split('/').pop())); c.dataset.f = f; r.append(c); } b.append(r); }
+  if (files.length) { const r = el('div', 'mfiles'), p = byId(t.pid); for (const f of files) { const c = btn('fchip', null, () => openAt(p, f), f); c.append(svg('file'), el('span', '', f.split('/').pop())); c.dataset.f = f; r.append(c); } b.append(r); }
   if (rest) b.append(el('div', 'mtext', rest));
   return put(t, b);
 }
@@ -792,7 +788,7 @@ function relayOf(t, s, o) {
 function report(t, { title, body }) {
   const s = step(t, 'fold ok report'), box = el('div', 'fbody md'), first = body.split('\n').find(l => l.trim()) || '';
   const b = btn('foldb', null, () => { const on = s.classList.toggle('open'); b.setAttribute('aria-expanded', on); if (on && !box.firstChild) md(box, body); }); b.setAttribute('aria-expanded', false);
-  b.append(el('span', '', title), svg(CI.down), el('span', 'dim rline', first.replace(/[*`#]/g, ''))); s.lastChild.append(b, box);
+  b.append(el('span', '', title), svg('down'), el('span', 'dim rline', first.replace(/[*`#]/g, ''))); s.lastChild.append(b, box);
 }
 const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(x => x.type === 'text' ? x.text : x.type === 'image' ? T('[ảnh]') : '').join('\n') : '';
 function onUser(t, m, old) {
@@ -1007,7 +1003,6 @@ async function suggest(t) {
 }
 function moveAc(t, d) { const n = t.ac.children.length; t.acIdx = (t.acIdx + d + n) % n; [...t.ac.children].forEach((c, i) => c.classList.toggle('on', i === t.acIdx)); t.ac.children[t.acIdx].scrollIntoView({ block: 'nearest' }); }
 const mention = f => /\s/.test(f) ? `@"${f}"` : '@' + f;
-const FILE_ICON = 'M4.5 2.5h4.7l2.8 2.8v8.2h-7.5zM9 2.6v3h3';
 // tách dòng đầu chỉ gồm @file ra khỏi nội dung
 function splitFiles(s) { const m = /^((?:@"[^"\n]+"|@[^\s@]+)(?: (?:@"[^"\n]+"|@[^\s@]+))*)(?:\n([\s\S]*))?$/.exec(s); return m ? [[...m[1].matchAll(/@"([^"]+)"|@(\S+)/g)].map(x => x[1] || x[2]), m[2] || ''] : [[], s]; }
 
@@ -1031,7 +1026,7 @@ async function addImage(t, blob, name = T('Ảnh đã dán')) {
   } catch { note(t, T`Không đọc được ảnh ${name}.`, 'bad'); }
 }
 function drawThumbs(t) {
-  t.chips.replaceChildren(...t.files.map(f => { const c = el('span', 'fchip'); c.title = f; const x = btn('tx', null, () => { t.files = t.files.filter(q => q !== f); drawThumbs(t); footer(t); }, T`Bỏ ${f}`); x.append(svg(ICON.x)); c.append(svg(FILE_ICON), el('span', '', f.split('/').pop()), x); return c; }));
+  t.chips.replaceChildren(...t.files.map(f => { const c = el('span', 'fchip'); c.title = f; const x = btn('tx', null, () => { t.files = t.files.filter(q => q !== f); drawThumbs(t); footer(t); }, T`Bỏ ${f}`); x.append(svg('x')); c.append(svg('file'), el('span', '', f.split('/').pop()), x); return c; }));
   t.thumbs.hidden = !t.images.length;
-  t.thumbs.replaceChildren(...t.images.map(i => { const d = el('div', 'thumb'), im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name; const x = btn('tx', null, () => { t.images = t.images.filter(q => q !== i); drawThumbs(t); footer(t); }, T('Bỏ ảnh này')); x.append(svg(ICON.x)); d.append(im, x); return d; }));
+  t.thumbs.replaceChildren(...t.images.map(i => { const d = el('div', 'thumb'), im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name; const x = btn('tx', null, () => { t.images = t.images.filter(q => q !== i); drawThumbs(t); footer(t); }, T('Bỏ ảnh này')); x.append(svg('x')); d.append(im, x); return d; }));
 }

@@ -1,10 +1,8 @@
 'use strict';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-const svg = d => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 16 16"><path d="${d}"/></svg>`; return t.content.firstChild; };
 // phần chữ viết sẵn trong index.html
 if (T.lang() !== 'vi') { for (const e of document.body.querySelectorAll('[title],[aria-label]')) for (const a of ['title', 'aria-label']) if (e.hasAttribute(a)) e.setAttribute(a, T(e.getAttribute(a))); for (const e of document.body.querySelectorAll('button>span')) if (e.childElementCount === 0) e.textContent = T(e.textContent); }
-const ICON = { book: 'M3 3.2c2-.7 3.8-.5 5 .6 1.2-1.1 3-1.3 5-.6v9.3c-2-.7-3.8-.5-5 .6-1.2-1.1-3-1.3-5-.6zM8 3.8v9.3', clock: 'M8 4.5V8l2.3 1.5M8 14A6 6 0 108 2a6 6 0 000 12z', x: 'M4 4l8 8M12 4l-8 8', plus: 'M8 3v10M3 8h10', dots: 'M3.5 8h.01M8 8h.01M12.5 8h.01' };
 
 let projects = [];               // {id,path,name,branch,missing,terms,cur}
 let slots = [null];              // id project ở từng ô
@@ -336,7 +334,7 @@ function openMenu(anchor, items) {
     else if (it instanceof Node) m.append(it);
     else if (it.check) { const b = item('mi', '', () => {}, it.on()); b.append(el('span', '', it.check)); b.setAttribute('role', 'menuitemcheckbox'); b.onclick = () => { const v = !it.on(); it.flip(v); b.setAttribute('aria-checked', v); }; m.append(b); }      // bật tắt, giữ bảng mở
     else if (it.step) {
-      const row = el('div', 'stepr'), v = el('b', '', it.value()), b = (d, path, name) => { const x = el('button'); x.append(svg(path)); x.title = name; x.setAttribute('aria-label', `${it.step}: ${name}`); x.onclick = () => { it.set(it.value() + d); draw(); m.place(); }; return x; }, less = b(-1, 'M3.5 8h9', T('nhỏ hơn')), more = b(1, 'M8 3.5v9M3.5 8h9', T('to hơn'));
+      const row = el('div', 'stepr'), v = el('b', '', it.value()), b = (d, path, name) => { const x = el('button'); x.append(svg(path)); x.title = name; x.setAttribute('aria-label', `${it.step}: ${name}`); x.onclick = () => { it.set(it.value() + d); draw(); m.place(); }; return x; }, less = b(-1, 'minus', T('nhỏ hơn')), more = b(1, 'plus', T('to hơn'));
       const draw = () => { v.textContent = it.value(); less.disabled = it.value() <= it.min; more.disabled = it.value() >= it.max; }; draw(); row.append(el('span', '', it.step), less, v, more); m.append(row);
     }
     else if (it.chips) { const row = el('div', 'chips'); for (const [text, fn, on] of it.chips) row.append(item('', text, fn, on)); m.append(row); }
@@ -415,30 +413,29 @@ function fillPane(s, p, i) {
     b.onclick = () => { active = i; if (p.cur !== k || p.rest) { p.cur = k; p.rest = null; render(); } seen(); focusActive(); };
     b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
     b.onauxclick = e => { if (e.button === 1) closeTerm(t); };
-    const x = el('button', 'tx'); x.title = T('Đóng (Ctrl+Shift+W)'); x.setAttribute('aria-label', T('Đóng')); x.append(svg(ICON.x));
+    const x = el('button', 'tx'); x.title = T('Đóng (Ctrl+Shift+W)'); x.setAttribute('aria-label', T('Đóng')); x.append(svg('x'));
     x.onclick = e => { e.stopPropagation(); closeTerm(t); };
     b.append(x); tabs.append(b);
   });
   head.append(tabs);
   const at = p.bar ||= { left: 0, free: false, on: 0 }, now = curTerm(p)?.id; if (at.on !== now) { at.on = now; at.free = false; }      // chuyển tab thì cuộn tới tab đó
   tabBar(tabs, { group: 'p' + p.id, zone: head, at, move: (key, i) => { const t = terms.get(+key) || terms.get(key); p.terms = p.terms.filter(x => x !== t); p.terms.splice(i, 0, t); p.cur = i; save(); render(); seen(); focusActive(); } }).see();
-  if (!p.missing) head.append(iconBtn(ICON.plus, T('Mở phiên Claude hoặc terminal mới'), b => openMenu(b, [
+  if (!p.missing) head.append(iconBtn('plus', T('Mở phiên Claude hoặc terminal mới'), b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
     { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) }, null, { title: 'Terminal' },
     ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
     ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [T`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
   ])));
   head.append(el('span', 'grow'));
-  if (!p.missing) head.append(iconBtn(ICON.book, T('Sửa CLAUDE.md và file hướng dẫn (Ctrl+Shift+E)'), () => openDocs(p)));
-  if (!p.missing) { const h = iconBtn(ICON.clock, T('Phiên Claude cũ (Ctrl+Shift+H)'), b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
-  const dots = iconBtn(ICON.dots, T('Thêm lựa chọn'), b => openMenu(b, [
+  if (!p.missing) head.append(iconBtn('book', T('Sửa CLAUDE.md và file hướng dẫn (Ctrl+Shift+E)'), () => openDocs(p)));
+  if (!p.missing) { const h = iconBtn('history', T('Phiên Claude cũ (Ctrl+Shift+H)'), b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
+  const dots = iconBtn('dots', T('Thêm lựa chọn'), b => openMenu(b, [
     hasCode && [T('Mở trong VS Code'), () => nah.code(p.path)],
     [T('Mở folder'), () => nah.reveal(p.path)],
     [T('Chép đường dẫn'), () => navigator.clipboard.writeText(p.wsl ? p.root : p.path)],
     p.terms.some(awake) && [T('Giải phóng RAM'), () => restProject(p), T('Dừng tiến trình, giữ các tab')],
     null, [T('Bỏ khỏi Nah Center'), () => removeProject(p)],
   ].filter(v => v !== false)));
-  dots.firstChild.style.cssText = 'stroke-width:2.2;stroke-linecap:round';
   head.append(dots);
   const t = curTerm(p);
   if (napping) restPage(p, body);
@@ -471,9 +468,9 @@ function renderList() {
     r.title = p.path + (i < 9 ? `  (Ctrl+${i + 1})` : '');
     if (p.missing) r.classList.add('missing');
     const txt = el('div', 'txt'); txt.append(el('div', 'name', p.name), el('div', 'sub'));
-    const x = iconBtn(ICON.x, T`Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
+    const x = iconBtn('x', T`Bỏ ${p.name} khỏi Nah Center`, () => removeProject(p)); x.classList.add('x');
     x.addEventListener('click', e => e.stopPropagation());
-    const z = iconBtn(MOON, T`Giải phóng RAM của ${p.name}, giữ nguyên các tab`, () => restProject(p)); z.classList.add('zz'); z.addEventListener('click', e => e.stopPropagation());
+    const z = iconBtn('moon', T`Giải phóng RAM của ${p.name}, giữ nguyên các tab`, () => restProject(p)); z.classList.add('zz'); z.addEventListener('click', e => e.stopPropagation());
     r.append(el('span', 'ring', i + 1), txt, el('span', 'pram'), z, x);
     r.onclick = e => { if (!e.target.closest('.x,.zz')) show(p.id); };
     r.onkeydown = e => { if (e.target === r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); show(p.id); } };
