@@ -641,7 +641,7 @@ function bubble(t, text, images = [], uuid) {
   if (uuid && !/^\//.test(text || '')) { t.trail.push({ uuid, prompt: text || '' }); const r = btn('icon back', null, () => rewindMenu(t, uuid, r), T('Quay về trước tin nhắn này')); r.append(svg('rewind')); b.append(r); } else if (uuid) t.trail.push({ uuid });
   if (images.length) { const r = el('div', 'pics'); for (const i of images) { const im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name || T('Ảnh đính kèm'); r.append(im); } b.append(r); }
   const [files, rest] = splitFiles(text || '');
-  if (files.length) { const r = el('div', 'mfiles'), p = byId(t.pid); for (const f of files) { const c = btn('fchip', null, () => openAt(p, f), f); c.append(svg('file'), el('span', '', f.split('/').pop())); c.dataset.f = f; r.append(c); } b.append(r); }
+  if (files.length) { const r = el('div', 'mfiles'), p = byId(t.pid); for (const f of files) { const c = btn('fchip', null, () => openAt(p, f), f); c.append(fileIcon(f), el('span', '', f.split('/').pop())); c.dataset.f = f; r.append(c); } b.append(r); }
   if (rest) b.append(el('div', 'mtext', rest));
   return put(t, b);
 }
@@ -998,7 +998,7 @@ async function suggest(t) {
   }
   t.ac.hidden = !items.length; if (!items.length) return;
   t.acIdx = 0; t.acPick = i => { items[i].put(); t.ac.hidden = true; ta.focus(); footer(t); };
-  t.ac.replaceChildren(...items.map((it, i) => { const b = btn('acr', null, () => t.acPick(i)); b.tabIndex = -1; b.onmousedown = e => e.preventDefault(); b.append(el('span', '', it.text), el('span', 'dim', it.sub)); return b; }));
+  t.ac.replaceChildren(...items.map((it, i) => { const b = btn('acr', null, () => t.acPick(i)); b.tabIndex = -1; b.onmousedown = e => e.preventDefault(); b.append(fileIcon(it.text), el('span', '', it.text), el('span', 'dim', it.sub)); return b; }));
   moveAc(t, 0);
 }
 function moveAc(t, d) { const n = t.ac.children.length; t.acIdx = (t.acIdx + d + n) % n; [...t.ac.children].forEach((c, i) => c.classList.toggle('on', i === t.acIdx)); t.ac.children[t.acIdx].scrollIntoView({ block: 'nearest' }); }
@@ -1026,7 +1026,7 @@ async function addImage(t, blob, name = T('Ảnh đã dán')) {
   } catch { note(t, T`Không đọc được ảnh ${name}.`, 'bad'); }
 }
 function drawThumbs(t) {
-  t.chips.replaceChildren(...t.files.map(f => { const c = el('span', 'fchip'); c.title = f; const x = btn('tx', null, () => { t.files = t.files.filter(q => q !== f); drawThumbs(t); footer(t); }, T`Bỏ ${f}`); x.append(svg('x')); c.append(svg('file'), el('span', '', f.split('/').pop()), x); return c; }));
+  t.chips.replaceChildren(...t.files.map(f => { const c = el('span', 'fchip'); c.title = f; const x = btn('tx', null, () => { t.files = t.files.filter(q => q !== f); drawThumbs(t); footer(t); }, T`Bỏ ${f}`); x.append(svg('x')); c.append(fileIcon(f), el('span', '', f.split('/').pop()), x); return c; }));
   t.thumbs.hidden = !t.images.length;
   t.thumbs.replaceChildren(...t.images.map(i => { const d = el('div', 'thumb'), im = el('img'); im.src = `data:${i.type};base64,${i.data}`; im.alt = i.name; const x = btn('tx', null, () => { t.images = t.images.filter(q => q !== i); drawThumbs(t); footer(t); }, T('Bỏ ảnh này')); x.append(svg('x')); d.append(im, x); return d; }));
 }

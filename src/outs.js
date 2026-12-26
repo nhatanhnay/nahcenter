@@ -50,7 +50,7 @@ function buildOuts(t) {
 function drawOuts(t) {
   const O = t.map.out, o = outsOf(t), p = byId(t.pid); O.el.hidden = !o.list.length && !o.tabs.length; if (O.el.hidden) return;
   const tab = (name, x, title) => {
-    const b = el('div', 'otab' + (o.cur === x ? ' on' : '')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', o.cur === x); b.tabIndex = 0; b.title = title; b.append(el('span', '', name));
+    const b = el('div', 'otab' + (o.cur === x ? ' on' : '')); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', o.cur === x); b.tabIndex = 0; b.title = title; if (x) b.append(fileIcon(name)); b.append(el('span', '', name));
     b.onclick = () => pickSide(t, x); b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSide(t, x); } };
     if (x) { b.dataset.k = x.key; b.draggable = true; const c = el('button', 'tx'); c.title = T('Đóng'); c.setAttribute('aria-label', T`Đóng ${name}`); c.append(svg('x')); c.onclick = e => { e.stopPropagation(); closeSide(t, x); }; b.append(c); b.onauxclick = e => { if (e.button === 1) closeSide(t, x); }; }
     else if (o.list.length) b.append(el('span', 'dim', o.list.length)); return b;
@@ -60,7 +60,7 @@ function drawOuts(t) {
   O.list.hidden = !!o.cur; O.view.box.hidden = !o.cur; if (o.cur) return;
   const sig = JSON.stringify(o.list.map(a => [a.key, a.kind])); if (O.list.dataset.sig === sig) return; O.list.dataset.sig = sig;
   O.list.replaceChildren(...(o.list.length ? o.list.map(a => {
-    const b = btn('oitem', null, e => openAt(p, a.file, 0, e), a.key); b.append(svg(MEDIA.test(a.file) ? 'picture' : 'file'), el('span', 'on_', a.base), el('span', 'dim od', a.dir), el('span', 'dim ok_', KINDS[a.kind])); return b;
+    const b = btn('oitem', null, e => openAt(p, a.file, 0, e), a.key); b.append(fileIcon(a.file), el('span', 'on_', a.base), el('span', 'dim od', a.dir), el('span', 'dim ok_', KINDS[a.kind])); return b;
   }) : [el('p', 'dim', T('Chưa có file nào.'))]));
 }
 // mở file thành tab; đã mở rồi thì chuyển sang tab đó

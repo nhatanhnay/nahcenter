@@ -292,4 +292,4 @@ Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cầ
 
 [MIT](LICENSE), áp dụng cho mã nguồn trong repo này. Claude Code và Claude Agent SDK được cài từ npm và theo điều khoản riêng của Anthropic.
 
-Icon trong `src/icons.js` lấy từ [It's Hover](https://www.itshover.com) và sửa lại cho hợp app, theo [Apache License 2.0](src/icons-LICENSE.txt).
+Icon trong `src/icons.js` lấy từ [It's Hover](https://www.itshover.com) và sửa lại cho hợp app, theo [Apache License 2.0](src/icons-LICENSE.txt). Icon loại file trong `src/filetypes` lấy từ [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme), theo [MIT License](src/filetypes/LICENSE.txt).
