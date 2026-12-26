@@ -12,7 +12,7 @@ const pkg = JSON.parse(git('show', 'HEAD:package.json')), commit = git('rev-pars
   run(WIN ? 'npm.cmd' : 'npm', ['ci', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund', '--os=win32', '--cpu=x64'], { cwd: app, shell: WIN });
   const tool = path.join(app, 'node_modules', 'electron');
   run(process.execPath, [path.join(tool, 'install.js')], { env: { ...process.env, ELECTRON_INSTALL_PLATFORM: 'win32', ELECTRON_INSTALL_ARCH: 'x64' } });
-  const dist = path.join(tool, 'dist'), exe = path.join(dist, 'electron.exe'); await require('../bin/brand').dress(exe, app); fs.rmSync(path.join(dist, 'nahcenter.json'), { force: true });
+  const dist = path.join(tool, 'dist'), exe = path.join(dist, 'electron.exe'); if (!await require(path.join(app, 'bin', 'brand')).dress(exe, app)) throw new Error('chưa ghi được tên và icon vào file chạy'); fs.rmSync(path.join(dist, 'nahcenter.json'), { force: true });
   for (const n of fs.readdirSync(dist)) { if (n === 'resources') continue; fs.renameSync(path.join(dist, n), path.join(work, n === 'electron.exe' ? 'Nah Center.exe' : n)); }
   for (const n of fs.readdirSync(path.join(work, 'locales'))) if (!/^(en-US|vi)\.pak$/.test(n)) fs.rmSync(path.join(work, 'locales', n));
   // bỏ những thứ app không dùng khi chạy
@@ -22,8 +22,10 @@ const pkg = JSON.parse(git('show', 'HEAD:package.json')), commit = git('rev-pars
   for (const n of ['node_modules/.bin', 'node_modules/.package-lock.json', 'docs', 'cai-dat', '.github']) fs.rmSync(path.join(app, n), { recursive: true, force: true });
   fs.mkdirSync(path.join(work, 'bin')); fs.copyFileSync(path.join(app, 'bin', 'nah.cmd'), path.join(work, 'bin', 'nah.cmd'));
   fs.writeFileSync(path.join(app, 'ban-cai.json'), JSON.stringify({ commit, electron }));
+  // trình gỡ chỉ xóa đúng những thứ này, không xóa cả folder: lỡ trong đó có đồ của người dùng thì còn nguyên
+  const xoa = path.join(out, 'xoa.nsh'); fs.writeFileSync(xoa, fs.readdirSync(work, { withFileTypes: true }).map(e => `${e.isDirectory() ? 'RMDir /r' : 'Delete'} "$INSTDIR\\${e.name}"`).join('\n') + '\n');
   const file = 'Nah-Center-Setup.exe', ra = path.join(out, file); fs.rmSync(ra, { force: true });
-  run('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', `-DNGUON=${work}`, `-DRA=${ra}`, `-DBAN=${pkg.version}`, path.join(__dirname, 'nah-center.nsi')]);
+  run('makensis', ['-V2', '-INPUTCHARSET', 'UTF8', `-DNGUON=${work}`, `-DRA=${ra}`, `-DXOA=${xoa}`, `-DBAN=${pkg.version}`, path.join(__dirname, 'nah-center.nsi')]);
   const h = crypto.createHash('sha512'); for await (const d of fs.createReadStream(ra)) h.update(d);
   fs.writeFileSync(path.join(out, 'cai-dat.json'), JSON.stringify({ commit, electron, file, sum: 'sha512-' + h.digest('base64') }, null, 1)); console.log(ra, Math.round(fs.statSync(ra).size / 1048576) + ' MB', commit.slice(0, 7));
 })().catch(e => { console.error(e); process.exit(1); });

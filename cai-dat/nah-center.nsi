@@ -36,6 +36,9 @@ LangString TAI ${LANG_VIETNAMESE} "Đang tải Claude Code từ npm, có thể m
 LangString CU32 ${LANG_ENGLISH} "Nah Center needs 64-bit Windows 10 (version 1809) or later."
 LangString CU32 ${LANG_VIETNAMESE} "Nah Center cần Windows 10 bản 64-bit (1809) trở lên."
 
+LangString SAI_CHO ${LANG_ENGLISH} "This uninstaller only works from inside the Nah Center folder. Nothing was removed. Use Windows Settings > Apps instead."
+LangString SAI_CHO ${LANG_VIETNAMESE} "Trình gỡ này chỉ chạy được trong folder của Nah Center. Chưa xóa gì cả. Bạn gỡ trong Settings > Apps của Windows nhé."
+
 ; đóng mọi tiến trình chạy từ đúng folder này; Nah Center cài kiểu khác thì không đụng tới
 !macro DONG_APP
   nsExec::Exec `powershell.exe -NoProfile -NonInteractive -Command "Get-Process | Where-Object { $$_.Path -and $$_.Path.StartsWith('$INSTDIR\', 'OrdinalIgnoreCase') } | Stop-Process -Force; Start-Sleep -Milliseconds 800"`
@@ -111,6 +114,14 @@ Section
   SetAutoClose true
 SectionEnd
 
+; bị chép ra chỗ khác rồi chạy thì không được đụng tới đồ ở đó
+Function un.onInit
+  ${IfNot} ${FileExists} "$INSTDIR\resources\app\ban-cai.json"
+    MessageBox MB_ICONSTOP "$(SAI_CHO)" /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
   !insertmacro DONG_APP
   System::Call 'Kernel32::SetEnvironmentVariable(t "ELECTRON_RUN_AS_NODE", t "1")'
@@ -120,5 +131,7 @@ Section "Uninstall"
   DeleteRegKey HKCU "${KHOA}"
   DeleteRegKey HKCU "Software\Classes\CLSID\{7C1E5B0A-3D52-4F0B-9B7E-2A6D4C81F3E9}"
   SetOutPath "$TEMP"
-  RMDir /r "$INSTDIR"
+  !include "${XOA}"
+  Delete "$INSTDIR\Uninstall.exe"
+  RMDir "$INSTDIR"
 SectionEnd
