@@ -3,10 +3,10 @@
 const live = () => [...terms.values()].filter(t => t.kind === 'chat' && t.live);
 // các công tắc chung cho cả app; bảng lệnh / và nút Cài đặt dùng cùng một chỗ này
 const SWITCH = {
-  remote: { label: T('Remote Control cho mọi phiên'), on: () => remoteOn, flip: v => { remoteOn = v; nah.save({ remote: v }); if (v) for (const t of live()) if (!['connected', 'connecting'].includes(t.rc?.state)) setRemote(t, true); } },
+  remote: { label: T('Remote Control cho mọi phiên'), on: () => remoteOn, flip: v => { remoteOn = v; nah.save({ remote: v }); if (v) for (const t of live()) if (!isGpt(t) && !['connected', 'connecting'].includes(t.rc?.state)) setRemote(t, true); } },
   notify: { label: T('Thông báo của Windows'), sub: T('Khi bạn đang ở app khác'), find: 'notification toast', on: () => notifyOn, flip: v => { notifyOn = v; nah.save({ notify: v }); } },
   // engine chỉ nhận lựa chọn này lúc mở phiên, nên nối lại
-  hints: { label: T('Gợi ý câu tiếp theo'), sub: T('Chữ mờ trong ô nhập, Tab để lấy'), find: 'prompt suggestion goi y tab', on: () => hintsOn, flip: v => { hintsOn = v; flags = { ...flags, promptSuggestionEnabled: v }; nah.save({ flags }); relinked = 1; for (const t of terms.values()) if (t.kind === 'chat') { if (!v) t.hint = ''; footer(t); } for (const t of live()) { t.relink = true; relink(t); } } },
+  hints: { label: T('Gợi ý câu tiếp theo'), sub: T('Chữ mờ trong ô nhập, Tab để lấy'), find: 'prompt suggestion goi y tab', on: () => hintsOn, flip: v => { hintsOn = v; flags = { ...flags, promptSuggestionEnabled: v }; nah.save({ flags }); relinked = 1; for (const t of terms.values()) if (t.kind === 'chat') { if (!v) t.hint = ''; footer(t); } for (const t of live()) if (!isGpt(t)) { t.relink = true; relink(t); } } },
   keep: { label: T('Phiên đang dở chạy tiếp khi tắt app'), sub: T('Mở lại app là thấy kết quả'), find: 'background chay ngam dong app', on: () => keepOn, flip: v => { keepOn = v; nah.save({ keep: v }); } },
   go: { label: T('Tự chạy tiếp khi limit có lại'), sub: T('Cho phiên đang dở bị hết limit'), find: 'limit usage tiep tuc continue', on: () => autoGo, flip: v => { autoGo = v; nah.save({ autoGo: v }); for (const t of terms.values()) if (t.hold) { t.hold.on = v; drawHold(t); } } },
   meters: { label: T('Biểu đồ CPU, ổ đĩa, card'), sub: T('Đo 2 giây một lần khi cửa sổ đang hiện'), find: 'cpu disk gpu vram may theo doi monitor', on: () => metersOn, flip: v => { metersOn = v; nah.save({ meters: v }); watchPulse(); } },
@@ -15,7 +15,7 @@ const SWITCH = {
 };
 async function setLang(v) {
   if (v === T.lang()) return settingsMenu(); const n = [...terms.values()].filter(t => t.kind !== 'chat' && busyTab(t)).length;
-  if (n && !await nah.confirm(T('Đổi ngôn ngữ?'), T`Giao diện sẽ tải lại. ${n} terminal đang có việc sẽ bị đóng, phiên Claude vẫn chạy tiếp.`, T('Đổi'))) return; save(); nah.save({ lang: v, drafts });
+  if (n && !await nah.confirm(T('Đổi ngôn ngữ?'), T`Giao diện sẽ tải lại. ${n} terminal đang có việc sẽ bị đóng, các phiên vẫn chạy tiếp.`, T('Đổi'))) return; save(); nah.save({ lang: v, drafts });
 }
 let keepOn = true, version = '', autoUpdate = true, fresh_ = { state: '' };
 // ---------- cỡ chữ ----------
@@ -48,8 +48,8 @@ function settingsMenu() {
     { title: '', sub: T('Khi bấm link web') }, { chips: [['ask', T('Hỏi')], ['app', T('Trong app')], ['web', T('Trình duyệt')]].map(([v, n]) => [n, again(() => setLinks(v)), v === linkMode]) },
     { title: '', sub: T('Ngôn ngữ') }, { chips: [['vi', 'Tiếng Việt'], ['en', 'English']].map(([v, n]) => [n, () => setLang(v), v === T.lang()]) },
     null, ...Object.values(SWITCH).map(sw), ...(fresh_.state === 'none' ? [] : [[T('Kiểm tra bản mới'), checkNow, updateText()]]),
-    ...(p ? [null, { title: acctOf(p).email || (acctOf(p).key ? T('Đang dùng API key') : T('Chưa rõ tài khoản')), sub: [planName(acctOf(p).plan), T`dùng cho mọi project ${inPlace(p)}`].filter(Boolean).join(', ') }, [T('Đổi tài khoản…'), () => login(p), T('Mở terminal')]] : [])]);
-  $('#menu .mh:last-of-type')?.classList.add('acct'); if (p && !acctOf(p).email) checkAccount(p).then(a => { if (a?.email && !$('#menu').hidden && $('#menu .mh.acct')) settingsMenu(); });
+    ...(p ? [null, { title: acctOf(p).email || (acctOf(p).key ? T('Đang dùng API key') : T('Chưa rõ tài khoản')), sub: [gptMenuRows(p).length ? 'Claude' : '', planName(acctOf(p).plan), T`dùng cho mọi project ${inPlace(p)}`].filter(Boolean).join(', ') }, [T('Đổi tài khoản…'), () => login(p), T('Mở terminal')], ...gptMenuRows(p)] : [])]);
+  if (p) for (const h of document.querySelectorAll('#menu .mh')) if ([acctOf(p).email, gptAcctOf(p).email, T('Đang dùng API key'), T('Chưa rõ tài khoản')].some(x => x && h.firstChild?.data === x)) h.classList.add('acct'); if (p && !acctOf(p).email) checkAccount(p).then(a => { if (a?.email && !$('#menu').hidden && $('#menu .mh.acct')) settingsMenu(); });
   $('#menu').classList.add('wide'); $('#menu').place();
 }
 $('#gear').onclick = settingsMenu;
@@ -78,7 +78,7 @@ $('#update').onclick = async () => {
   if (fresh_.install && !updWait && !await nah.confirm(T('Cập nhật Nah Center?'), T('Lần này phải cài thêm thư viện nên mất vài phút. App sẽ tắt rồi tự mở lại khi xong.'), T('Cập nhật'))) return;
   // không phải cài thư viện thì phiên đang chạy vẫn chạy ngầm trong lúc app mở lại, khỏi phải đợi
   const n = busyChats().length; if (!n || (keepOn && !fresh_.install && !updWait)) return applyUpdate();
-  openMenu($('#update'), [{ title: T`${n} phiên Claude đang chạy`, sub: T('Muốn cập nhật thì app phải tắt rồi mở lại.') },
+  openMenu($('#update'), [{ title: T`${n} phiên đang chạy`, sub: T('Muốn cập nhật thì app phải tắt rồi mở lại.') },
     updWait ? [T('Thôi, không đợi nữa'), () => waitUpdate(false)] : [T('Đợi chạy xong rồi tự cập nhật'), () => waitUpdate(true)], [T('Cập nhật ngay'), applyUpdate, T('Cắt ngang việc đang chạy')]]);
 };
 setInterval(() => {
@@ -117,7 +117,7 @@ let relinked = 0;
 async function loginDone(p) {
   await checkAccount(p); delete usages[acctKey(p)]; paintUsage(); relinked = 0; let n = 0;
   for (const t of terms.values()) {
-    if (t.kind !== 'chat' || placeOf(byId(t.pid)) !== placeOf(p) || !(t.live || t.authFail)) continue;
+    if (t.kind !== 'chat' || isGpt(t) || placeOf(byId(t.pid)) !== placeOf(p) || !(t.live || t.authFail)) continue;
     if (t.authFail) note(t, T('Đã đăng nhập. Gửi lại tin nhắn nhé.'));
     t.relink = true; relink(t); n++;
   }
@@ -127,5 +127,5 @@ async function relink(t) {
   if (!t.relink || t.working || t.bgRun || t.asks.length) return;
   t.relink = false; t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null;
   const ok = await start_(t); if (ok && t.hold) goOn(t);      // tài khoản mới còn limit
-  if (ok && !relinked++) { const e = acctOf(byId(t.pid)).email; toast(e ? T`Đang dùng tài khoản ${e}` : T('Đã nối lại phiên.')); }
+  if (ok && !isGpt(t) && !relinked++) { const e = acctOf(byId(t.pid)).email; toast(e ? T`Đang dùng tài khoản ${e}` : T('Đã nối lại phiên.')); }
 }

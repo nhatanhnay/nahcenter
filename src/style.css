@@ -7,7 +7,7 @@
   --text:#cccccc; --dim:#9d9d9d; --faint:#8b8b8b;
   --run:#4daafc; --need:#cca700; --done:#89d185; --bad:#f85149; --btn:#0078d4;
   /* số đo thuộc về đâu: Windows, WSL, hay cả máy */
-  --win:#4daafc; --wsl:#b180d7; --mach:#4ec9b0;
+  --win:#4daafc; --gpt:#ce9178;--wsl:#b180d7; --mach:#4ec9b0;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -99,7 +99,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .primary:hover{background:#026ec1}
 
 #menu{position:fixed;z-index:20;background:#2b2b2b;border:1px solid #454545;border-radius:8px;padding:5px;min-width:210px;box-shadow:0 12px 32px #0009}
-#menu{max-height:min(820px,80vh);overflow-y:auto;max-width:440px}
+#menu{max-height:min(900px,88vh);overflow-y:auto;max-width:440px}
 #menu .mi{display:flex;gap:16px;align-items:baseline;width:100%;text-align:left;padding:7px 10px;border-radius:5px}
 #menu .mi>span:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #menu .mi .dim{font-size:calc(12px*var(--z));max-width:270px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -395,3 +395,12 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 #menu .pgroup{display:flex;justify-content:space-between;gap:16px;color:var(--text);font-weight:600;padding-top:9px}#menu .pgroup b{font-variant-numeric:tabular-nums}
 /* tab đã giải phóng RAM */
 .tab.nap span{opacity:.6}.empty .moon{width:36px;height:36px;color:var(--faint);--sw:1.2}
+/* phiên ChatGPT (gpt.js): thẻ GPT nhỏ ở tab và danh sách phiên, thẻ tải Codex, đăng nhập */
+.ai{flex:none;font-size:calc(10px*var(--z));font-weight:600;line-height:14px;letter-spacing:.02em;padding:0 4px;border-radius:3px;color:var(--gpt);background:color-mix(in srgb,var(--gpt) 16%,transparent)}
+#menu .mi>.ai+span,.recent>.ai+span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#menu .mi>.ai,.recent>.ai{align-self:center}
+.tab .ai{opacity:.75}.tab.on .ai{opacity:1}
+.uai{color:var(--faint);display:block;margin-bottom:8px}.collapsed .uai{display:none}
+.hello .card{max-width:520px;margin:22px auto 0;text-align:left}.hello .card p{display:block;white-space:pre-wrap;color:var(--text)}
+.getbar{height:4px;border-radius:2px;background:#3c3c3c;margin-top:12px;overflow:hidden}.getbar i{display:block;height:100%;width:0;border-radius:2px;background:var(--run);transition:width .3s}
+.signcode{display:flex;align-items:center;gap:8px;margin-top:10px}.signcode code{font:600 calc(20px*var(--m))/1.4 Consolas,'Courier New',monospace;letter-spacing:.06em;color:var(--text);user-select:text}

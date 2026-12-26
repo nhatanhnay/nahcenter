@@ -15,7 +15,7 @@ async function restProject(p) {
   if (used.length || bg.length) {
     const cmds = bg.flatMap(bgCmds).map(c => (c.text || '').split('\n')[0].slice(0, 60)).filter(Boolean).slice(0, 4);
     const r = await nah.confirm(T`Giải phóng RAM của "${p.name}"?`, [used.length && T`${used.length} terminal đang dùng sẽ bị dừng, kể cả lệnh đang chạy trong đó.`,
-      bg.length && T`${bg.length} phiên Claude còn lệnh chạy nền, lệnh đó cũng bị dừng.` + cmds.map(c => '\n• ' + c).join(''), T('Các tab vẫn còn, bấm vào là mở lại.')].filter(Boolean).join('\n\n'), T('Dừng hết'), T('Chừa các tab đó'));
+      bg.length && T`${bg.length} phiên còn lệnh chạy nền, lệnh đó cũng bị dừng.` + cmds.map(c => '\n• ' + c).join(''), T('Các tab vẫn còn, bấm vào là mở lại.')].filter(Boolean).join('\n\n'), T('Dừng hết'), T('Chừa các tab đó'));
     if (!r) return; if (r === 2) keep = [...used, ...bg];
   }
   const rest = p.terms.filter(t => !keep.includes(t)); for (const t of rest) t.nap = true;

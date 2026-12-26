@@ -199,7 +199,7 @@ const reportUsed = () => { const all = [...terms.values()], n = [all.filter(t =>
 function dispose(t) { terms.delete(t.id); nah.unnotify(t.id); if (t.kind === 'chat') { nah.chatStop(t.id); if (drafts[t.dkey]) { delete drafts[t.dkey]; nah.save({ drafts }); } } else if (t.kind === 'term') { nah.kill(t.id); t.x.dispose(); } else t.gone?.(); t.host.remove(); reportUsed(); }
 async function closeTerm(t) {
   const p = byId(t.pid);
-  if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(T`Đóng "${label(t)}"?`, T('Claude đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.'), T('Đóng phiên'))) return; }
+  if (t.kind === 'chat') { if ((t.working || t.bgRun) && !await nah.confirm(T`Đóng "${label(t)}"?`, T`${who(t)} đang làm dở và sẽ bị dừng. Hội thoại vẫn nằm trong lịch sử.`, T('Đóng phiên'))) return; }
   else if (t.kind === 'doc') { if (t.used && !await nah.confirm(T('Đóng mà chưa lưu?'), T('Phần sửa chưa lưu sẽ mất.'), T('Đóng, bỏ phần sửa'))) return; }
   else if (t.used && !await nah.confirm(T`Đóng terminal "${label(t)}"?`, T('Lệnh đang chạy trong đó sẽ bị dừng.'), T('Đóng terminal'))) return;
   const i = p.terms.indexOf(t); if (i < 0) return;
@@ -256,7 +256,7 @@ function startProject(p) {
 }
 async function removeProject(p) {
   const n = p.terms.filter(busyTab).length;
-  if (n && !await nah.confirm(T`Bỏ "${p.name}" khỏi Nah Center?`, T`${n} tab đang có việc sẽ bị dừng. Folder và lịch sử Claude không bị xóa.`, T('Bỏ project'))) return;
+  if (n && !await nah.confirm(T`Bỏ "${p.name}" khỏi Nah Center?`, T`${n} tab đang có việc sẽ bị dừng. Folder và lịch sử hội thoại không bị xóa.`, T('Bỏ project'))) return;
   p.terms.forEach(dispose);
   projects = projects.filter(q => q !== p);
   slots = slots.map(id => id === p.id ? null : id);
@@ -308,7 +308,7 @@ function shortcut(e) {
   if (digit && !e.shiftKey) { const q = projects[digit[1] - 1]; if (q) show(q.id); }
   else if (e.code === 'Tab') { if (p && p.terms.length) { p.cur = (p.cur + (e.shiftKey ? p.terms.length - 1 : 1)) % p.terms.length; render(); seen(); focusActive(); } }
   else if (!e.shiftKey) hit = false;
-  else if (e.code === 'KeyT') { if (p && !p.missing) curTerm(p)?.kind === 'term' ? newTerm(p) : newChat(p); }
+  else if (e.code === 'KeyT') { if (p && !p.missing) curTerm(p)?.kind === 'term' ? newTerm(p) : newChat(p, { ai: curTerm(p)?.ai }); }
   else if (e.code === 'KeyW') { const t = curTerm(p); if (t) closeTerm(t); }
   else if (e.code === 'KeyJ') nextNeed();
   else if (e.code === 'KeyO') addMenu();
@@ -408,7 +408,7 @@ function fillPane(s, p, i) {
   const tabs = el('div', 'tabs');
   p.terms.forEach((t, k) => {
     const b = el('div', 'tab' + (k === p.cur ? ' on' : '')); b.dataset.t = b.dataset.k = t.id; b.draggable = true;
-    if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); b.append(el('span'));
+    if (t.kind === 'chat' || t.kind === 'term') b.append(el('i')); if (isGpt(t)) b.append(gptTag()); b.append(el('span'));
     // tab đang chọn thì không dựng lại, để nhấp đúp đổi tên còn bắt được
     b.onclick = () => { active = i; if (p.cur !== k || p.rest) { p.cur = k; p.rest = null; render(); } seen(); focusActive(); };
     b.ondblclick = e => { if (!e.target.closest('.tx')) rename(t, document.querySelector(`.tab[data-t="${t.id}"]`)); };
@@ -420,15 +420,16 @@ function fillPane(s, p, i) {
   head.append(tabs);
   const at = p.bar ||= { left: 0, free: false, on: 0 }, now = curTerm(p)?.id; if (at.on !== now) { at.on = now; at.free = false; }      // chuyển tab thì cuộn tới tab đó
   tabBar(tabs, { group: 'p' + p.id, zone: head, at, move: (key, i) => { const t = terms.get(+key) || terms.get(key); p.terms = p.terms.filter(x => x !== t); p.terms.splice(i, 0, t); p.cur = i; save(); render(); seen(); focusActive(); } }).see();
-  if (!p.missing) head.append(iconBtn('plus', T('Mở phiên Claude hoặc terminal mới'), b => openMenu(b, [
+  if (!p.missing) head.append(iconBtn('plus', T('Mở phiên hoặc terminal mới'), b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
-    { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) }, null, { title: 'Terminal' },
+    { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) },
+    { title: 'ChatGPT' }, { chips: gptModels.length ? gptModels.filter(m => m.value !== 'default').slice(0, 6).map(m => { const own = m.value === gptModels[0].resolvedModel; return [m.displayName, () => newChat(p, { ai: 'gpt', ...(own ? {} : { model: m.value }) }), own]; }) : [[T('Mở phiên ChatGPT'), () => newChat(p, { ai: 'gpt' })]] }, null, { title: 'Terminal' },
     ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
     ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [T`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
   ])));
   head.append(el('span', 'grow'));
   if (!p.missing) head.append(iconBtn('book', T('Sửa CLAUDE.md và file hướng dẫn (Ctrl+Shift+E)'), () => openDocs(p)));
-  if (!p.missing) { const h = iconBtn('history', T('Phiên Claude cũ (Ctrl+Shift+H)'), b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
+  if (!p.missing) { const h = iconBtn('history', T('Phiên cũ (Ctrl+Shift+H)'), b => historyMenu(p, b)); h.classList.add('hist'); head.append(h); }
   const dots = iconBtn('dots', T('Thêm lựa chọn'), b => openMenu(b, [
     hasCode && [T('Mở trong VS Code'), () => nah.code(p.path)],
     [T('Mở folder'), () => nah.reveal(p.path)],
@@ -455,7 +456,7 @@ function fillPane(s, p, i) {
     } else {
       // vẽ lại khung thì giữ nguyên trang này, khỏi đọc lại danh sách phiên
       const key = `${p.id} ${p.branch}`; if (body.firstChild?.dataset?.page === key) return; e.dataset.page = key; e.classList.add('start');
-      const b = el('button', 'primary', T('Phiên Claude mới')), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); c.onclick = () => newTerm(p); row.append(b, c); e.append(startHead(p), row, recents(p));
+      const b = el('button', 'primary', T('Phiên Claude mới')), g = el('button', 'ghost', T('Phiên ChatGPT mới')), c = el('button', 'ghost', 'Terminal'), row = el('div', 'srow'); b.onclick = () => newChat(p); g.onclick = () => newChat(p, { ai: 'gpt' }); c.onclick = () => newTerm(p); row.append(b, g, c); e.append(startHead(p), row, recents(p));
     }
     body.replaceChildren(e);
   }
@@ -517,10 +518,11 @@ function paint() {
 // ================= usage =================
 let usages = {};
 function paintUsage() {
-  const usage = usages[acctKey(activeProject())];      // Windows và WSL đăng nhập riêng nên usage cũng riêng
+  // Windows và WSL đăng nhập riêng nên usage cũng riêng; đang đứng ở tab ChatGPT thì hiện limit của ChatGPT
+  const p = activeProject(), g = isGpt(curTerm(p)), ai = g ? 'ChatGPT' : 'Claude', usage = usages[(g ? 'gpt:' : '') + acctKey(p)];
   const box = $('#usage'), now = Date.now(), rows = [];
-  for (const [key, name, short] of [['five', T('5 giờ'), '5h'], ['week', T('Tuần'), '7d']]) {
-    const u = usage?.[key]; if (!u) continue;
+  for (let [key, name, short] of [['five', T('5 giờ'), '5h'], ['week', T('Tuần'), '7d']]) {
+    const u = usage?.[key]; if (!u) continue; if (u.mins && u.mins !== { five: 300, week: 10080 }[key]) { const d = u.mins / 1440; name = d >= 1 ? T`${Math.round(d)} ngày` : T`${Math.round(u.mins / 60)} giờ`; short = d >= 1 ? `${Math.round(d)}d` : `${Math.round(u.mins / 60)}h`; }
     const over = u.reset && u.reset * 1000 <= now;      // cửa sổ đã qua: tính lại từ 0
     const pct = over ? 0 : Math.round(u.pct), d = new Date(u.reset * 1000);
     const hm = d.toLocaleTimeString(LOC.time, { hour: '2-digit', minute: '2-digit' });
@@ -528,11 +530,11 @@ function paintUsage() {
       : T`làm mới ${[T('CN'), T('T2'), T('T3'), T('T4'), T('T5'), T('T6'), T('T7')][d.getDay()]} ${hm}`;
     const r = el('div', 'urow' + (pct >= 95 ? ' full' : pct >= 80 ? ' high' : '')), bar = el('div', 'ubar'), fill = el('i');
     fill.style.width = Math.min(100, pct) + '%'; bar.append(fill);
-    r.title = T`Usage Claude, ${name}: đã dùng ${pct}%${when ? ', ' + when : ''}\nCập nhật lúc ${new Date(u.at).toLocaleString(LOC.time)}`;
+    r.title = T`Usage ${ai}, ${name}: đã dùng ${pct}%${when ? ', ' + when : ''}\nCập nhật lúc ${new Date(u.at).toLocaleString(LOC.time)}`;
     r.append(el('span', 'uname', name), el('span', 'ushort', short), el('span', 'uwhen', when), el('b', '', pct + '%'), bar);
     rows.push(r);
   }
-  if (!rows.length) rows.push(el('p', '', T('Usage Claude sẽ hiện sau câu trả lời đầu tiên.')));
+  if (!rows.length) rows.push(el('p', '', T`Usage ${ai} sẽ hiện sau câu trả lời đầu tiên.`)); else if (Object.keys(usages).some(k => k.startsWith('gpt:'))) rows.unshift(el('span', 'uai', ai));
   box.replaceChildren(...rows);
 }
 nah.onUsage((key, u) => { usages[key] = u; paintUsage(); });
@@ -579,7 +581,7 @@ nah.onAdd(addProjects);
   const s = await nah.init(); await loaded;
   win = s.platform === 'win32'; build = s.build;
   usages = s.usages || {}; accts = s.acct || {};
-  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; metersOn = s.meters; watchPulse(); tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; mapShare = s.mapShare || mapShare; mapTop = s.mapTop || 0; models = s.models || []; commands = s.commands || [];
+  distros = s.distros; remoteOn = s.remote; newMode = s.startMode; notifyOn = s.notify; linkMode = s.links || 'ask'; version = s.version; autoUpdate = s.autoUpdate; autoGo = s.autoGo; metersOn = s.meters; watchPulse(); tellUpdated(s.updated); Object.assign(sizes, s.sizes); applySizes(); hintsOn = s.flags?.promptSuggestionEnabled !== false; flags = { ...flags, ...s.flags }; marks = s.marks || {}; gptModels = s.gptModels || []; gptCommands = s.gptCommands || []; gptAccts = s.gptAccts || {}; mapShare = s.mapShare || mapShare; mapTop = s.mapTop || 0; models = s.models || []; commands = s.commands || [];
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);

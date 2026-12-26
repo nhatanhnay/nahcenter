@@ -56,7 +56,7 @@ const projMb = p => ram ? p.terms.reduce((s, t) => s + (t.live ? chatMb(ram.chat
 function projRam(r, p) {
   const mb = projMb(p), n = r.querySelector('.pram'), text = mb ? heavy(mb) : '', nap = !mb && slept(p); if (n.textContent !== text) n.textContent = text;
   if (nap !== !!n.querySelector('svg')) n.replaceChildren(...(nap ? [svg('moon')] : [text])); r.querySelector('.zz').hidden = !p.terms.some(awake);
-  n.title = nap ? T('Đã giải phóng RAM. Bấm vào project để mở lại.') : mb ? T`RAM của project ${p.name}: ${text}\n${p.terms.filter(t => t.live).length} phiên Claude, chạy trong ${p.wsl ? 'WSL' : 'Windows'}` : '';
+  n.title = nap ? T('Đã giải phóng RAM. Bấm vào project để mở lại.') : mb ? T`RAM của project ${p.name}: ${text}\n${p.terms.filter(t => t.live).length} phiên, chạy trong ${p.wsl ? 'WSL' : 'Windows'}` : '';
 }
 // một cột đứng: đầy tới đâu là dùng tới đó. warn: từ bao nhiêu % thì vàng, rồi đỏ
 const bars = new Map();
@@ -69,10 +69,10 @@ function paintRam() {
   document.querySelectorAll('.proj').forEach(r => { const p = byId(r.dataset.id); if (p) projRam(r, p); });
   const box = $('#ram'); if (!ram) { box.hidden = true; return; } box.hidden = false;
   const claude = Object.entries(ram.chats).filter(([id]) => terms.has(id)).reduce((s, [, m]) => s + chatMb(m), 0), all = ram.app + claude, { sys, tmp } = ram, mb = kb => kb / 1024;
-  const list = [column('app', 'win', 'Nah Center', all, ram.machine, [40, 60], T`Nah Center đang chiếm ${heavy(all)} RAM\nApp ${heavy(ram.app)}, Claude Code ${heavy(claude)}\nCả máy đang dùng ${heavy(ram.machine - ram.left)} trong ${heavy(ram.machine)}\nBấm để xem từng phiên`, ramMenu)];
+  const list = [column('app', 'win', 'Nah Center', all, ram.machine, [40, 60], T`Nah Center đang chiếm ${heavy(all)} RAM\nApp ${heavy(ram.app)}, các phiên ${heavy(claude)}\nCả máy đang dùng ${heavy(ram.machine - ram.left)} trong ${heavy(ram.machine)}\nBấm để xem từng phiên`, ramMenu)];
   if (sys) {
     const used = mb(sys.total - sys.left), cache = mb(Math.max(0, sys.left - sys.idle)), sw = mb(sys.swap - sys.swapLeft);
-    list.push(column('wsl', 'wsl', 'WSL', used, mb(sys.total), [80, 92], T`Cả WSL đang dùng ${heavy(used)} RAM trong ${heavy(mb(sys.total))}, gồm mọi thứ chạy trong đó chứ không riêng Claude\nChưa tính ${heavy(cache)} cache file mà Linux tự nhả khi cần. Task Manager tính cả cache nên thường cao hơn.\nBấm để xem từng phiên`, ramMenu));
+    list.push(column('wsl', 'wsl', 'WSL', used, mb(sys.total), [80, 92], T`Cả WSL đang dùng ${heavy(used)} RAM trong ${heavy(mb(sys.total))}, gồm mọi thứ chạy trong đó chứ không riêng Nah Center\nChưa tính ${heavy(cache)} cache file mà Linux tự nhả khi cần. Task Manager tính cả cache nên thường cao hơn.\nBấm để xem từng phiên`, ramMenu));
     list.push(column('swap', 'wsl', 'Swap', sw, mb(sys.swap), [50, 80], sys.swap ? T`Swap của WSL đang dùng ${heavy(sw)} trong ${heavy(mb(sys.swap))}\nĐây là phần RAM tràn ra ổ đĩa, càng nhiều thì máy càng chậm` : T('WSL đang tắt swap'), ramMenu, sys.swap ? '' : T('tắt')));
     if (tmp) list.push(column('tmp', 'wsl', '/tmp', mb(tmp.used), mb(tmp.used + tmp.left), [80, 92], T`/tmp trong WSL (${ram.at}) đang chiếm ${heavy(mb(tmp.used))}\n${tmp.inRam ? T('Nằm trong RAM của WSL') : T('Nằm trên ổ đĩa của WSL')}, còn trống ${heavy(mb(tmp.left))}\nĐo mỗi phút một lần. Bấm để xem cái gì to nhất`, tmpMenu));
   }

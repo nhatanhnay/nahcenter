@@ -1,4 +1,4 @@
-// Tiến trình nền giữ các phiên Claude. App nối vào đây qua một đường ống riêng trên máy; app tắt, cập nhật hay lỗi thì phiên đang dở vẫn chạy.
+// Tiến trình nền giữ các phiên Claude và ChatGPT. App nối vào đây qua một đường ống riêng trên máy; app tắt, cập nhật hay lỗi thì phiên đang dở vẫn chạy.
 // Chạy bằng chính file của app ở chế độ Node, nên không cần cài thêm gì. Không còn app nào nối vào và không còn phiên nào chạy thì tự thoát.
 // Cách nói chuyện: mỗi dòng một JSON. App gửi { n, call, args }, ở đây trả { n, ok } hoặc { n, no }, và tự gửi { ev, args } khi có gì mới.
 const { T } = require('./i18n');
@@ -14,7 +14,7 @@ const log = e => { try { fs.appendFileSync(path.join(DATA, 'host.log'), `${new D
 process.on('uncaughtException', log); process.on('unhandledRejection', log);
 let app = null, bye = null;
 const tell = o => { if (app && !app.destroyed) app.write(JSON.stringify(o) + '\n'); };
-const eng = require('./engine')({ env: require('./env'), version: process.argv[3] || '', send: (ev, ...args) => { tell({ ev, args }); if (ev === 'chat:end') rest(); }, onUsage: (...args) => tell({ ev: 'usage', args }), onIdle: finished });
+const eng = require('./engines')({ data: DATA, env: require('./env'), version: process.argv[3] || '', send: (ev, ...args) => { tell({ ev, args }); if (ev === 'chat:end') rest(); }, onUsage: (...args) => tell({ ev: 'usage', args }), onIdle: finished, onStop: () => rest() });
 // phiên chạy xong lúc app đang tắt: ghi lại để lần mở sau app báo
 function finished(x) { let all = []; try { all = JSON.parse(fs.readFileSync(DONE, 'utf8')); } catch {} try { fs.writeFileSync(DONE, JSON.stringify([...all.filter(y => y.sid !== x.sid), x].slice(-50))); } catch (e) { log(e); } setTimeout(rest, 50); }
 function rest() { clearTimeout(bye); if (!app && !eng.chats.size) bye = setTimeout(() => { if (!app && !eng.chats.size) quit(); }, 1500); }
@@ -33,7 +33,7 @@ const server = net.createServer(sock => {
   let me = false;
   sock.on('error', () => {});
   lines(sock, async m => {
-    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid }) + '\n'); }
+    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, gpt: true }) + '\n'); }
     const f = own[m.call] || (sock === app && eng.calls[m.call]), back = o => { if (!sock.destroyed) sock.write(JSON.stringify({ n: m.n, ...o }) + '\n'); };
     if (!f) return back({ no: T('Không có lệnh này.') });
     try { back({ ok: await f(...(m.args || [])) ?? null }); } catch (e) { back({ no: e.message }); }

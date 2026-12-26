@@ -173,17 +173,17 @@ function createWindow() {
   win.on('close', e => {
     const st = loadState(), back = atWork > 0 && st.keep !== false && chats.bridge.background() && !(updating && update.install); keepRun = back;      // cài lại thư viện thì tiến trình nền cũng phải tắt
     if (!forceClose && (touched > 0 || (atWork > 0 && !(back && st.keepAsk === false)))) {
-      const lost = [touched && T`${touched} terminal`, atWork && !back && T`${atWork} phiên Claude`].filter(Boolean).join(T(' và '));
+      const lost = [touched && T`${touched} terminal`, atWork && !back && T`${atWork} phiên`].filter(Boolean).join(T(' và '));
       if (back) {
         const r = dialog.showMessageBoxSync(win, {
           type: 'question', buttons: [T('Để chạy ngầm'), T('Dừng hết rồi đóng'), T('Ở lại')], defaultId: 0, cancelId: 2, noLink: true,
-          message: T`Claude đang làm dở ở ${atWork} phiên`,
-          detail: T`Để chạy ngầm thì Claude làm tiếp khi app đã tắt, mở lại Nah Center là thấy kết quả.${lost ? T` ${lost} đang có việc sẽ bị dừng.` : ''}`,
+          message: T`${atWork} phiên đang làm dở`,
+          detail: T`Để chạy ngầm thì các phiên làm tiếp khi app đã tắt, mở lại Nah Center là thấy kết quả.${lost ? T` ${lost} đang có việc sẽ bị dừng.` : ''}`,
         });
         if (r === 2) { e.preventDefault(); updating = false; return; } keepRun = r === 0;
       } else if (dialog.showMessageBoxSync(win, {
         type: 'question', buttons: [T('Đóng'), T('Ở lại')], defaultId: 1, cancelId: 1, noLink: true, message: T('Đóng Nah Center?'),
-        detail: T`${lost} đang có việc sẽ bị dừng. Danh sách project và các phiên Claude vẫn được giữ.`,
+        detail: T`${lost} đang có việc sẽ bị dừng. Danh sách project và các phiên vẫn được giữ.`,
       }) === 1) { e.preventDefault(); updating = false; return; }
     }
     saveState({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
@@ -209,7 +209,7 @@ ipcMain.handle('init', async () => {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
       : { ...p, ...about(p.path), missing: !await isDirA(p.path), branch: await branchOf(p.path) })),
-    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapShare: s.mapShare, mapTop: s.mapTop, models: s.models, commands: s.commands, distros: await wsl.distros(),
+    remote: s.remote !== false, startMode: s.startMode || (s.newMode && s.newMode !== 'default' ? s.newMode : 'auto'), notify: s.notify !== false, links: s.links, sizes: s.sizes, flags: s.flags, marks: s.marks, mapShare: s.mapShare, mapTop: s.mapTop, models: s.models, commands: s.commands, gptModels: s.gptModels, gptCommands: s.gptCommands, gptAccts: s.gptAccts, distros: await wsl.distros(),
     layout: s.layout, shellId: s.shellId, collapsed: s.collapsed,
     shells: shells.map(({ id, name }) => ({ id, name,
       // các shell không có hàm claude ở trên thì menu + ghi rõ --settings; WSL không đọc được đường dẫn này
@@ -330,6 +330,7 @@ function keepUsage(key, u) {
   send('usage', key, u);
 }
 function onUsage(r, key) {
+  if (key.startsWith('gpt:')) { const was = readUsages()[key] || {}; return keepUsage(key, { five: r.five || was.five, week: r.week || was.week }); }      // ChatGPT: codex.js đã đổi sẵn
   const one = u => u && typeof u.utilization === 'number' ? { pct: u.utilization, reset: u.resets_at ? Date.parse(u.resets_at) / 1000 : 0, at: Date.now() } : undefined;
   const old = readUsages()[key] || {}, next = { five: one(r.five_hour) || old.five, week: one(r.seven_day) || old.week };
   if (key === '|') try { fs.writeFileSync(usageFile(), JSON.stringify(next)); } catch {}

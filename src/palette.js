@@ -4,7 +4,7 @@ let styles = [], flags = { switchModelsOnFlag: true }, marks = {};
 
 // ================= bảng lệnh =================
 function sections(t) {
-  const p = byId(t.pid), row = modelRow(t.model), levels = levelsOf(t);
+  const p = byId(t.pid), g = isGpt(t), row = g ? null : modelRow(t.model), levels = levelsOf(t);
   const level = t.effort || t.effortNow, say = c => () => submit(t, c), conf = f => () => openDocs(p, f);
   return [
     [T('Ngữ cảnh'), [
@@ -12,7 +12,7 @@ function sections(t) {
       { label: T('Nhắc file trong project'), sub: '@', find: 'mention file', act: () => { const s = t.ta.value; t.ta.value = s + (s && !/\s$/.test(s) ? ' ' : '') + '@'; t.ta.focus(); suggest(t); } },
     ]],
     [T('Phiên'), [
-      { label: T('Quay lại'), sub: T('Code và hội thoại'), find: 'rewind undo', act: () => rewindList(t) },
+      { label: T('Quay lại'), sub: g ? T('Hội thoại') : T('Code và hội thoại'), find: 'rewind undo', act: () => rewindList(t) },
       { label: T('Câu trả lời đã lưu'), sub: (marks[t.sid] || []).length ? T`${marks[t.sid].length} mục` : T('Lưu bằng nút khi rê chuột vào câu trả lời'), find: 'bookmarks', act: () => markList(t) },
       { label: T('Xuất hội thoại'), sub: T('Chép hoặc lưu thành file'), find: 'export copy', act: () => exportMenu(t) },
       { label: T('Phiên cũ'), sub: 'Ctrl+Shift+H', find: 'resume history', act: () => historyMenu(p, t.bSlash) },
@@ -20,30 +20,29 @@ function sections(t) {
       { label: T('Xóa ngữ cảnh'), sub: T('Bắt đầu lại, hội thoại cũ vẫn trong lịch sử'), find: 'clear session new', act: say('/clear') },
     ]],
     ['Model', [
-      { label: T('Đổi model'), value: modelName(t.model), find: 'model switch', act: () => modelMenu(t) },
+      { label: T('Đổi model'), value: modelName(t.model, t), find: 'model switch', act: () => modelMenu(t) },
       ...(levels.length ? [{ label: 'Effort', value: '', find: 'effort suy nghi', slide: { levels, at: Math.max(0, levels.indexOf(level)), known: levels.includes(level), set: v => setEffort(t, v) } }] : []),
       ...(t.ultraOk !== false ? [{ label: 'Ultracode', sub: T('Chia việc lớn cho nhiều agent, tốn usage hơn'), find: 'workflow', on: () => !!t.ultra, flip: v => setUltra(t, v) }] : []),
       ...(row?.supportsThinkingOff ? [{ label: T('Suy nghĩ trước khi trả lời'), find: 'thinking', on: () => t.think !== false, flip: async v => { t.think = v; const r = await nah.chatFlags(t.id, { alwaysThinkingEnabled: v }); if (r.error) toast(r.error); } }] : []),
-      SWITCH.hints,
-      SWITCH.flagged,
+      ...(g ? [] : [SWITCH.hints, SWITCH.flagged]),
       SWITCH.go,
     ]],
     [T('Tùy chỉnh'), [
-      { label: T('File hướng dẫn'), sub: 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
-      { label: T('Kết nối MCP'), find: 'mcp server', act: () => mcpMenu(t) },
+      { label: T('File hướng dẫn'), sub: g ? 'AGENTS.md' : 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
+      ...(g ? [] : [{ label: T('Kết nối MCP'), find: 'mcp server', act: () => mcpMenu(t) },
       { label: T('Kiểu trả lời'), value: t.style && t.style !== 'default' ? t.style : '', find: 'output style', act: () => styleMenu(t) },
-      { label: T('Quyền và hook của project'), sub: '.claude/settings.local.json', find: 'permissions hooks settings', act: conf('.claude/settings.local.json') },
-      { label: T('Khi nào Claude cần hỏi bạn'), value: MODES.find(m => m[0] === t.mode)?.[1] || '', find: 'permission mode auto plan', act: () => modeMenu(t) },
-      { label: 'Remote Control', value: { connected: T('Đang bật'), connecting: T('Đang nối'), failed: T('Chưa bật được') }[t.rc?.state] || T('Tắt'), find: 'remote', act: () => remoteMenu(t) },
+      { label: T('Quyền và hook của project'), sub: '.claude/settings.local.json', find: 'permissions hooks settings', act: conf('.claude/settings.local.json') }]),
+      { label: T`Khi nào ${who(t)} cần hỏi bạn`, value: MODES.find(m => m[0] === t.mode)?.[1] || '', find: 'permission mode auto plan', act: () => modeMenu(t) },
+      ...(g ? [] : [{ label: 'Remote Control', value: { connected: T('Đang bật'), connecting: T('Đang nối'), failed: T('Chưa bật được') }[t.rc?.state] || T('Tắt'), find: 'remote', act: () => remoteMenu(t) }]),
       { label: T('Khi bấm link'), value: LINKS[linkMode], find: 'link browser trinh duyet web', act: () => linkMenu(t) },
       SWITCH.notify,
       { label: T('Hoạt động'), sub: 'Ctrl+Shift+A', find: 'agent ram cpu card gpu tasks output file hoat dong', act: () => t.map || toggleMap(t) },
     ]],
-    [T('Tài khoản'), [
+    [T('Tài khoản'), g ? [{ label: T('Đổi tài khoản ChatGPT'), sub: T`Cho mọi project ${inPlace(p)}`, value: gptAcctOf(p).email || (gptAcctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => gptLogin(p) }] : [
       { label: T('Usage chi tiết'), find: 'usage cost', act: say('/usage') },
       { label: T('Đổi tài khoản'), sub: T`Cho mọi project ${inPlace(p)}`, value: acctOf(p).email || (acctOf(p).key ? 'API key' : ''), find: 'login logout account dang nhap email', act: () => login(p) },
     ]],
-    [T('Lệnh'), commands.map(c => ({ label: '/' + c.name, sub: c.description, find: '', cmd: c }))],
+    [T('Lệnh'), (g ? gptCommands : commands).map(c => ({ label: (c.skill ? '$' : '/') + c.name, sub: c.description, find: '', cmd: c }))],
   ];
 }
 const plainVi = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
@@ -92,11 +91,12 @@ function palKey(t, e) {
   if (e.key === 'Tab' && x.r.cmd && !e.shiftKey) { e.preventDefault(); return putCmd(t, x.r.cmd); }
   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); runPal(t, x.r, x.e); }
 }
-function putCmd(t, c) { closePal(t); const rest = t.pal.typed ? '' : t.ta.value; t.ta.value = `/${c.name} ${rest}`; t.ta.focus(); t.ta.setSelectionRange(c.name.length + 2, c.name.length + 2); footer(t); }
+function putCmd(t, c) { closePal(t); const rest = t.pal.typed ? '' : t.ta.value; t.ta.value = `${c.skill ? '$' : '/'}${c.name} ${rest}`; t.ta.focus(); t.ta.setSelectionRange(c.name.length + 2, c.name.length + 2); footer(t); }
 function runPal(t, r, e) {
   if (r.slide) return;
   if (/^(effort|model)$/.test(r.cmd?.name)) { const typed = t.pal.typed; closePal(t, true); if (typed) t.ta.value = ''; return void submit(t, '/' + r.cmd.name); }      // hai lệnh này có nút riêng trên thanh
   if (r.flip) { const v = !r.on(); e.setAttribute('aria-checked', v); return void r.flip(v); }        // bật tắt thì giữ bảng mở
+  if (r.cmd?.skill) return putCmd(t, r.cmd);
   if (r.cmd && r.cmd.argumentHint && !/^\[|^<optional/.test(r.cmd.argumentHint)) return putCmd(t, r.cmd);      // lệnh cần tham số
   const typed = t.pal.typed; closePal(t, true); if (typed) { t.ta.value = ''; footer(t); }
   if (r.cmd) submit(t, '/' + r.cmd.name); else r.act();
@@ -114,7 +114,7 @@ function rewindList(t) {
   openMenu(t.bSlash, l.length ? [{ title: T('Quay về trước tin nhắn nào?') }, ...l.map(x => [x.prompt.split('\n')[0].slice(0, 90) || T('(ảnh)'), () => rewindMenu(t, x.uuid, t.bSlash)])] : [{ title: T('Phiên này chưa có tin nhắn nào') }]);
 }
 async function rewindMenu(t, uuid, anchor) {
-  if (t.working) return toast(T('Claude đang làm việc. Dừng lại hoặc đợi xong rồi quay lại.'));
+  if (t.working) return toast(T`${who(t)} đang làm việc. Dừng lại hoặc đợi xong rồi quay lại.`);
   const x = t.trail.find(q => q.uuid === uuid); if (!x || !await start_(t)) return;
   const d = await nah.chatRewind(t.id, uuid, true), n = d.canRewind && d.filesChanged?.length || 0, what = n ? `${n} file, +${d.insertions || 0} −${d.deletions || 0}` : '';
   openMenu(anchor?.isConnected ? anchor : t.bSlash, [
@@ -123,7 +123,7 @@ async function rewindMenu(t, uuid, anchor) {
     [T('Quay lại hội thoại'), () => forkAt(t, uuid, true), T('Giữ nguyên code')],
     ...(n ? [[T('Khôi phục cả hai'), async () => { if (await rewindCode(t, uuid, d)) forkAt(t, uuid, true); }, T('Code và hội thoại')]] : []),
     [T('Tách thành phiên mới từ đây'), () => forkAt(t, uuid, false), T('Phiên này giữ nguyên')],
-    ...(n ? [] : [null, { title: '', sub: T('Không có thay đổi file nào để khôi phục từ điểm này.') }]),
+    ...(n ? [] : [null, { title: '', sub: isGpt(t) ? T('Codex không giữ bản cũ của file nên chỉ quay lại được hội thoại.') : T('Không có thay đổi file nào để khôi phục từ điểm này.') }]),
   ]);
 }
 async function rewindCode(t, uuid, d) {
@@ -136,7 +136,7 @@ async function rewindCode(t, uuid, d) {
 // hội thoại gốc không bị sửa: Claude Code tạo một bản sao dừng ngay trước tin nhắn đó
 function forkAt(t, uuid, replace) {
   const p = byId(t.pid), i = t.trail.findIndex(q => q.uuid === uuid), before = t.trail[i - 1]?.uuid, text = t.trail[i].prompt;
-  const n = newChat(p, { model: t.model, effort: t.effort, mode: t.mode, title: before ? t.title : '', fork: before ? { sid: t.sid, at: before } : null }, true);
+  const n = newChat(p, { ai: t.ai, model: t.model, effort: t.effort, mode: t.mode, title: before ? t.title : '', fork: before ? { sid: t.sid, at: before } : null }, true);
   p.terms.pop(); const at = p.terms.indexOf(t); p.terms.splice(at + 1, 0, n);
   if (replace) { dispose(t); p.terms.splice(at, 1); }
   p.cur = p.terms.indexOf(n); n.ta.value = text; save(); render(); footer(n); focusActive();

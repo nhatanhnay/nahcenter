@@ -142,15 +142,15 @@ function drawMap(t) {
   const inWsl = !!byId(t.pid).wsl, stats = el('div', 'mstats');
   const stat = (name, v, more, title) => { const e = el('div', 'mstat'), n = el('div'); n.append(el('b', '', v)); if (more) n.append(el('span', 'dim', more)); e.append(el('span', 'dim', name), n); e.title = title || ''; stats.append(e); };
   M.sum.className = 'msum ' + (inWsl ? 'wsl' : 'win'); M.sum.replaceChildren(stats);
-  if (!r?.total) stat('RAM', '–', !t.live ? T('phiên chưa chạy') : r?.none ? T('không đo được với bản Claude Code này') : T('đang đo'));
+  if (!r?.total) stat('RAM', '–', !t.live ? T('phiên chưa chạy') : r?.none ? T('không đo được phiên này') : T('đang đo'));
   else {
     stat('RAM', fmtMB(r.total), '', T`${inWsl ? 'WSL' : 'Windows'} còn trống ${fmtMB(r.free)} trong ${fmtMB(r.mem)}`);
-    stat('CPU', r.cpu === null ? '–' : pctOf(r.cpu), '', T('Phần của phiên này trong toàn bộ CPU của máy, tính cả các lệnh Claude đang chạy'));
+    stat('CPU', r.cpu === null ? '–' : pctOf(r.cpu), '', T('Phần của phiên này trong toàn bộ CPU của máy, tính cả các lệnh phiên đang chạy'));
     // Card là của cả máy, Windows cũng dùng, nên chỉ hiện khi chính phiên này có lệnh đang mở card.
     // Driver không cho biết riêng từng tiến trình trong WSL chiếm bao nhiêu, nên VRAM vẫn là của cả card và ghi rõ như vậy.
     if (r.card) for (const c of cards_) stat(T`Card - ${c.name}`, c.total ? heavy(c.mem) : pctOf(c.use), c.total ? T`/ ${roomy(c.total)} VRAM, tính cả card` : T('tính cả card'), T`Phiên này có lệnh đang dùng card. VRAM là của cả card, gồm cả phần Windows đang dùng.\nCard đang chạy ${pctOf(c.use)}${c.temp ? `, ${c.temp}°C` : ''}`);
     const parts = [['core', inWsl ? 'WSL' : 'Windows', r.core], ['cmd', 'Code', r.cmd], ['rest', T('MCP và khác'), r.rest]].filter(x => x[2] > 0), bar = el('div', 'mbar'), key = el('div', 'mkey');
-    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = T`Claude Code chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = T('Các lệnh và code Claude đang chạy'); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
+    for (const [c, name, kb] of parts) { const s = el('i', c); s.style.flexGrow = kb; s.title = `${name}: ${fmtMB(kb)}`; bar.append(s); const k = keyDot(c, name, fmtMB(kb)); if (c === 'core') k.title = T`${isGpt(t) ? 'Codex' : 'Claude Code'} chạy trong ${inWsl ? 'WSL' : 'Windows'}, dùng chung cho phiên chính và mọi agent`; if (c === 'cmd') k.title = T('Các lệnh và code phiên đang chạy'); if (c === 'rest') k.title = r.other.map(o => `${o.name}: ${fmtMB(o.kb)}`).join('\n'); key.append(k); }
     M.sum.append(bar, key);
   }
   // thẻ phiên chính
@@ -159,7 +159,7 @@ function drawMap(t) {
     n.className = 'mn main' + (t.working ? ' run' : '');
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.setAttribute('viewBox', '0 0 48 48'); g.setAttribute('class', 'gauge');
     g.innerHTML = `<circle cx="24" cy="24" r="21"/><circle class="v" cx="24" cy="24" r="21" pathLength="100" stroke-dasharray="${pct} 100"/><text x="24" y="28">${pct}%</text>`;
-    const w = el('div', 'mwho'); w.append(el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model), effortName(t.effort || t.effortNow), t.used0 ? T`ngữ cảnh ${fmtTok(t.used0)}` : T('ngữ cảnh còn trống')].join(' · '))); n.append(g, w);
+    const w = el('div', 'mwho'); w.append(el('div', 'mname', label(t)), el('div', 'dim', [modelName(t.model, t), effortName(t.effort || t.effortNow), t.used0 ? T`ngữ cảnh ${fmtTok(t.used0)}` : T('ngữ cảnh còn trống')].join(' · '))); n.append(g, w);
     n.title = T('Vòng tròn là phần ngữ cảnh đã dùng');
   });
   // nhánh bên phải: agent, rồi các lệnh của phiên chính

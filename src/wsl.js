@@ -65,6 +65,11 @@ function shell(distro, script, more = {}) {
   const env = { NAH_SH: Buffer.from(script).toString('base64'), ...more };
   return spawn(EXE, ['-d', distro, ...BOOT], { env: { ...process.env, ...env, WSLENV: [process.env.WSLENV, ...Object.keys(env).map(k => `${k}/u`)].filter(Boolean).join(':') }, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
 }
+// một chương trình chạy lâu trong folder của project, nói chuyện hai chiều; dòng đầu nó in ra là mã tiến trình bên trong WSL
+function talk({ distro, dir }, bin, args) {
+  const env = { NAH_SH: Buffer.from(`b=$NAH_BIN; mapfile -d '' -t a < <(printf %s "$NAH_ARGS" | base64 -d); unset NAH_BIN NAH_ARGS NAH_SH; printf '{"pid":%d}\\n' $$; exec "$b" "\${a[@]}"`).toString('base64'), NAH_BIN: bin, NAH_ARGS: Buffer.from(args.map(a => a + '\0').join('')).toString('base64') };
+  return spawn(EXE, ['-d', distro, '--cd', dir, ...BOOT], { env: { ...process.env, ...env, WSLENV: [process.env.WSLENV, ...Object.keys(env).map(k => `${k}/u`)].filter(Boolean).join(':') }, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+}
 const git = ({ distro, dir }, args) => run(['-d', distro, '--cd', dir, '--exec', 'git', ...args], { timeout: 15000 });
 
 // ---------- lịch sử phiên trong ~/.claude của WSL ----------
@@ -127,4 +132,4 @@ async function rename(w, sid, title) {
 
 const find = ({ distro, dir }, ...names) => run(['-d', distro, '--cd', dir, '--exec', 'find', '.', '-maxdepth', '8', '-name', 'node_modules', '-prune', '-o', '-type', 'f', '(', ...names.flatMap((n, i) => [...(i ? ['-o'] : []), '-name', n.replace(/[[\]*?\\]/g, '\\$&')]), ')', '-print'], { timeout: 15000 });
 
-module.exports = { shell, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, claude, git, listSessions, titleOf, store, rename };
+module.exports = { shell, talk, find, available, EXE, parse, toUnc, inside, distros, probe, spawnClaude, claude, git, listSessions, titleOf, store, rename };

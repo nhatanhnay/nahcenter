@@ -1,5 +1,5 @@
 'use strict';
-// Giao diện phiên Claude: tin nhắn, thẻ công cụ, diff, xin quyền, ô nhập.
+// Giao diện một phiên, Claude hay ChatGPT đều vẽ ở đây (phần riêng của ChatGPT ở gpt.js): tin nhắn, thẻ công cụ, diff, xin quyền, ô nhập.
 let models = [], commands = [], remoteOn = true, newMode = 'auto', notifyOn = true, hintsOn = true;
 const MODES = [
   ['default', T('Hỏi trước'), T('Hỏi bạn trước khi sửa file hoặc chạy lệnh')],
@@ -20,8 +20,8 @@ const btn = (cls, text, fn, title) => { const b = el('button', cls, text); if (t
 
 // ---------- tên model ----------
 const pretty = id => { const m = /claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)/.exec(id || ''); return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? '.' + m[3] : ''}` : (id || ''); };
-const modelRow = v => models.find(m => m.value === (v || 'default'));
-const modelName = v => { const m = modelRow(v); return pretty(m?.resolvedModel) || (v && v !== 'default' ? v[0].toUpperCase() + v.slice(1) : T('Model mặc định')); };
+const modelRow = (v, t) => rowsOf(t).find(m => m.value === (v || 'default'));
+const modelName = (v, t) => { if (isGpt(t)) return modelRow(v === 'default' && t.modelNow || v, t)?.displayName || (v !== 'default' && v) || t.modelNow || T('Model mặc định'); const m = modelRow(v); return pretty(m?.resolvedModel) || (v && v !== 'default' ? v[0].toUpperCase() + v.slice(1) : T('Model mặc định')); };
 
 // ---------- markdown ----------
 // HTML thô trong câu trả lời luôn được hiện thành chữ, không bao giờ được dựng thành phần tử.
@@ -119,8 +119,14 @@ function toolView(p, tool, asking) {
     case 'Edit': case 'MultiEdit': {
       const pairs = i.edits || [i];
       const rows = res.structuredPatch?.length ? patchRows(res.structuredPatch, lang) : i.new_string != null || i.edits ? pairs.flatMap(e => pairRows(e.old_string, e.new_string, lang)) : [];
-      Object.assign(v, { verb: T('Sửa'), w, add: count(rows, '+'), del: count(rows, '-'), rows, line: res.structuredPatch?.[0]?.newStart }); break;
+      if (i.moved_to) v.sub = T`chuyển thành ${where(p, i.moved_to).rel}`;
+      Object.assign(v, { verb: i.moved_to && !rows.length ? T('Chuyển') : T('Sửa'), w, add: count(rows, '+'), del: count(rows, '-'), rows, line: res.structuredPatch?.[0]?.newStart }); break;
     }
+    case 'Delete': { const rows = (i.content || '').replace(/\n$/, '').split('\n').map(l => ({ s: '-', h: highlight(l, lang) })); Object.assign(v, { verb: T('Xóa'), w, del: i.content ? rows.length : 0, rows: i.content ? rows : null }); break; }
+    // nhiều file trong một lần xin phép: xếp nối nhau, mỗi file một dòng tên
+    case 'Patch': v.rows = (i.changes || []).flatMap(c => [{ s: ' ', h: `<b>${esc(where(p, c.file_path).rel)}</b>` }, ...(c.edits ? c.edits.flatMap(e => pairRows(e.old_string, e.new_string, langOf(c.file_path))) : (c.content || '').replace(/\n$/, '').split('\n').map(l => ({ s: '+', h: highlight(l, langOf(c.file_path)) })))]); Object.assign(v, { verb: T('Sửa'), add: count(v.rows, '+'), del: count(v.rows, '-') }); break;
+    case 'Permissions': Object.assign(v, { verb: T('Xin thêm quyền'), main: i.want || '' }); break;
+    case 'Confirm': Object.assign(v, { verb: i.server || 'MCP', main: i.message || '' }); break;
     case 'NotebookEdit': Object.assign(v, { verb: T('Sửa ô notebook'), w, rows: i.new_source ? lineRows(i.new_source, 'python') : null }); break;
     case 'Bash': case 'PowerShell': Object.assign(v, { verb: T('Chạy'), main: i.description || '', cmd: i.command || '', out }); break;
     case 'Grep': case 'Glob': Object.assign(v, { verb: T('Tìm'), main: i.pattern || '', mono: true, sub: [i.path && where(p, i.path).rel, res.numFiles != null && T`${res.numFiles} file`].filter(Boolean).join(', ') }); break;
@@ -262,8 +268,9 @@ const BOOT = Date.now().toString(36);      // tiến trình nền có thể còn
 function newChat(p, o = {}, quiet) {
   const host = el('div', 'host chat');
   const t = { id: `c${nextId++}-${BOOT}`, kind: 'chat', pid: p.id, host, status: 'idle', line: '', name: T('Phiên mới'), used: false,
-    sid: o.sid || null, title: o.title || '', custom: o.custom || '', model: o.model || 'default', mode: o.mode || newMode, effort: o.effort || '', hold: o.hold || null,
+    ai: o.ai || aiOf(o.sid || o.fork?.sid), sid: o.sid || null, title: o.title || '', custom: o.custom || '', model: o.model || 'default', mode: o.mode || newMode, effort: o.effort || '', hold: o.hold || null,
     fork: o.fork || null, trail: [], tools: new Map(), agents: new Map(), cmds: new Map(), blocks: new Map(), asks: [], images: [], files: [], sent: new Set(), working: false, activity: '', alive: aliveSids.delete(o.sid) };
+  if (isGpt(t)) t.ultraOk = false;
   buildChat(t, p);
   terms.set(t.id, t); p.terms.push(t);
   if (!quiet) { p.cur = p.terms.length - 1; render(); focusActive(); save(); }
@@ -280,11 +287,11 @@ function buildChat(t, p) {
   t.ask = el('div', 'ask'); t.ask.hidden = true; t.ask.tabIndex = -1;
   t.ac = el('div', 'ac'); t.ac.hidden = true;
   t.box = el('div', 'box'); t.thumbs = el('div', 'thumbs'); t.thumbs.hidden = true;
-  const ta = t.ta = el('textarea'); ta.rows = 1; ta.setAttribute('aria-label', T('Tin nhắn cho Claude'));
+  const ta = t.ta = el('textarea'); ta.rows = 1; ta.setAttribute('aria-label', T`Tin nhắn cho ${who(t)}`);
   const bar = el('div', 'bar');
   t.bModel = btn('pill', '', () => modelMenu(t)); t.bMode = btn('pill mode', '', () => modeMenu(t));
   t.bSend = btn('send', null, () => t.working && !hasDraft(t) ? stopChat(t) : submit(t));
-  t.bRemote = btn('rc', null, () => remoteMenu(t)); t.bRemote.append(svg('remote'), el('span', '', 'Remote Control'));
+  t.bRemote = btn('rc', null, () => remoteMenu(t)); t.bRemote.append(svg('remote'), el('span', '', 'Remote Control')); t.bRemote.hidden = isGpt(t);
   t.ctx = btn('icon ctx', null, () => ctxMenu(t)); t.ctx.innerHTML = '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.6"/><circle class="v" cx="8" cy="8" r="5.6" pathLength="100"/></svg>';
   t.bMap = btn('mapb', null, () => toggleMap(t), T('Hoạt động của phiên này: RAM, CPU, agent và file (Ctrl+Shift+A)')); t.bMap.append(el('i'), el('span'));
   t.chips = el('div', 'chips2'); t.cache = el('span', 'cache'); t.cache.append(svg('clock'), el('span'));
@@ -356,7 +363,7 @@ function put(t, node) {
   t.col.insertBefore(node, t.busy); scroll(t); return node;
 }
 // Các bước đọc, tìm, chạy lệnh liền nhau được gộp thành một dòng khi đã xong. Sửa file thì luôn để riêng.
-const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite', 'SendUserFile', 'SendUserMessage', 'ReportFindings', 'Artifact', 'PushNotification', 'ProposeSkills', 'propose_skills', 'ProposeGoal']);
+const LOUD = new Set(['Edit', 'MultiEdit', 'Write', 'Delete', 'NotebookEdit', 'ExitPlanMode', 'AskUserQuestion', 'Task', 'Agent', 'TodoWrite', 'SendUserFile', 'SendUserMessage', 'ReportFindings', 'Artifact', 'PushNotification', 'ProposeSkills', 'propose_skills', 'ProposeGoal']);
 function fold(t) {
   const run = t.run || []; t.run = [];
   const tools = run.filter(x => t.col.contains(x.step)); if (tools.length < 2) return;
@@ -375,16 +382,16 @@ function card(t, text, ...btns) { const c = el('div', 'card'); c.append(el('p', 
 
 function footer(t) {
   keepDraft(t);
-  t.bModel.replaceChildren(document.createTextNode(modelName(t.model)));
+  t.bModel.replaceChildren(document.createTextNode(modelName(t.model, t)));
   t.bModel.title = T('Đổi model'); drawEffort(t);
   const m = MODES.find(x => x[0] === t.mode) || [t.mode, t.mode, ''];
-  t.bMode.replaceChildren(svg(MODE_ICON[t.mode] || MODE_ICON.default), el('span', '', m[1])); t.bMode.title = m[2] + T('\nShift+Tab để đổi'); t.bMode.dataset.m = t.mode;
+  t.bMode.replaceChildren(svg(MODE_ICON[t.mode] || MODE_ICON.default), el('span', '', m[1])); t.bMode.title = modeSay(t, m[0], m[2]) + T('\nShift+Tab để đổi'); t.bMode.dataset.m = t.mode;
   const stop = t.working && !hasDraft(t);
   t.bSend.replaceChildren(svg(stop ? 'stop' : 'up')); t.bSend.disabled = !stop && !hasDraft(t);
   t.bSend.title = stop ? T('Dừng') : t.working ? T('Xếp hàng') : T('Gửi (Enter)'); t.bSend.setAttribute('aria-label', t.bSend.title);
   t.bSend.classList.toggle('stop', stop); t.box.classList.toggle('working', t.working);
   const hint = hintsOn && !t.working && !t.asks.length && !t.ta.value && t.hint || ''; t.ghost.hidden = !hint; t.ghost.firstChild.textContent = t.ghost.title = hint;
-  t.ta.placeholder = hint ? '' : t.working ? T('Xếp thêm tin nhắn…') : T('Nhắn cho Claude    @ nhắc file, / mở lệnh');
+  t.ta.placeholder = hint ? '' : t.working ? T('Xếp thêm tin nhắn…') : T`Nhắn cho ${who(t)}    @ nhắc file, / mở lệnh`;
   const pct = t.window && t.used0 ? Math.round(100 * t.used0 / t.window) : 0;
   t.ctx.style.setProperty('--p', Math.min(pct, 100)); t.ctx.classList.toggle('high', pct >= 80); t.ctx.title = t.window && t.used0 ? T`Ngữ cảnh đã dùng ${Math.min(pct, 100)}%` : T('Ngữ cảnh còn trống'); t.ctx.setAttribute('aria-label', t.ctx.title);
   cacheText(t); drawMapButton(t);
@@ -395,7 +402,7 @@ function footer(t) {
 const MODE_ICON = { default: 'shield', acceptEdits: 'pen', plan: 'list', auto: 'sparkles' };
 function ctxMenu(t) {
   const pct = t.window && t.used0 ? Math.round(100 * t.used0 / t.window) : 0;
-  openMenu(t.ctx, [{ title: pct || t.used0 ? T`Ngữ cảnh đã dùng ${pct}%` : T('Ngữ cảnh còn trống'), sub: t.used0 && t.window ? T`${fmtTok(t.used0)} trong ${fmtTok(t.window)}. Khi gần đầy, Claude tự nén.` : '' }, [T('Nén hội thoại ngay'), () => submit(t, '/compact')], [T('Xóa ngữ cảnh'), () => submit(t, '/clear')]]);
+  openMenu(t.ctx, [{ title: pct || t.used0 ? T`Ngữ cảnh đã dùng ${pct}%` : T('Ngữ cảnh còn trống'), sub: t.used0 && t.window ? T`${fmtTok(t.used0)} trong ${fmtTok(t.window)}. Khi gần đầy, ${who(t)} tự nén.` : '' }, [T('Nén hội thoại ngay'), () => submit(t, '/compact')], [T('Xóa ngữ cảnh'), () => submit(t, '/clear')]]);
 }
 // prompt cache: còn hạn thì lượt kế tiếp nhanh và đỡ tốn hơn
 function cacheText(t) {
@@ -437,7 +444,7 @@ function recents(p, blank) {
   nah.chatSessions(p.path).then(all => {
     const list = all.filter(s => !p.terms.some(q => q.sid === s.sid)).slice(0, 5); if (!list.length) return;
     const h = el('div', 'shead'); h.append(el('span', '', T('Phiên gần đây'))); if (all.length > list.length) h.append(btn('', T('Xem tất cả'), () => historyMenu(p, h)));
-    e.append(h); for (const s of list) { const b = btn('recent', '', () => resume(p, s, blank)); b.title = s.title; b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); e.append(b); } e.hidden = false;
+    e.append(h); for (const s of list) { const b = btn('recent', '', () => resume(p, s, blank)); b.title = s.title; b.append(...(s.ai ? [gptTag()] : []), el('span', '', s.title), el('span', 'dim', ago(s.time))); e.append(b); } e.hidden = false;
   }); return e;
 }
 function ago(ms) {
@@ -471,7 +478,7 @@ function glow(s, words) {
 async function historyMenu(p, anchor) {
   anchor = document.querySelector('.hist') || anchor;      // mở từ đâu cũng hiện dưới nút đồng hồ
   const recent = await nah.chatSessions(p.path), cur = curTerm(p), m = $('#menu');
-  if (!recent.length) return openMenu(anchor, [{ title: T('Project này chưa có phiên Claude nào') }]);
+  if (!recent.length) return openMenu(anchor, [{ title: T('Project này chưa có phiên nào') }]);
   const q = el('input', 'hq'), box = el('div', 'hl'); let all = null, loading = false, found = new Map(), digging = false, key = '', timer = 0;
   q.placeholder = T('Tìm trong các phiên cũ…'); q.setAttribute('aria-label', T('Tìm phiên cũ theo tên hoặc nội dung')); q.spellcheck = false;
   const go = (s, then) => { closeMenu(); resume(p, s, cur?.kind === 'chat' ? cur : null); then?.(); };
@@ -480,12 +487,12 @@ async function historyMenu(p, anchor) {
     const words = plainVi(q.value).split(/\s+/).filter(Boolean), good = [], rest = [], list = all || recent, at = document.activeElement;
     if (words.length) for (const s of list) { const n = ' ' + plainVi(s.title).replace(/[^\p{L}\p{N}]+/gu, ' '), raw = plainVi(s.title); if (words.every(w => n.includes(' ' + w))) good.push(s); else if (words.every(w => raw.includes(w))) rest.push(s); }
     const hit = words.length ? [...good, ...rest] : recent.slice(0, 40);      // khớp từ đầu chữ thì đứng trước: gõ "anh" ra "ảnh" trước "thanh"
-    const rows = hit.slice(0, 100).map(s => { const b = row('mi', s.title, () => go(s)); b.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); return b; });
+    const rows = hit.slice(0, 100).map(s => { const b = row('mi', s.title, () => go(s)); b.append(...(s.ai ? [gptTag()] : []), el('span', '', s.title), el('span', 'dim', ago(s.time))); return b; });
     // trong nội dung: mỗi phiên một dòng tên, dưới là những chỗ khớp; bấm vào là tới đúng tin đó
     const deep = [...found.values()].map(f => ({ ...f, s: list.find(s => s.sid === f.sid) })).filter(f => f.s).sort((a, b) => b.s.time - a.s.time), inside = [];
     for (const { s, hits, n } of deep.slice(0, 60)) {
       const h = el('div', 'hs'); h.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); inside.push(h);
-      for (const x of hits) { const b = row('mi hit', x.text, () => go(s, () => jumpTo(s.sid, x.uuid, q.value))), t = el('span'); t.append(x.text.slice(0, x.at), el('mark', '', x.text.slice(x.at, x.at + x.len)), x.text.slice(x.at + x.len)); b.append(el('span', 'dim who', x.me ? T('Bạn') : 'Claude'), t); inside.push(b); }
+      for (const x of hits) { const b = row('mi hit', x.text, () => go(s, () => jumpTo(s.sid, x.uuid, q.value))), t = el('span'); t.append(x.text.slice(0, x.at), el('mark', '', x.text.slice(x.at, x.at + x.len)), x.text.slice(x.at + x.len)); b.append(el('span', 'dim who', x.me ? T('Bạn') : who(s)), t); inside.push(b); }
       if (n > hits.length) inside.push(el('div', 'hs more dim', T`và ${n - hits.length} chỗ nữa trong phiên này`));
     }
     const say = words.length && (loading || digging) ? T('Đang tìm…') : !hit.length && !deep.length ? T('Không tìm thấy.') : hit.length > 100 ? T`Còn ${hit.length - 100} phiên nữa, gõ thêm để lọc bớt.` : '', y = box.scrollTop, k = keep && at?.dataset?.k;
@@ -514,7 +521,7 @@ async function historyMenu(p, anchor) {
 async function loadHistory(t) {
   const p = byId(t.pid), id = t.id, wait = note(t, T('Đang tải hội thoại…'));
   const h = await nah.chatHistory(t.sid || t.fork.sid, p.path); if (t.id !== id) return;
-  if (!t.sid) { const i = h.messages.findIndex(m => m.uuid === t.fork.at); if (i >= 0) h.messages.length = i + 1; }
+  if (!t.sid) { const i = h.messages.findIndex(m => m.uuid === t.fork.at); if (i >= 0) h.messages.length = isGpt(t) ? h.messages.findLastIndex(m => m.uuid.split('/')[0] === t.fork.at.split('/')[0] || m.uuid === t.fork.at) + 1 : i + 1; }      // Codex tách ở cuối lượt
   wait.remove(); t.quiet = true;
   if (h.cut) olderRow(t, t.sid || t.fork.sid, h.messages[0].uuid, h.cut);
   if (h.error || !h.messages.length) note(t, T('Không đọc được nội dung cũ của phiên này.'));
@@ -573,7 +580,7 @@ function start_(t) {
   if (t.live) return Promise.resolve(true);
   return (t.starting ||= (async () => {
     const p = byId(t.pid); t.wait = [];
-    const r = await nah.chatStart({ id: t.id, cwd: p.path, model: t.model, mode: t.mode, effort: t.effort, resume: t.sid || t.fork?.sid, forkAt: t.sid ? undefined : t.fork?.at, flags: { ...flags, ...(t.ultra ? { ultracode: true } : {}) } });
+    const r = await nah.chatStart({ id: t.id, ai: t.ai || undefined, cwd: p.path, model: t.model, mode: t.mode, effort: t.effort, resume: t.sid || t.fork?.sid, forkAt: t.sid ? undefined : t.fork?.at, flags: { ...flags, ...(t.ultra ? { ultracode: true } : {}) } });
     t.starting = null; const late = t.wait; t.wait = null;
     if (!terms.has(t.id)) { nah.chatStop(t.id); return false; }
     if (t.alive && !r.live) { t.alive = false; endOld(t); }      // tưởng còn chạy mà vừa xong mất rồi
@@ -581,17 +588,19 @@ function start_(t) {
     t.read = null; late.forEach(f => f());
     if (r.error) {
       setWorking(t, false);
-      t.err?.remove();
-      t.err = card(t, r.error, ...(r.install ? [btn('primary', T('Mở terminal để cài'), () => newTerm(p, { cmd: 'curl -fsSL https://claude.ai/install.sh | bash', noEnter: true, name: T('Cài Claude Code') }))] : []),
+      t.err?.remove(); if (r.need) { gptNeed(t, r); return false; }
+      t.err = (isGpt(t) ? needCard : card)(t, r.error, ...(r.install ? [btn('primary', T('Mở terminal để cài'), () => newTerm(p, { cmd: 'curl -fsSL https://claude.ai/install.sh | bash', noEnter: true, name: T('Cài Claude Code') }))] : []),
         btn('ghost', T('Thử lại'), () => { t.err.remove(); t.err = null; start_(t); }));
       return false;
     }
-    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.account = r.account; sawAccount(p, r.account); styles = r.styles || styles; t.err?.remove(); t.err = null; setTimeout(sampleAll, 800);
-    if (r.models) { models = r.models; commands = r.commands; nah.save({ models, commands }); for (const q of terms.values()) if (q.kind === 'chat') footer(q); }
+    t.live = true; t.effortNow = r.effortNow; t.ultraOk = r.ultraOk; t.style = r.style; t.err?.remove(); t.err = null; t.need = ''; setTimeout(sampleAll, 800);
+    if (isGpt(t)) { sawGpt(t, r); for (const q of terms.values()) if (isGpt(q)) footer(q); }
+    else { t.account = r.account; sawAccount(p, r.account); styles = r.styles || styles; }
+    if (r.models && !isGpt(t)) { models = r.models; commands = r.commands; nah.save({ models, commands }); for (const q of terms.values()) if (q.kind === 'chat') footer(q); }
     if (r.mode && r.mode !== t.mode) { t.mode = r.mode; if (r.modeError) toast(T`Chưa bật được chế độ ${MODES.find(m => m[0] === r.modeAsked)?.[1]}, phiên này sẽ hỏi trước.`); }
     footer(t);
     if (r.live && ['connected', 'connecting'].includes(t.rc?.state)) return true;
-    if (remoteOn && !t.rcOff) setRemote(t, true);
+    if (remoteOn && !t.rcOff && !isGpt(t)) setRemote(t, true);
     return true;
   })());
 }
@@ -618,10 +627,10 @@ async function submit(t, given) {
   const eff = /^\/effort\s+(low|medium|high|xhigh|max|ultracode)(\s+off)?\s*$/.exec(text);
   if (eff && (eff[1] === 'ultracode' || levelsOf(t).includes(eff[1]))) { if (given == null) t.ta.value = ''; footer(t); return void (eff[1] === 'ultracode' ? setUltra(t, !eff[2]) : setEffort(t, eff[1])); }
   if (local) {
-    if (given == null) t.ta.value = ''; footer(t);
+    if (given == null) t.ta.value = ''; footer(t); if (isGpt(t) && /^(rc|remote-control|mcp)$/.test(local)) return toast(T('Phần này chỉ có ở phiên Claude.'));
     const more = { rewind: rewindList, undo: rewindList, bookmarks: markList, export: exportMenu, mcp: mcpMenu, tasks: x => x.map || toggleMap(x) }[local]; if (more) return more(t);
     if (local === 'effort') return t.eff.hidden ? toast(T('Model này không có mức effort.')) : t.effIn.focus();
-    if (local === 'model') modelMenu(t); else if (local === 'resume') historyMenu(p, t.bModel); else if (local === 'login') login(p); else remoteMenu(t);
+    if (local === 'model') modelMenu(t); else if (local === 'resume') historyMenu(p, t.bModel); else if (local === 'login') isGpt(t) ? gptLogin(p) : login(p); else remoteMenu(t);
     return;
   }
   // file đính kèm được gửi thành dòng @đường-dẫn ở đầu tin, Claude Code tự đọc
@@ -756,6 +765,7 @@ function onAssistant(t, m, old) {
   const msg = m.message || {}, u = msg.usage;
   if (m.error === 'authentication_failed' || m.error === 'oauth_org_not_allowed') {
     t.authFail = true; for (const b of t.blocks.values()) if (!b.sealed && b.step) b.step.remove();
+    if (isGpt(t)) return void card(t, T('Phiên đăng nhập ChatGPT trên máy này đã hết hạn.'), btn('primary', T('Đăng nhập ChatGPT'), () => gptLogin(byId(t.pid))));
     return void card(t, T('Claude Code trên máy này chưa đăng nhập, hoặc phiên đăng nhập đã hết hạn.'), btn('primary', T('Mở terminal để đăng nhập'), () => login(byId(t.pid))));
   }
   if (u && msg.model !== '<synthetic>') { const n = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0); if (n) t.used0 = n; if (!old) { sawCache(t, u); footer(t); } }
@@ -764,8 +774,8 @@ function onAssistant(t, m, old) {
       const kind = c.type === 'text' ? 'text' : 'think', text = c.text ?? c.thinking ?? '';
       if (kind === 'text' && msg.model === '<synthetic>' && /^No response requested/.test(text)) continue;
       if (kind === 'text' && msg.model === '<synthetic>' && isLimit(text)) { if (old) { note(t, T('Dừng ở đây vì hết limit.')); continue; } if (t.limit?.resetsAt) { t.limited = t.failed = true; continue; } }
-      const b = !old && [...t.blocks.values()].find(b => b.kind === kind && !b.sealed);
-      const s = b || (text.trim() ? textStep(t, kind) : null); if (s) { seal(t, s, text); if (kind === 'text' && t.col.contains(s.step) && msg.model !== '<synthetic>') { s.step.raw = text; decorate(t, s.step, m.uuid); } }
+      const b = !old && (m.index === undefined ? [...t.blocks.values()].find(b => b.kind === kind && !b.sealed) : t.blocks.get(m.index));
+      const s = b || (text.trim() ? textStep(t, kind) : null); if (s) { seal(t, s, text); if (m.index !== undefined) t.blocks.delete(m.index); if (kind === 'text' && t.col.contains(s.step) && msg.model !== '<synthetic>') { s.step.raw = text; decorate(t, s.step, m.uuid); } }
       if (m.error) t.failed = true;
     } else if (c.type === 'tool_use') { const x = toolStep(t, c.id, c.name, c.input || {}); if (!old) act(t, brief(byId(t.pid), x)); }
   }
@@ -809,7 +819,7 @@ function onUser(t, m, old) {
     agentEnd(t, a, { completed: 'ok', failed: 'bad' }[g('status')] || 'stop', { total_tokens: +g('subagent_tokens') || +g('total_tokens'), tool_uses: +g('tool_uses'), duration_ms: +g('duration_ms') || 1 }); agentReport(t, a.id, g('status'), g('result'));
   }
   if (t.sent.has(m.uuid)) return;
-  if (texts[0]?.startsWith(GO.slice(0, 60))) return void note(t, T('Limit đã có lại, Claude chạy tiếp.'));
+  if (texts[0]?.startsWith(GO.slice(0, 60))) return void note(t, T`Limit đã có lại, ${who(t)} chạy tiếp.`);
   const relay = relayOf(t, texts.join('\n'), m.origin); if (relay) return relay.forEach(r => report(t, r));
   if (old ? m.is_meta : m.isSynthetic || m.local_command_run) return;
   const s = texts.map(cleanUser).filter(Boolean).join('\n');
@@ -860,13 +870,14 @@ function answer(t, a, r) {
 function askTitle(t, a) {
   const f = a.input.file_path || a.input.notebook_path, base = f && where(byId(t.pid), f).base;
   return { Bash: T('Cho phép chạy lệnh này?'), PowerShell: T('Cho phép chạy lệnh này?'), Edit: T`Cho phép sửa ${base}?`, MultiEdit: T`Cho phép sửa ${base}?`, NotebookEdit: T`Cho phép sửa ${base}?`, Write: T`Cho phép ghi ${base}?`,
-    Read: T`Cho phép đọc ${base}?`, WebFetch: T('Cho phép mở trang này?'), WebSearch: T('Cho phép tìm trên web?'), ExitPlanMode: T('Duyệt kế hoạch này?'), EnterPlanMode: T('Chuyển sang lên kế hoạch trước?'), AskUserQuestion: a.input.questions?.[0]?.question || T('Claude hỏi bạn') }[a.name]
+    Read: T`Cho phép đọc ${base}?`, WebFetch: T('Cho phép mở trang này?'), WebSearch: T('Cho phép tìm trên web?'), ExitPlanMode: T('Duyệt kế hoạch này?'), EnterPlanMode: T('Chuyển sang lên kế hoạch trước?'), AskUserQuestion: a.input.questions?.[0]?.question || T`${who(t)} hỏi bạn`, Patch: T`Cho phép sửa ${a.input.changes?.length || 0} file?`, Permissions: T('Cho phép thêm quyền này?'), Confirm: T`${a.input.server || ''} cần bạn đồng ý` }[a.name]
     || T`Cho phép dùng ${toolView(byId(t.pid), { name: a.name, input: {} }).verb}?`;
 }
 // nói đúng những gì sẽ được cho phép, lấy từ chính quy tắc Claude Code đề nghị
 function alwaysText(a) {
   const rules = a.always.filter(s => s.type === 'addRules'), dirs = a.always.filter(s => s.type === 'addDirectories').flatMap(s => s.directories), mode = a.always.find(s => s.type === 'setMode');
   const scope = d => ({ session: T('trong phiên này'), localSettings: T('trong project này'), projectSettings: T('trong project này'), userSettings: T('ở mọi project') }[d] || '');
+  if (rules[0]?.say) return [T`Có, và không hỏi lại với ${rules[0].say} trong phiên này`];
   if (rules.length) return [T('Có, và không hỏi lại với '), rules.flatMap(s => s.rules.map(r => r.ruleContent ? `${r.toolName}(${r.ruleContent})` : r.toolName)).join(', '), ` ${scope(rules[0].destination)}`];
   if (mode) return [T`Có, và chuyển sang "${(MODES.find(m => m[0] === mode.mode) || [0, mode.mode])[1]}" ${scope(mode.destination)}`];
   if (dirs.length) return [T('Có, và cho truy cập '), dirs.join(', '), ` ${scope(a.always.find(s => s.type === 'addDirectories').destination)}`];
@@ -877,7 +888,7 @@ function drawAsk(t) {
   t.box.hidden = !!a; box.hidden = !a; t.busy.hidden = !!a || !(t.working || t.bgRun);
   if (!a) { box.dataset.rid = ''; return box.replaceChildren(); }
   if (box.dataset.rid === a.rid && box.childNodes.length) return; box.dataset.rid = a.rid; t.ac.hidden = true;
-  const head = el('div', 'ahead'); head.append(el('h3', '', a.name === 'AskUserQuestion' ? T('Claude hỏi bạn') : askTitle(t, a)));
+  const head = el('div', 'ahead'); head.append(el('h3', '', a.name === 'AskUserQuestion' ? T`${who(t)} hỏi bạn` : askTitle(t, a)));
   if (t.asks.length > 1) head.append(el('span', 'dim', T`còn ${t.asks.length - 1} yêu cầu nữa`));
   if (a.agent) head.append(el('span', 'dim', T('từ agent phụ')));
   box.replaceChildren(head); box.onkeydown = null;
@@ -889,11 +900,11 @@ function drawAsk(t) {
     body.append(...toolBody(p, v, 14));
     const why = a.blockedPath && !v.w ? T`Đụng tới ${a.blockedPath}` : a.reason; if (why && typeof why === 'string') body.append(el('p', 'dim', why));
     if (body.childNodes.length) box.append(body);
-    const opts = a.name === 'ExitPlanMode' ? [[[T('Duyệt, để Claude tự sửa file')], { allow: true, mode: 'acceptEdits' }], [[T('Duyệt, hỏi tôi trước mỗi lần sửa')], { allow: true, mode: 'default' }], [[T('Chưa, dừng lại')], { allow: false }]]
+    const opts = a.name === 'ExitPlanMode' ? [[[T`Duyệt, để ${who(t)} tự sửa file`], { allow: true, mode: 'acceptEdits' }], [[T('Duyệt, hỏi tôi trước mỗi lần sửa')], { allow: true, mode: 'default' }], [[T('Chưa, dừng lại')], { allow: false }]]
       : [[[T('Có')], { allow: true }], ...(a.always.length ? [[alwaysText(a), { allow: true, always: true }]] : []), [[T('Không, dừng lại')], { allow: false }]];
     const list = el('div', 'opts'), shown = Date.now();
     opts.forEach(([text, r], k) => { const b = btn('opt', null, () => answer(t, a, r)); b.append(el('kbd', '', k + 1), el('span')); text.forEach((s, j) => b.lastChild.append(j === 1 ? el('code', '', s) : s)); list.append(b); });
-    const say = el('input', 'say'); say.placeholder = a.name === 'ExitPlanMode' ? T('Hoặc nói cần sửa gì trong kế hoạch, rồi Enter') : T('Hoặc nói Claude nên làm gì khác, rồi Enter');
+    const say = el('input', 'say'); say.placeholder = a.name === 'ExitPlanMode' ? T('Hoặc nói cần sửa gì trong kế hoạch, rồi Enter') : T`Hoặc nói ${who(t)} nên làm gì khác, rồi Enter`;
     say.setAttribute('aria-label', say.placeholder);
     say.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing && say.value.trim()) { e.preventDefault(); answer(t, a, { allow: false, message: say.value.trim() }); } if (e.key === 'Escape') { e.preventDefault(); box.focus(); } };
     say.addEventListener('keydown', shortcut);
@@ -934,27 +945,27 @@ function questions(t, a, box) {
 
 // ---------- model, effort, chế độ quyền ----------
 function modelMenu(t) {
-  const list = models.length ? models : MODELS.map(([n, v]) => ({ value: v, displayName: n }));
+  const list = rowsOf(t).length ? rowsOf(t) : isGpt(t) ? [] : MODELS.map(([n, v]) => ({ value: v, displayName: n }));
   openMenu(t.bModel, [
-    { title: 'Model', sub: t.working ? T('Áp dụng từ bước kế tiếp của lượt đang chạy') : '' },
-    ...list.map(m => [m.value === 'default' ? T`Mặc định (${modelName('default')})` : modelName(m.value), () => setModel(t, m.value), '', m.value === t.model]),
+    { title: 'Model', sub: !t.working ? '' : isGpt(t) ? T('Áp dụng từ lượt sau') : T('Áp dụng từ bước kế tiếp của lượt đang chạy') },
+    ...list.map(m => [m.value === 'default' ? T`Mặc định (${isGpt(t) ? m.displayName : modelName('default')})` : modelName(m.value, t), () => setModel(t, m.value), '', m.value === t.model]),
   ]);
 }
 async function setModel(t, v) {
   const before = t.model; if (v === before) return;
-  t.model = v; const lv = modelRow(v)?.supportedEffortLevels;
+  t.model = v; if (isGpt(t)) t.modelNow = modelRow(v, t)?.resolvedModel || t.modelNow; const lv = modelRow(v, t)?.supportedEffortLevels;
   if (t.effort && lv && !lv.includes(t.effort)) t.effort = '';
   footer(t); save();
   if (!t.live) return;
   const r = await nah.chatModel(t.id, v);
-  if (r.error) { t.model = before; footer(t); save(); note(t, T`Không đổi được model: ${r.error}`, 'bad'); } else { if (t.sid) note(t, T`Đã đổi sang ${modelName(v)}`); syncEffort(t); if (/opus|sonnet/.test(t.hold?.kind)) goOn(t); }      // limit riêng của model cũ
+  if (r.error) { t.model = before; footer(t); save(); note(t, T`Không đổi được model: ${r.error}`, 'bad'); } else { if (t.sid) note(t, T`Đã đổi sang ${modelName(v, t)}`); syncEffort(t); if (/opus|sonnet/.test(t.hold?.kind)) goOn(t); }      // limit riêng của model cũ
 }
 // ---------- effort: thanh kéo và nút Ultracode cạnh tên model ----------
-const levelsOf = t => { const r = modelRow(t.model); return r?.supportedEffortLevels || (r?.supportsEffort === false ? [] : EFFORT.map(e => e[0])); };
+const levelsOf = t => { const r = isGpt(t) ? modelRow(t.model === 'default' && t.modelNow || t.model, t) : modelRow(t.model); if (isGpt(t)) return r?.supportedEffortLevels || []; return r?.supportedEffortLevels || (r?.supportsEffort === false ? [] : EFFORT.map(e => e[0])); };
 const effortName = v => EFFORT.find(x => x[0] === v)?.[1] || v || T('Mặc định');
 function effortBar(t) {
   const box = t.eff = el('label', 'eff'), r = t.effIn = el('input', 'range'); t.effName = el('span');
-  r.type = 'range'; r.min = 0; r.step = 1; r.setAttribute('aria-label', T('Effort: Claude nghĩ kỹ tới đâu'));
+  r.type = 'range'; r.min = 0; r.step = 1; r.setAttribute('aria-label', T`Effort: ${who(t)} nghĩ kỹ tới đâu`);
   const at = () => levelsOf(t)[r.value], show_ = () => { r.style.setProperty('--at', r.value); t.effName.textContent = effortName(at()); r.setAttribute('aria-valuetext', effortName(at())); };
   r.onpointerdown = () => { r.held = true; }; r.oninput = show_;                       // đang kéo thì chỉ đổi chữ, thả tay mới đổi thật
   r.onpointerup = r.onpointercancel = () => { r.held = false; setTimeout(() => { drawEffort(t); t.ta.focus(); }); };
@@ -965,11 +976,11 @@ function effortBar(t) {
   return box;
 }
 function drawEffort(t) {
-  const lv = levelsOf(t), now = t.effort || t.effortNow || '', r = t.effIn; t.eff.hidden = lv.length < 2;
+  const lv = levelsOf(t), now = t.effort || t.effortNow || (isGpt(t) && modelRow(t.model, t)?.effort) || '', r = t.effIn; t.eff.hidden = lv.length < 2;
   t.bUltra.hidden = t.ultraOk === false || !lv.includes('xhigh'); t.bUltra.setAttribute('aria-pressed', !!t.ultra); t.eff.classList.toggle('ultra', !!t.ultra && !t.bUltra.hidden);
   if (r.held) return; const i = Math.max(0, lv.indexOf(now)); r.max = lv.length - 1; r.value = i; r.style.setProperty('--n', Math.max(1, lv.length - 1)); r.style.setProperty('--at', i);
   t.effName.textContent = effortName(now); r.setAttribute('aria-valuetext', effortName(now)); t.eff.classList.toggle('own', !!t.effort);
-  t.eff.title = T`Effort: Claude nghĩ kỹ tới đâu.${t.effort ? '' : T(' Đang theo mặc định của model.')}`;
+  t.eff.title = T`Effort: ${who(t)} nghĩ kỹ tới đâu.${t.effort ? '' : T(' Đang theo mặc định của model.')}`;
 }
 // mỗi model có mức mặc định riêng, nên đổi model xong thì hỏi lại engine
 async function syncEffort(t) { const s = await nah.chatState(t.id); if (!s || s.error || !terms.has(t.id)) return; t.effortNow = s.effort || ''; t.ultraOk = s.ultracodeAvailable; footer(t); }
@@ -977,7 +988,7 @@ async function setEffort(t, v) {
   const before = t.effort; t.effort = t.effortNow = v; footer(t); save(); if (!t.live) return;
   const r = await nah.chatEffort(t.id, v); if (r.error) { t.effort = before; footer(t); note(t, T`Không đổi được effort: ${r.error}`, 'bad'); }
 }
-function modeMenu(t) { openMenu(t.bMode, [{ title: T('Khi nào Claude cần hỏi bạn') }, ...MODES.map(([v, n, d]) => [n, () => setMode(t, v), d, v === t.mode]), null,
+function modeMenu(t) { openMenu(t.bMode, [{ title: T`Khi nào ${who(t)} cần hỏi bạn`, sub: isGpt(t) && t.working ? T('Áp dụng từ lượt sau') : '' }, ...MODES.map(([v, n, d]) => [n, () => setMode(t, v), modeSay(t, v, d), v === t.mode]), null,
   [T`Phiên mới cũng bắt đầu ở "${(MODES.find(m => m[0] === t.mode) || [0, t.mode])[1]}"`, () => { newMode = t.mode; nah.save({ startMode: newMode }); toast(T`Phiên mới sẽ bắt đầu ở "${MODES.find(m => m[0] === newMode)[1]}"`); }, '', newMode === t.mode]]); }
 async function setMode(t, v) {
   const before = t.mode; t.mode = v; footer(t); if (!t.live) return save();
@@ -1012,7 +1023,7 @@ function attach(t, list) {
   for (const f of list) {
     if (f.data) addImage(t, new Blob([Uint8Array.from(atob(f.data), c => c.charCodeAt(0))], { type: f.type }), f.name);
     else if (f.path) { const r = where(p, f.path).rel; if (!t.files.includes(r)) t.files.push(r); }
-    else note(t, T`${f.name} nằm ở WSL khác, Claude trong phiên này không đọc được.`, 'bad');
+    else note(t, T`${f.name} nằm ở WSL khác, phiên này không đọc được.`, 'bad');
   }
   drawThumbs(t); footer(t); t.ta.focus();
 }
