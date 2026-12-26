@@ -12,6 +12,8 @@ const pathIn = i => { const k = Object.keys(i).find(k => /(path|file|director(y|
 // Tên công cụ gốc: có khi nằm ở name, có khi chỉ có trong tiêu đề ("Running view_file", "Run edit_file?")
 const native = s => { const t = String(s.title || '').trim(), m = /^(?:Run|Running) ([\w.-]*_[\w.-]*)\??$/.exec(t) || /^([a-z]+(?:_[a-z]+)+)$/.exec(t); return s.name || m?.[1] || ''; };
 const words = c => list(c).filter(x => x.type === 'content').map(x => x.content || {});
+// agy trên Windows có lúc ghi ổ đĩa thành /C:/thư mục/file
+const local = p => /^\/[a-z]:\//i.test(p) ? p.slice(1).replace(/\//g, '\\') : p;
 function output(s) {
   const c = words(s.content).map(b => b.type === 'text' ? { type: 'text', text: b.text || '' } : b.type === 'image' && b.data ? { type: 'image', source: { type: 'base64', media_type: b.mimeType || 'image/png', data: b.data } } : b.type === 'resource' && b.resource?.text ? { type: 'text', text: b.resource.text } : b.type === 'resource_link' ? { type: 'text', text: b.uri || b.name || '' } : null).filter(Boolean), o = s.rawOutput;
   if (c.length) return c; const t = typeof o === 'string' ? o : pick(obj(o), 'combinedOutput', 'combined_output', 'formatted_output', 'output', 'text', 'result', 'error', 'message');
@@ -24,8 +26,8 @@ function edits(i) {
   const all = (chunks.length ? chunks : [i]).map(obj).map(one).filter(e => e.old_string || e.new_string); return all;
 }
 function shape(s, win, past) {
-  const i = obj(s.rawInput), tool = native(s), diffs = list(s.content).filter(x => x.type === 'diff'), kind = s.kind || 'other', cmd = pick(i, 'CommandLine', 'command_line', 'commandLine', 'command');
-  const at = pick(i, 'TargetFile', 'AbsolutePath', 'absolute_path', 'file_path', 'path', 'DirectoryPath', 'directory_path', 'SearchPath', 'SearchDirectory') || diffs[0]?.path || list(s.locations)[0]?.path || pathIn(i), say = pick(i, 'toolSummary', 'toolAction', 'Description', 'description');
+  const i = obj(s.rawInput), tool = native(s), diffs = list(s.content).filter(x => x.type === 'diff').map(d => ({ ...d, path: local(d.path || '') })), kind = s.kind || 'other', cmd = pick(i, 'CommandLine', 'command_line', 'commandLine', 'command');
+  const at = local(pick(i, 'Path', 'TargetFile', 'AbsolutePath', 'absolute_path', 'file_path', 'path', 'DirectoryPath', 'directory_path', 'SearchPath', 'SearchDirectory') || diffs[0]?.path || list(s.locations)[0]?.path || pathIn(i)), say = pick(i, 'toolSummary', 'toolAction', 'Description', 'description');
   const mcp = /^mcp_/.test(tool) || obj(s._meta).is_mcp_tool_call || /^MCP Tool /.test(s.title || '');
   if (mcp) { const via = pick(i, 'ServerName'), a = via ? obj(i.Arguments) : (({ toolSummary, toolAction, ...x }) => x)(i), full = tool.replace(/^mcp_/, '') || String(s.title || '').replace(/^MCP Tool /, ''); return { name: via ? `mcp__${via}__${pick(i, 'ToolName') || full}` : `mcp__${full.includes('_') ? full.replace('_', '__') : 'mcp__' + full}`, input: a }; }
   if (/^(start|invoke)_subagent$|^swarm$/.test(tool)) { const a = list(i.Subagents)[0] || i; return { name: 'Agent', input: { description: list(i.Subagents).map(x => x.Role).filter(Boolean).join(', ') || pick(a, 'Role', 'name', 'role') || say || 'Agent', prompt: pick(a, 'Prompt', 'brief') } }; }
@@ -33,7 +35,7 @@ function shape(s, win, past) {
   if (tool === 'ask_question') { const q = list(i.questions || i.Questions).map(x => pick(obj(x), 'question', 'Question', 'title', 'Title', 'text')).filter(Boolean), a = textOf(output(s)).trim(); return { name: 'AskUserQuestion', input: { questions: [{ question: (q.length ? q : [say || T('Gemini hỏi bạn')]).join('\n') + (a ? `\n\n${a}` : ''), options: [] }] } }; }
   if (kind === 'execute' || cmd) return { name: win ? 'PowerShell' : 'Bash', input: { command: cmd || String(s.title || ''), ...(say ? { description: say } : {}) } };
   if (kind === 'delete') return { name: 'Delete', input: { file_path: at, content: diffs[0]?.oldText || '' } };
-  if (kind === 'move') return { name: 'Edit', input: { file_path: at, moved_to: pick(i, 'DestinationPath', 'Destination', 'new_path', 'to') || list(s.locations)[1]?.path || '' } };
+  if (kind === 'move') return { name: 'Edit', input: { file_path: at, moved_to: local(pick(i, 'DestinationPath', 'Destination', 'new_path', 'to') || list(s.locations)[1]?.path || '') } };
   if (kind === 'edit' || diffs.length) {
     const files = [...new Set(diffs.map(d => d.path))], of = f => { const d = diffs.filter(x => x.path === f); return d.every(x => !x.oldText) ? { file_path: f, content: d.map(x => x.newText).join('') } : { file_path: f, edits: d.map(x => ({ old_string: x.oldText || '', new_string: x.newText })) }; };
     if (files.length > 1) return { name: 'Patch', input: { changes: files.map(of) } };
@@ -51,7 +53,11 @@ const COUNT = t => t ? t.replace(/\n$/, '').split('\n').length : 0;
 // một lời gọi công cụ thành một bước: { id, name, input, done: { content, error, data } | null }; null: không vẽ
 function step(s, win, past) {
   const x = shape(s, win, past); if (!x) return null; const over = s.status === 'completed' || s.status === 'failed'; if (!over) return { id: s.toolCallId, name: x.name, input: x.input, done: null };
-  const out = output(s), text = textOf(out), raw = obj(s.rawOutput), code = raw.exitCode ?? raw.exit_code, error = s.status === 'failed' || (/^(Bash|PowerShell)$/.test(x.name) && !!code);
+  let out = output(s), text = textOf(out), code = obj(s.rawOutput).exitCode ?? obj(s.rawOutput).exit_code; const swap = t => { text = t; out = [...(t.trim() ? [{ type: 'text', text: t }] : []), ...out.filter(b => b.type !== 'text')]; };
+  // agy kèm lời của nó vào đầu kết quả: mã thoát của câu lệnh, số dòng của file. Khung chat có chỗ riêng cho hai thứ này.
+  if (/^(Bash|PowerShell)$/.test(x.name)) { const m = /^Command exited with code (-?\d+)\.\s*(?:Command output:\r?\n)?/.exec(text); if (m) { code ??= Number(m[1]); swap(text.slice(m[0].length).replace(/\r\n/g, '\n')); } }
+  else if (x.name === 'Read') { const m = /^Showing lines \d+-\d+ of \d+\r?\n/.exec(text); if (m) swap(text.slice(m[0].length)); }
+  const error = s.status === 'failed' || (/^(Bash|PowerShell)$/.test(x.name) && !!code);
   const data = x.data || (/^(Bash|PowerShell)$/.test(x.name) ? { stdout: text, stderr: '' } : x.name === 'Read' ? { numLines: COUNT(text) } : undefined);
   return { id: s.toolCallId, name: x.name, input: x.input, done: { content: out.length || !error ? /^(Write|Edit|Patch|Delete)$/.test(x.name) && !error ? '' : out.length ? out : '' : T('Bước này không thành công.'), error, data } };
 }
