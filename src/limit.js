@@ -9,12 +9,13 @@ const hm = ms => { const d = new Date(ms), at = d.toLocaleTimeString(LOC.time, {
 const isLimit = s => /^You've (hit|reached) your .*limit/i.test(s || '');
 
 // lượt vừa rồi dừng vì hết limit
-function holdLimit(t) {
+// handed: việc Claude giao thì Claude đã được báo và tự tính tiếp, nên chỉ chạy lại khi bạn bấm
+function holdLimit(t, handed) {
   const l = t.limit; t.limited = false; if (!l?.resetsAt) return;
   // engine chỉ báo giờ khi giờ đó thay đổi. Thử lại mà vẫn bị chặn với giờ cũ đã qua thì máy chủ chưa nhả, đợi thêm ít phút
   const at = l.resetsAt * 1000 > Date.now() - 2000 ? l.resetsAt * 1000 : Date.now() + 3 * 60e3;
   const others = [...terms.values()].filter(x => x !== t && x.hold).length;      // nhiều phiên cùng đợi thì chạy lệch nhau vài giây
-  t.hold = { at, wait: 20000 + others * 5000, kind: l.rateLimitType || '', n: t.goes || 0, on: autoGo && (t.goes || 0) < MAX_GO };
+  t.hold = { at, wait: 20000 + others * 5000, kind: l.rateLimitType || '', n: t.goes || 0, on: autoGo && !handed && (t.goes || 0) < MAX_GO };
   drawHold(t); save();
 }
 function drawHold(t) {

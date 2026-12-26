@@ -64,3 +64,29 @@ function gptMenuRows(p) {
   const a = gptAcctOf(p), known = placeOf(p) in gptAccts && (a.email || a.key); if (!known) return [];
   return [{ title: a.email || T('Đang dùng API key'), sub: ['ChatGPT', gptPlan(a.plan), T`dùng cho mọi project ${inPlace(p)}`].filter(Boolean).join(', ') }, [T('Đổi tài khoản ChatGPT…'), () => gptLogin(p), T('Mở trình duyệt')]];
 }
+
+// ---------- Claude giao việc cho ChatGPT (giao.js ở tiến trình nền) ----------
+const GPT_DONE = /^Sent by Nah Center, not typed by the user: ChatGPT has finished the work you handed over\.\n/;
+// Kết quả giao.js đưa cho Claude: dòng đầu là phiên và tình trạng, vài dòng app viết thêm cho Claude (tiếng Anh), rồi một dòng trống và lời ChatGPT.
+// Tình trạng đã có ở đầu bước nên chỉ hiện lại lỗi, các file (đường dẫn gọn) và lời ChatGPT.
+function gptSaid(s, p) {
+  const m = /^\[ChatGPT (\S+) \| (\w+)\]\n?([\s\S]*)$/.exec((s || '').trim()); if (!m) return { sid: '', state: '', md: s || '', files: 0 };
+  const [top, ...rest] = m[3].startsWith('\n') ? ['', m[3]] : m[3].split('\n\n'), files = /^Files changed: (.+)$/m.exec(top)?.[1].split(', ') || [], why = /^It failed: (.+)$/m.exec(top)?.[1];
+  return { sid: m[1], state: m[2], files: files.length, md: [why, rest.join('\n\n').trim(), files.length && `${T('File đã sửa:')} ${files.map(f => `\`${where(p, f).rel}\``).join(', ')}`].filter(Boolean).join('\n\n') };
+}
+const gptWord = g => [{ done: T('đã làm xong'), failed: T('bị lỗi'), stopped: T('đã bị dừng'), closed: T('đã đóng giữa chừng'), working: T('kết quả gửi về sau'), needs_user: T('kết quả gửi về sau') }[g.state] || T('không gửi được'), g.files && T`sửa ${g.files} file`].filter(Boolean).join(', ');
+const gptTab = (t, sid) => t && sid ? byId(t.pid)?.terms.find(q => q.sid === sid) : null;
+const gptOpen = (t, sid) => btn('go', T('Mở phiên'), e => { e.stopPropagation(); resume(byId(t.pid), { sid, title: '' }); }, T('Mở tab của phiên ChatGPT này'));
+// tab ChatGPT đổi trạng thái thì bước "Giao ChatGPT" bên Claude đổi theo
+function tellBoss(t) { if (isGpt(t) && t.boss) { const b = terms.get(t.boss.id), x = b?.tools.get(t.boss.tool); if (x && !x.result) drawTool(b, x); } }
+// Claude vừa mở hoặc nhắn một phiên ChatGPT: hiện tab của nó cạnh tab Claude, không chuyển sang đó
+nah.onChatHanded(h => {
+  const from = terms.get(h.from), p = from ? byId(from.pid) : projects.find(p => norm(p.path) === norm(h.cwd)); if (!p) return;
+  let t = p.terms.find(q => q.sid === h.sid);
+  if (!t) {
+    const cur = curTerm(p); t = newChat(p, { ai: 'gpt', sid: h.fresh ? null : h.sid, title: h.title, mode: h.mode }, true);
+    if (from) { p.terms.pop(); let i = p.terms.indexOf(from) + 1; while (p.terms[i]?.boss?.id === from.id) i++; p.terms.splice(i, 0, t); } if (cur) p.cur = p.terms.indexOf(cur);
+  }
+  if (from) { t.boss = { id: from.id, tool: h.tool }; const x = from.tools.get(h.tool); if (x) { x.to = h.sid; drawTool(from, x); } }
+  if (!t.live && !t.starting) { t.take = h.id; t.nap = false; if (t.opened) start_(t); else openChat(t); } save(); render();
+});

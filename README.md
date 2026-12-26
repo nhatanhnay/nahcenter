@@ -13,7 +13,7 @@ One window for the Claude Code sessions, ChatGPT sessions and terminals of all y
 ## What it does
 
 - **Many projects, one pane.** Projects sit in the left column with a ring that shows which one is running, finished or waiting for you. Only one session or terminal is on screen at a time.
-- **ChatGPT next to Claude.** Click **+** and pick either one for a new tab. ChatGPT runs on the ChatGPT plan you already have, in the same chat view, with the same history, permission prompts, activity panel and usage bars.
+- **ChatGPT next to Claude.** Click **+** and pick either one for a new tab. ChatGPT runs on the ChatGPT plan you already have, in the same chat view, with the same history, permission prompts, activity panel and usage bars. Claude can also hand work to a ChatGPT session and read the answer.
 - **Windows and WSL side by side.** A WSL project runs Claude Code inside WSL, with the sign-in, settings, CLAUDE.md and history that live there.
 - **Activity panel.** RAM and CPU of the session, a map of its agents (what each one is doing, for how long, and what its commands use) and the files Claude made. Stop a single agent without stopping the rest.
 - **Machine at a glance.** CPU, disk and GPU charts (GPU needs an NVIDIA driver), the app's RAM, and RAM, swap and `/tmp` of WSL while a WSL project is running.
@@ -148,6 +148,8 @@ To use `nah .` from inside WSL, open WSL in the nahcenter folder (`/mnt/c/...`) 
 mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
 ```
 
+**Let Claude hand work to ChatGPT.** Ask for it in a Claude session, for example "have ChatGPT write the tests for this file" or "ask that ChatGPT session to review your change". Claude opens a ChatGPT tab next to its own, or writes to one that is already there, then gets the answer and carries on. It can also hand out several tasks and get the answers later. ChatGPT works in the same folder but does not see your conversation with Claude, only what Claude writes to it. It never gets more permission than Claude has at that moment or than its own tab allows, and it asks you in its own tab. Stopping Claude while it waits stops that task too. Claude only has this once Codex has been downloaded.
+
 ChatGPT sessions have no Remote Control or Ultracode, those are Claude features. Rewinding a ChatGPT session goes back in the conversation but not in the code, because Codex keeps no old copies of files. A project that has a CLAUDE.md but no AGENTS.md uses the CLAUDE.md for both.
 
 New sessions start in Auto mode, as in Claude Code, where another model reviews most steps for you. If you would rather approve each step, choose **Ask first** under "New sessions start in" in **Settings**.
@@ -196,7 +198,7 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 
 ## What leaves your machine
 
-- Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex.
+- Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex, and so does anything Claude hands to ChatGPT.
 - Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Settings**.
 - Nah Center itself contacts only GitHub, for updates, and npm, to download libraries, plus whatever pages you open in its web tabs. It has no analytics and no server.
 

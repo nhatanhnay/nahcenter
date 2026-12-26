@@ -88,16 +88,18 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
   // ---------- mở phiên ----------
   const starting = new Map();
   handle('chat:start', o => { if (!starting.has(o.id)) starting.set(o.id, begin(o).finally(() => starting.delete(o.id))); return starting.get(o.id); });
-  async function begin({ id, cwd, model, mode, effort, resume, forkAt }) {
+  async function begin({ id, cwd, model, mode, effort, resume, forkAt, take }) {
     if (chats.has(id)) return { ok: true };
-    const was = !forkAt && old(resume); if (was) return adopt(was, id);
+    const was = take && chats.get(take)?.init ? chats.get(take) : !forkAt && old(resume); if (was) return adopt(was, id);      // take: phiên Claude vừa mở để giao việc
+    const twin = resume && !forkAt && [...chats.values()].find(c => c.sid === resume && !c.init); if (twin && await opened(twin)) return begin({ id, cwd, model, mode, effort, resume, forkAt });      // bên kia cũng đang mở đúng phiên này
     const { w, distro, dir } = place(cwd);
     if (w && !await wsl.probe(distro)) return { error: T`Không gọi được WSL (${distro}). Thử mở ${distro} trong terminal một lần rồi quay lại.` };
     if (!await isDir(cwd)) return { error: w ? T`Folder không còn ở đây: ${dir} (${distro})` : T`Folder không còn ở đây: ${cwd}` };
     const exe = await bin.find(distro, true); if (!exe) return { error: 'codex', need: 'codex', size: sizeOf(distro) };
-    const conf = await extra(w), c = { ...blank(), id, cwd, wsl: w, ai: 'gpt', sid: forkAt ? null : resume || null, tid: '', turnId: '', model: model && model !== 'default' ? model : '', effort: effort || '', mode: MODE[mode] ? mode : 'default', box: [], open: new Map(), texts: new Map(), agents: new Map(), back: new Map(), why: new Map(), idx: 0, plans: 0, last: '' };
+    const conf = await extra(w), c = { ...blank(), id, cwd, wsl: w, ai: 'gpt', sid: forkAt ? null : resume || null, tid: '', turnId: '', model: model && model !== 'default' ? model : '', effort: effort || '', mode: MODE[mode] ? mode : 'default', box: [], open: new Map(), texts: new Map(), agents: new Map(), back: new Map(), why: new Map(), idx: 0, plans: 0, last: '', files: new Set(), job: null, watch: [] };
+    if (/^giao-/.test(id)) Object.assign(c, { seen: false, away: true });      // chưa có tab nào; tab mở ra thì nhận phiên này về
     chats.set(id, c);
-    c.rpc = open(exe, w, (method, p, rid) => rid !== undefined ? request(c, method, p, rid) : notice(c, method, p), error => { c.over?.(); if (chats.get(c.id) !== c) return; clearTimeout(c.off); chats.delete(c.id); if (!c.init) return; if (c.away) onIdle({ sid: c.sid, cwd: c.cwd, at: Date.now(), bad: true, text: error }); send('chat:end', c.id, error); }, conf);
+    c.rpc = open(exe, w, (method, p, rid) => rid !== undefined ? request(c, method, p, rid) : notice(c, method, p), error => { c.over?.(); drop(c, error); if (chats.get(c.id) !== c) return; clearTimeout(c.off); chats.delete(c.id); if (!c.init) return; if (c.away) onIdle({ sid: c.sid, cwd: c.cwd, at: Date.now(), bad: true, text: error }); send('chat:end', c.id, error); }, conf);
     try {
       await c.rpc.ready; const who = await account(c.rpc); if (!who.on) { stop(id); return { error: 'login', need: 'login' }; }
       const list = await models(c.rpc).catch(() => []); const sandboxed = !w && process.platform === 'win32' ? await fence(c) : '';
@@ -111,6 +113,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
         commands: [{ name: 'compact', description: T('Nén hội thoại để giải phóng ngữ cảnh') }, { name: 'review', description: T('Xem lại thay đổi chưa commit'), argumentHint: '' }, { name: 'clear', description: T('Bắt đầu lại, hội thoại cũ vẫn trong lịch sử') }, ...skills.map(s => ({ name: s.name, skill: true, description: s.interface?.shortDescription || s.shortDescription || s.description }))] };
     } catch (e) { const err = e.message; stop(id); return { error: err }; }
   }
+  const opened = async c => { for (let i = 0; i < 600 && !c.init && !c.closed && chats.get(c.id) === c; i++) await new Promise(r => setTimeout(r, 100)); return !!c.init && chats.get(c.id) === c; };
   const nice = (c, id) => c.models?.find(m => m.resolvedModel === id)?.displayName || id;
   const rowOf = c => c.models?.find(m => m.value === (c.model || c.now)) || c.models?.[0];
   // Windows: vùng an toàn chưa dựng thì dựng, không được thì nói cho bạn biết
@@ -121,12 +124,12 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
       const r = await done; return r.success ? '' : T`Codex chưa dựng được vùng an toàn trên Windows (${r.error || T('không rõ lý do')}), nên lệnh có thể bị chặn hoặc hỏi nhiều hơn.`;
     } catch (e) { return T`Codex chưa dựng được vùng an toàn trên Windows (${e.message}), nên lệnh có thể bị chặn hoặc hỏi nhiều hơn.`; }
   }
-  function stop(id) { const c = chats.get(id); if (!c) return; c.closed = true; clearTimeout(c.off); chats.delete(id); c.over?.(); c.rpc?.close(); onStop(); }
+  function stop(id) { const c = chats.get(id); if (!c) return; c.closed = true; clearTimeout(c.off); chats.delete(id); c.over?.(); drop(c); c.rpc?.close(); onStop(); }
 
   // ---------- gửi tin ----------
   // Đang chạy thì chen vào lượt đang chạy, y như gõ thêm trong Codex; rảnh thì mở lượt mới. Đi lần lượt từng tin để không lẫn thứ tự.
-  function params(c) {
-    const m = MODE[c.mode], id = c.model || c.now; if (m.plan) c.planned = true;
+  function params(c, mode = c.mode) {
+    const m = MODE[mode], id = c.model || c.now; if (m.plan) c.planned = true;
     return { threadId: c.tid, summary: 'auto', approvalPolicy: 'on-request', approvalsReviewer: m.auto ? 'auto_review' : 'user', sandboxPolicy: m.write ? c.write || WRITE : READ, ...(c.model ? { model: c.model } : {}), ...(c.effort ? { effort: c.effort } : {}),
       ...(c.planned ? { collaborationMode: { mode: m.plan ? 'plan' : 'default', settings: { model: id, reasoning_effort: c.effort || null, developer_instructions: null } } } : {}) };
   }
@@ -136,15 +139,15 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     while (c.box.length && !c.closed) {
       const x = c.box[0], user = { clientUserMessageId: x.uuid, input: x.input };
       if (c.turnId) {
-        if (!x.cmd) try { const t = c.turnId; await c.rpc.call('turn/steer', { threadId: c.tid, expectedTurnId: t, ...user }); c.box.shift(); continue; } catch {}
+        if (!x.cmd && !x.job) try { const t = c.turnId; await c.rpc.call('turn/steer', { threadId: c.tid, expectedTurnId: t, ...user }); c.box.shift(); continue; } catch {}
         await idle(c); continue;
       }
-      c.box.shift(); let r;
+      c.box.shift(); c.job = x.job || null; c.at = x.mode || c.mode; let r;
       try {
         if (x.cmd === 'compact') { let on = false; const up = new Promise(ok => { c.up = () => { on = true; ok(); }; setTimeout(ok, 5000); }); await c.rpc.call('thread/compact/start', { threadId: c.tid }); await up; c.up = null; if (!on) finish(c, {}); }      // chưa có gì để nén
         else if (x.cmd === 'review') r = await c.rpc.call('review/start', { threadId: c.tid, delivery: 'inline', target: x.args ? { type: 'custom', instructions: x.args } : { type: 'uncommittedChanges' } });
         else if (x.cmd === 'clear') { const m = MODE[c.mode], n = await c.rpc.call('thread/start', { cwd: place(c.cwd).dir, sandbox: m.write ? 'workspace-write' : 'read-only', approvalPolicy: 'on-request', approvalsReviewer: m.auto ? 'auto_review' : 'user', ...(c.model ? { model: c.model } : {}) }); c.tid = n.thread.id; c.sid = null; c.title = ''; c.ctx = null; c.agents.clear(); emit(c, { type: 'conversation_reset' }); finish(c, {}); }
-        else r = await c.rpc.call('turn/start', { ...params(c), ...user });
+        else r = await c.rpc.call('turn/start', { ...params(c, c.at), ...user });
         if (r?.turn?.id && c.ended !== r.turn.id) c.turnId = r.turn.id;
       } catch (e) { if (!c.closed) finish(c, { error: { message: e.message } }); }
     }
@@ -161,7 +164,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
   // app gửi thay bạn. ban: lời của bạn, hiện như tin thường; dap: câu trả lời đã nằm ở bước hỏi rồi; nah: app tự nói, không bao giờ hiện
   function say(c, text, who = 'ban') { begun(c); c.box.push({ uuid: who + '-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), input: [{ type: 'text', text, text_elements: [] }] }); pump(c); }
   handle('chat:interrupt', async id => {
-    const c = chats.get(id); if (!c) return; c.box.length = 0; for (let i = 0; i < 40 && c.turn && !c.turnId; i++) await new Promise(r => setTimeout(r, 50));      // vừa gửi xong đã bấm dừng
+    const c = chats.get(id); if (!c) return; for (const x of c.box.splice(0)) x.job?.done({ status: 'stopped' }); for (let i = 0; i < 40 && c.turn && !c.turnId; i++) await new Promise(r => setTimeout(r, 50));      // vừa gửi xong đã bấm dừng
     if (c.turnId) await c.rpc.call('turn/interrupt', { threadId: c.tid, turnId: c.turnId }).catch(() => {}); else if (c.turn && !c.asks.size) finish(c, {});
   });
 
@@ -177,7 +180,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     const more = a ? { parent_tool_use_id: a.id } : undefined, model = a?.model || c.model || c.now;
     if (it.type === 'userMessage') {
       if (ok || a) return; const id = it.clientId || ''; if (c.queued.has(id)) emit(c, { type: 'command_lifecycle', state: 'started', command_uuid: id });
-      if (id && !/^ban-/.test(id) || !id && c.reviewing) return; return emit(c, { type: 'user', uuid: id || `${turn}/${it.id}`, message: M.mine(it) });
+      if (id && !/^(ban|giao)-/.test(id) || !id && c.reviewing) return; return emit(c, { type: 'user', uuid: id || `${turn}/${it.id}`, message: M.mine(it), ...M.from(it) });
     }
     if (it.type === 'agentMessage' && !it.questions?.length) {
       if (a) { if (ok && it.text?.trim()) { a.last = it.text.trim(); emit(c, { type: 'assistant', uuid: `${turn}/${it.id}`, message: { role: 'assistant', model, content: [{ type: 'text', text: it.text }] }, ...more }); } return; }
@@ -192,9 +195,9 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     for (const s of list) {
       const uid = key(turn, it, s, list.length), was = c.open.get(s.id), sig = JSON.stringify(s.input); if (a && !was) a.steps++;
       if (was?.sig !== sig) { emit(c, { ...M.use(uid, s, model), ...more }); c.open.set(s.id, { sig, input: s.input, uid, of: a?.id }); }
-      if (s.name === 'ExitPlanMode') { if (!a && MODE[c.mode].plan) c.plan = { id: s.id, uid, plan: s.input.plan }; else s.done = { content: '' }; }
+      if (s.name === 'ExitPlanMode') { if (!a && MODE[c.at || c.mode].plan && !c.job) c.plan = { id: s.id, uid, plan: s.input.plan }; else { s.done = { content: '' }; if (!a) c.draft = s.input.plan; } }
       if (s.name === 'AskUserQuestion' && !a && ok) askSoft(c, s, uid);
-      if (!s.done) continue; c.open.delete(s.id); emit(c, { ...M.result(uid, s), ...more });
+      if (!s.done) continue; c.open.delete(s.id); if (ok && !s.done.error && /^(Write|Edit|Delete)$/.test(s.name)) c.files.add(s.input.file_path); emit(c, { ...M.result(uid, s), ...more });
       if (c.back.delete(s.id)) jobs(c);
     }
     if (ok) c.why.delete(it.id);
@@ -206,7 +209,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
   }
   const hired = (c, a, up) => emit(c, { type: 'system', subtype: 'task_started', task_id: a.tid, task_type: 'local_agent', tool_use_id: a.id, description: a.name, is_backgrounded: true, ...(up ? { parent_task_id: up.tid } : {}) });
 
-  function begin_(c, turn) { c.turnId = turn; c.up?.(); c.sid = sidOf(c.tid); c.idx = 0; c.texts.clear(); c.plan = null; begun(c); emit(c, { type: 'system', subtype: 'init', session_id: c.sid, model: c.model || c.now }); emit(c, { type: 'stream_event', event: { type: 'message_start' } }); }
+  function begin_(c, turn) { c.turnId = turn; c.up?.(); c.sid = sidOf(c.tid); c.last = ''; c.files.clear(); if (c.wish) { const name = c.wish; c.wish = ''; c.rpc.call('thread/name/set', { threadId: c.tid, name }).catch(() => {}); send('chat:title', c.id, c.title = name); } c.idx = 0; c.texts.clear(); c.plan = null; begun(c); emit(c, { type: 'system', subtype: 'init', session_id: c.sid, model: c.model || c.now }); emit(c, { type: 'stream_event', event: { type: 'message_start' } }); }
   function notice(c, method, p) {
     if (method === 'windowsSandbox/setupCompleted') return c.fenced?.(p);
     if (method === 'account/rateLimits/updated') { if (!p.rateLimits?.limitId || p.rateLimits.limitId === 'codex') usage(p.rateLimits, c.wsl?.distro || ''); return; }
@@ -249,7 +252,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     }
     if (more) jobs(c);
     if (turn.status === 'interrupted') emit(c, { type: 'user', uuid: turn.id + '/ngat', message: { role: 'user', content: '[Request interrupted by user]' } });
-    if (c.plan && turn.status === 'completed' && MODE[c.mode].plan) askPlan(c); else await finish(c, turn);
+    if (c.plan && turn.status === 'completed' && MODE[c.at || c.mode].plan) askPlan(c); else await finish(c, turn);
     const f = c.over; c.over = null; f?.();
   }
   async function finish(c, turn) {
@@ -259,8 +262,37 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
       const s = await limits(c.rpc, c.wsl?.distro || '').catch(() => null), hit = [s?.primary, s?.secondary].filter(x => x?.resetsAt && x.usedPercent >= 100).sort((x, y) => y.resetsAt - x.resetsAt)[0];      // cả hai cùng hết thì đợi cái lâu hơn
       if (hit) { emit(c, { type: 'rate_limit_event', rate_limit_info: { status: 'rejected', resetsAt: hit.resetsAt, rateLimitType: hit.windowDurationMins === 300 ? 'five_hour' : hit.windowDurationMins === 10080 ? 'seven_day' : '' } }); emit(c, { type: 'assistant', uuid: turn.id + '/loi', message: { role: 'assistant', model: '<synthetic>', content: [{ type: 'text', text: "You've hit your usage limit" }] } }); }
     }
-    emit(c, { type: 'result', is_error: !!e || turn.status === 'interrupted', result: c.last, errors: e ? [M.tell(e)] : [], ...(c.box.length || c.turnId ? { queued_turn_count: c.box.length || 1 } : {}) });
+    const out = { status: e ? 'failed' : turn.status === 'interrupted' ? 'stopped' : 'done', reply: [c.last, c.draft].filter(Boolean).join('\n\n'), files: [...c.files], error: e ? M.tell(e) : '' }, job = c.job; c.job = null; c.draft = '';
+    emit(c, { type: 'result', ...(job ? { handed: true } : {}), is_error: !!e || turn.status === 'interrupted', result: c.last, errors: e ? [M.tell(e)] : [], ...(c.box.length || c.turnId ? { queued_turn_count: c.box.length || 1 } : {}) });
+    c.end = out; job?.done(out); for (const f of c.watch.splice(0)) f(out);
   }
+
+  // ---------- Claude giao việc sang (giao.js) ----------
+  // Việc giao luôn là một lượt riêng, không chen vào lượt đang chạy. Quyền theo bên chặt hơn: Claude đang chỉ được đọc thì ChatGPT cũng vậy.
+  const RANK = ['plan', 'default', 'acceptEdits', 'auto'], tighter = (a, b) => RANK[Math.min(...[a, b].map(x => Math.max(0, RANK.indexOf(x))))];
+  // tab đang nghỉ hay chưa mở: model, effort và chế độ quyền bạn đã chọn cho nó nằm trong file trạng thái của app
+  const tabOf = sid => { try { return JSON.parse(fs.readFileSync(path.join(data, 'state.json'), 'utf8')).projects.flatMap(p => p.chats || []).find(x => x.sid === sid) || {}; } catch { return {}; } };
+  function drop(c, error = '') { const out = { status: 'closed', reply: c.last || '', files: [...(c.files || [])], error }; for (const x of (c.box || []).splice(0)) x.job?.done(out); c.job?.done(out); c.job = null; for (const f of (c.watch || []).splice(0)) f(out); }
+  const same = (a, b) => { const x = place(a), y = place(b), low = s => x.w ? s : process.platform === 'win32' ? path.normalize(s).toLowerCase() : path.normalize(s); return x.distro === y.distro && low(x.dir) === low(y.dir); };
+  let gate = Promise.resolve();      // hai bên cùng giao vào một phiên đang đóng thì mở lần lượt, để không thành hai tiến trình
+  function hand(o) { const r = gate.then(() => handIn(o)); gate = r.catch(() => {}); return r; }
+  async function handIn({ cwd, to, text, mode, model, effort, title }) {
+    if (!RANK.includes(mode)) mode = 'default'; let c = to && [...chats.values()].find(c => c.sid === to || sidOf(c.tid) === to), fresh = false;
+    if (c && !same(c.cwd, cwd)) return { error: 'elsewhere' }; if (c && !await opened(c)) c = null;
+    if (!c) {
+      if (to && !(await calls['chat:sessions'](cwd, true)).some(s => s.sid === to)) return { error: 'unknown' };
+      const id = 'giao-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), tab = to ? tabOf(to) : {}, r = await begin({ id, cwd, mode: tighter(tab.mode || mode, mode), model: model || tab.model, effort: effort || tab.effort, resume: to }); if (r.error) return { error: r.need || r.error };
+      c = chats.get(id); fresh = !to; if (fresh && title) c.wish = String(title).split('\n')[0].slice(0, 80);
+    } else { if (model) calls['chat:model'](c.id, model); if (effort) calls['chat:effort'](c.id, effort); }
+    let done; const job = { done: null, over: new Promise(ok => { done = ok; }) }, x = { uuid: 'giao-' + require('crypto').randomUUID(), input: [{ type: 'text', text, text_elements: [] }], job, mode: tighter(c.mode, mode) }; job.done = o => { job.end = o; done(o); };
+    if (!c.turn) c.tail = []; begun(c); c.box.push(x); pump(c);
+    // Claude bị dừng thì việc này cũng dừng, còn việc khác trong phiên thì để yên
+    job.cancel = () => { const i = c.box.indexOf(x); if (i >= 0) { c.box.splice(i, 1); job.done({ status: 'stopped' }); if (!c.turnId && !c.box.length) finish(c, {}); } else if (c.job === job) calls['chat:interrupt'](c.id); };
+    return { job, id: c.id, sid: sidOf(c.tid), fresh, title: c.wish || c.title, mode: c.mode, state: () => stateOf(c) };
+  }
+  const stateOf = c => c.asks.size ? 'needs_user' : c.turn ? 'working' : 'idle';
+  // những phiên đang mở của project, và chuyện gì đang diễn ra ở một phiên
+  const open_ = cwd => [...chats.values()].filter(c => c.tid && same(c.cwd, cwd)).map(c => ({ sid: sidOf(c.tid), title: c.title || c.wish || '', state: stateOf(c), end: c.end, busy: c.turn, last: c.last, next: () => new Promise(ok => c.watch.push(ok)) }));
 
   // ---------- Codex hỏi bạn ----------
   function raise(c, show, resolve) { show = { always: [], defaultToNo: false, ...show }; c.asks.set(show.rid, { show, resolve }); begun(c); send('chat:ask', c.id, show); }
@@ -358,6 +390,6 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
   handle('chat:pics', async (sid, cwd, tool) => { try { for (const t of await turns(await helper(cwd), idOf(sid))) for (const it of t.items) if (it.id === tool) return M.steps(it, true)[0].done.content.filter(x => x.type === 'image').map(x => ({ type: x.source.media_type, data: x.source.data })); } catch {} return []; });
   handle('chat:rename', async (sid, title, cwd) => { const id = idOf(sid), c = [...chats.values()].find(c => c.tid === id); try { await (c?.rpc || await helper(cwd)).call('thread/name/set', { threadId: id, name: title }); if (c) c.title = title; } catch {} });
 
-  return { calls, chats, stop, busy, loose, live, warm: () => {}, stopAll: () => { for (const id of [...chats.keys()]) stop(id); for (const a of aides.values()) { clearTimeout(a.off); a.rpc.close(); } aides.clear(); } };
+  return { calls, chats, stop, busy, loose, live, hand, open: open_, has: async cwd => !!await bin.find(place(cwd).distro), warm: () => {}, stopAll: () => { for (const id of [...chats.keys()]) stop(id); for (const a of aides.values()) { clearTimeout(a.off); a.rpc.close(); } aides.clear(); } };
 };
 module.exports.TAG = TAG;

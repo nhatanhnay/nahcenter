@@ -14,7 +14,7 @@ function page(all, full, before) {
 const blank = () => ({ asks: new Map(), closed: false, err: '', seen: true, turn: false, since: 0, bg: 0, tail: [], stream: [], sealed: 0, tasks: new Map(), queued: new Set(), began: new Map() });
 
 function keeper({ chats, stop, onIdle }) {
-  const busy = c => c.turn || c.asks.size > 0 || c.bg > 0;
+  const busy = c => c.turn || c.asks.size > 0 || c.bg > 0 || c.waits > 0;      // waits: việc đã giao cho ChatGPT, đang đợi kết quả về
   function begun(c) { if (!c.turn) { c.turn = true; c.since = Date.now(); } }
   function track(c, m) {
     if (m.type === 'stream_event') {
@@ -53,12 +53,12 @@ function keeper({ chats, stop, onIdle }) {
   }
   // giao diện vừa mất (tắt app, app lỗi, tải lại): phiên rảnh thì dừng, phiên đang làm dở thì để chạy tiếp
   function loose(grace) { for (const c of chats.values()) { c.seen = false; c.grace = grace; c.away = busy(c); settle(c); } }
-  const live = () => [...chats.values()].filter(c => busy(c)).map(c => ({ id: c.id, sid: c.sid, cwd: c.cwd, asks: c.asks.size, seen: c.seen }));
+  const live = () => [...chats.values()].filter(c => busy(c)).map(c => ({ id: c.id, sid: c.sid, cwd: c.cwd, asks: c.asks.size, seen: c.seen, mode: c.mode, title: c.title || c.wish || '' }));
   // đang chạy dở từ trước: nối vào, không mở thêm phiên thứ hai
   const old = sid => sid && [...chats.values()].find(c => c.sid === sid && !c.seen && c.init);
   function adopt(c, id) {
-    chats.delete(c.id); c.id = id; chats.set(id, c); c.seen = true; c.away = false; clearTimeout(c.off);
-    return { ...c.init, ok: true, mode: c.mode || c.init.mode, live: { turn: c.turn, since: c.since, asks: [...c.asks.values()].map(a => a.show), tail: c.tail, stream: c.stream, tasks: [...c.tasks.values()].map(x => ({ start: x.start, last: x.last, at: x.at })), bgm: c.bgm, rcm: c.rcm, rc: c.rc, ctx: c.ctx, limit: c.limit, title: c.title, queued: [...c.queued], began: [...c.began], ultra: !!c.ultra } };
+    const handed = /^giao-/.test(c.id); chats.delete(c.id); c.id = id; chats.set(id, c); c.seen = true; c.away = false; clearTimeout(c.off);
+    return { ...c.init, ok: true, sid: c.sid, mode: c.mode || c.init.mode, handed, live: { turn: c.turn, since: c.since, asks: [...c.asks.values()].map(a => a.show), tail: c.tail, stream: c.stream, tasks: [...c.tasks.values()].map(x => ({ start: x.start, last: x.last, at: x.at })), bgm: c.bgm, rcm: c.rcm, rc: c.rc, ctx: c.ctx, limit: c.limit, title: c.title || c.wish, waits: c.waits || 0, queued: [...c.queued], began: [...c.began], ultra: !!c.ultra } };
   }
   return { busy, begun, track, settle, loose, live, old, adopt };
 }

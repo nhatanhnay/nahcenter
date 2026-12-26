@@ -83,7 +83,8 @@ function mine(it) {
   }).filter(c => c.type !== 'text' || c.text);
   return { role: 'user', content };
 }
-const hidden = it => /^nah-/.test(it.clientId || '');
+const hidden = it => /^nah-/.test(it.clientId || ''), handed = it => /^giao-/.test(it.clientId || '');      // giao-: Claude giao việc sang
+const from = it => hidden(it) ? { origin: { kind: 'auto-continuation' } } : handed(it) ? { origin: { kind: 'claude' } } : {};
 
 // cả lượt đã xong, đọc lại từ lịch sử
 function history(turn, model) {
@@ -92,7 +93,7 @@ function history(turn, model) {
   const items = (turn.items || []).map((it, i) => ({ it, i, at: it.startedAtMs || 0 })), start = items.every(x => x.at) ? items.sort((a, b) => a.at - b.at || a.i - b.i) : items;
   for (const { it } of start) {
     const id = `${turn.id}/${it.id}`;
-    if (it.type === 'userMessage') { if (!(it.clientId === null && turn.items.some(x => x.type === 'enteredReviewMode'))) out.push({ type: 'user', uuid: it.clientId || id, turn: turn.id, message: mine(it), ...(hidden(it) ? { origin: { kind: 'auto-continuation' } } : {}) }); }
+    if (it.type === 'userMessage') { if (!(it.clientId === null && turn.items.some(x => x.type === 'enteredReviewMode'))) out.push({ type: 'user', uuid: it.clientId || id, turn: turn.id, message: mine(it), ...from(it) }); }
     else if (it.type === 'agentMessage' && !it.questions?.length) { if (it.text?.trim()) out.push({ type: 'assistant', uuid: id, message: { role: 'assistant', model, content: [{ type: 'text', text: it.text }] } }); }
     else if (it.type === 'reasoning') { const t = thought(it); if (t) out.push({ type: 'assistant', uuid: id, message: { role: 'assistant', model, content: [{ type: 'thinking', thinking: t }] } }); }
     else if (it.type === 'contextCompaction') out.push({ type: 'system', subtype: 'compact_boundary', uuid: id });
@@ -117,4 +118,4 @@ function agentsOf(it) {
 }
 const agentInput = a => ({ description: a.name || 'Agent', ...(a.prompt ? { prompt: a.prompt } : {}) });
 
-module.exports = { unwrap, unquote, hunks, steps, plan, use, result, mine, hidden, history, thought, limited, tell, agentsOf, agentInput, spoken, change };
+module.exports = { from, handed, unwrap, unquote, hunks, steps, plan, use, result, mine, hidden, history, thought, limited, tell, agentsOf, agentInput, spoken, change };

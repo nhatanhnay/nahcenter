@@ -146,6 +146,16 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 - Project có CLAUDE.md mà không có AGENTS.md thì phiên ChatGPT cũng đọc CLAUDE.md.
 - Gõ `/review` để nhờ xem lại thay đổi chưa commit, `$tên` để gọi skill của Codex.
 
+### Claude giao việc cho ChatGPT
+
+Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này" hay "nhờ phiên ChatGPT kia xem lại đoạn vừa sửa".
+
+- Claude mở một tab ChatGPT cạnh tab của nó, hoặc nhắn vào tab đang có, nhận câu trả lời rồi làm tiếp. Giao nhiều việc một lúc cũng được, kết quả tự gửi về sau.
+- ChatGPT làm trong cùng folder nhưng không thấy hội thoại giữa bạn và Claude, chỉ thấy những gì Claude viết cho nó.
+- Quyền luôn theo bên chặt hơn, giữa chế độ của Claude lúc đó và chế độ của tab ChatGPT. Cần hỏi thì nó hỏi bạn ở tab của nó.
+- Bấm dừng Claude lúc đang đợi thì việc đó cũng dừng.
+- Claude chỉ có phần này sau khi đã tải Codex.
+
 ## Phiên Claude
 
 - Model: bấm tên model ở ô nhập. Effort: thanh kéo ngay cạnh đó. Ultracode: nút bật tắt, để Claude chia việc lớn cho nhiều agent (tốn usage hơn). Đổi lúc nào cũng được, kể cả khi Claude đang chạy, và chỉ áp dụng cho phiên đó.
@@ -285,7 +295,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 ## Dữ liệu nào rời khỏi máy
 
-- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT thì gửi lên OpenAI qua Codex.
+- Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT, kể cả việc Claude giao sang, thì gửi lên OpenAI qua Codex.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
 - Bản thân Nah Center chỉ gọi tới GitHub để cập nhật và npm để tải thư viện, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 

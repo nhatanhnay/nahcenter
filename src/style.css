@@ -173,6 +173,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 @media (prefers-reduced-motion:reduce){.step>.dot{animation:none!important}}
 .thead{display:flex;align-items:baseline;gap:8px;min-width:0}
 .thead .verb{color:var(--dim);flex:none}.thead .file{color:var(--run);font-weight:500;flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thead .file:hover{text-decoration:underline}
+.go{color:var(--run);flex:none;font-size:calc(12.5px*var(--z))}.go:hover{text-decoration:underline}.rrow{display:flex;align-items:center;gap:12px;min-width:0}.rrow .foldb{min-width:0}
 .thead .main{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mono{font:calc(14px*var(--m)) var(--mono)}
 .thead .dim{font-size:calc(12.5px*var(--z));min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plus{color:var(--done);font-variant-numeric:tabular-nums;font-size:calc(12.5px*var(--z))}.minus{color:var(--bad);font-variant-numeric:tabular-nums;font-size:calc(12.5px*var(--z))}
@@ -232,7 +233,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 
 .ask{border-color:var(--need);padding:14px 16px 12px;outline:0;max-height:72vh;display:flex;flex-direction:column}
 .ahead{display:flex;gap:12px;align-items:baseline}.ask h3{margin:0;font-size:calc(14px*var(--z));font-weight:600}
-.abody{overflow-y:auto;min-height:0;margin-top:8px;user-select:text}.abody p{margin:0 0 6px;overflow-wrap:anywhere}
+.abody{overflow-y:auto;min-height:0;margin-top:8px;padding-bottom:2px;user-select:text}.abody p{margin:0 0 6px;overflow-wrap:anywhere}
 .opts{margin-top:8px;flex:none}
 .opt{display:flex;gap:10px;width:100%;text-align:left;padding:7px 9px;border-radius:6px;align-items:baseline}.opt:hover,.opt:focus-visible{background:#3c3c3c}
 .opt kbd{font:600 calc(12px*var(--z)) var(--ui);color:var(--dim);border:1px solid #454545;border-radius:4px;min-width:18px;text-align:center;line-height:17px;flex:none}
@@ -243,7 +244,7 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 @container (max-width:560px){.log{padding:0 3px}.dock,.fresh .below{padding-left:12px;padding-right:12px}}
 
 /* gộp bước */
-.foldb{display:flex;align-items:center;gap:7px;color:var(--dim)}.foldb:hover{color:var(--text)}.foldb svg{width:14px;height:14px;transform:rotate(-90deg)}.fold.open>.sbody>.foldb svg{transform:none}
+.foldb{display:flex;align-items:center;gap:7px;color:var(--dim)}.foldb:hover{color:var(--text)}.foldb svg{width:14px;height:14px;transform:rotate(-90deg)}.fold.open>.sbody>.foldb svg,.fold.open>.sbody>.rrow>.foldb svg{transform:none}
 .fbody{display:none;padding-top:3px}.fold.open>.sbody>.fbody{display:block}
 .fold.ok>.dot{background:#4f7a4c}
 

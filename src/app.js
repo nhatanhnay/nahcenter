@@ -76,7 +76,7 @@ function setStatus(t, s, bell = false) {
   t.bell = bell;
   if (t.status === s) return;
   t.status = s;
-  t.line = gist(t);
+  t.line = gist(t); tellBoss(t);
   if (s === 'need') nah.attention();
   ping(t); paint();
 }
@@ -233,9 +233,9 @@ function show(id, slot) {
 // Mở app mà có phiên vẫn chạy ngầm thì nối vào hết, để thấy trạng thái ngay. Phiên chạy xong lúc app tắt thì đánh dấu có kết quả mới.
 let aliveSids = new Set();
 function wakeLive(live, done) {
-  const tabOf = ({ sid, cwd }) => {
+  const tabOf = ({ sid, cwd, mode, title }) => {
     const p = projects.find(p => (p.started ? p.terms : p.chats || []).some(x => x.sid === sid)) || projects.find(p => norm(p.path) === norm(cwd)); if (!sid || !p || p.missing) return null;
-    startProject(p); return p.terms.find(t => t.sid === sid) || newChat(p, { sid }, true);
+    startProject(p); return p.terms.find(t => t.sid === sid) || newChat(p, { sid, mode, title }, true);
   };
   for (const l of live) { const t = tabOf(l); if (t) openChat(t); }
   let n = 0; for (const d of done) { const t = tabOf(d); if (!t) continue; n++; if (!visible(t) && t.status === 'idle') { t.final = { bad: d.bad, text: d.text }; setStatus(t, 'done'); } }

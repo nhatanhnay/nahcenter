@@ -29,7 +29,7 @@ function slim(m) {
   return m;
 }
 
-module.exports = function engine({ send, env, version, onUsage, onIdle = () => {}, onStop = () => {} }) {
+module.exports = function engine({ send, env, version, onUsage, onIdle = () => {}, onStop = () => {}, helpers }) {
   const calls = {}, handle = (name, fn) => { calls[name] = fn; };
 
   const { busy, begun, track, settle, loose, live, old, adopt } = keeper({ chats, stop, onIdle });
@@ -105,7 +105,9 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       o.signal.addEventListener('abort', () => { if (c.asks.delete(rid)) { settle(c); send('chat:askgone', c.id, rid); resolve({ behavior: 'deny', message: 'Cancelled' }); } });
       send('chat:ask', c.id, show);
     });
-    c.q = query({ prompt: input(), options: {
+    // giao.js: công cụ để Claude giao việc cho ChatGPT. Hỏi WSL có khi lâu, nên quá một chút thì mở phiên trước, công cụ thêm vào sau
+    const kit = Promise.resolve(helpers?.(c)).catch(() => null), mcpServers = await Promise.race([kit, new Promise(r => setTimeout(r, 150))]); c.helped = !!mcpServers;
+    c.q = query({ prompt: input(), options: { ...(mcpServers ? { mcpServers } : {}), allowedTools: ['mcp__chatgpt__list', 'mcp__chatgpt__check'],
       cwd, resume, ...(forkAt ? { forkSession: true, resumeSessionAt: forkAt } : {}), canUseTool, includePartialMessages: true, enableFileCheckpointing: true, promptSuggestions: flags?.promptSuggestionEnabled !== false, env: { ...env(), CLAUDE_AGENT_SDK_CLIENT_APP: `nahcenter/${version}` },
       ...(model && model !== 'default' ? { model } : {}), ...(effort ? { effort } : {}),
       ...inWsl, systemPrompt: { type: 'preset', preset: 'claude_code' }, tools: { type: 'preset', preset: 'claude_code' },
@@ -135,13 +137,14 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       if (flags) await c.q.applyFlagSettings(flags).catch(() => {});
       if (resume) refreshContext(c);
       const st = await c.q.getSettings?.().catch(() => null), ac = init.account || {};
-      c.mode = real; settle(c);
+      c.mode = real; settle(c); kit.then(s => help(c, s));
       return c.init = { ok: true, mode: real, modeAsked: mode, modeError: ask.error, effortNow: st?.applied?.effort || '', ultraOk: st?.applied?.ultracodeAvailable, style: init.output_style, styles: init.available_output_styles || [], account: { email: ac.email, plan: ac.subscriptionType, apiKeySource: ac.apiKeySource }, models: init.models, commands: init.commands.map(({ name, description, argumentHint }) => ({ name, description, argumentHint })) };
     } catch (e) {
       stop(c.id);
       return { error: c.err.trim() || e.message };
     }
   }
+  async function help(c, s) { if (!s || c.helped || c.closed) return; c.helped = true; await c.q.setMcpServers(s).catch(() => { c.helped = false; }); }
   async function setMode(c, mode) {
     try { const r = await c.q.setPermissionMode(mode); c.mode = r?.mode || mode; return { mode: c.mode }; }
     catch (e) { return { mode: null, error: e.message }; }
@@ -162,6 +165,11 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
     c.wake?.();
     return true;
   });
+  // app đưa một tin vào phiên, không phải bạn gõ: hiện thành một dòng báo cáo, Claude đọc rồi làm tiếp
+  function inform(c, text, origin) {
+    const m = { type: 'user', uuid: require('crypto').randomUUID(), parent_tool_use_id: null, origin, message: { role: 'user', content: [{ type: 'text', text }] } }; if (chats.get(c.id) !== c) return false;
+    if (!c.turn) c.tail = []; begun(c); c.queue.push(m); c.tail.push(m); send('chat:msg', c.id, m); c.wake?.(); return true;
+  }
   handle('chat:answer', (id, rid, a) => {
     const c = chats.get(id), ask = c?.asks.get(rid); if (!ask) return;
     c.asks.delete(rid); setTimeout(settle, 0, c);
@@ -227,6 +235,6 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
     try { const { renameSession } = await sdk(); await renameSession(sid, title, { dir: cwd }); } catch {}
   });
 
-  return { calls, chats, stop, busy, loose, live, warm: () => sdk().catch(() => {}), stopAll: () => { for (const id of [...chats.keys()]) stop(id); } };
+  return { calls, chats, stop, busy, loose, live, inform, help, settle, sdk, warm: () => sdk().catch(() => {}), stopAll: () => { for (const id of [...chats.keys()]) stop(id); } };
 };
 module.exports.bundledCli = bundledCli;
