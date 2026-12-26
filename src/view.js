@@ -53,10 +53,10 @@ function makeViewer(box, big) {
   // chữ thì bôi đen rồi Ctrl+C như thường; không bôi gì thì Ctrl+C chép cả ảnh, cả file chữ
   v.stage.tabIndex = -1; box.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyC' && v.s && !v.s.r.error && getSelection().isCollapsed && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopPropagation(); copyOut(v.s.p, v.s.file, v.way, v.copy); } });
   v.stage.oncontextmenu = v.copy.oncontextmenu = e => { if (v.s && !v.s.r.error) copyMenu(e, v.s.p, v.s.file, v.s.r); };
-  box.classList.add('viewer'); box.append(top, v.stage); return v;
+  box.v = v; box.classList.add('viewer'); box.append(top, v.stage); return v;
 }
 function showIn(v, s) {
-  const { r, p } = v.s = s; v.box.classList.remove('full');
+  const { r, p } = v.s = s; 
   v.name.textContent = where(p, r.file || s.file).rel; v.name.title = r.file || s.file; v.info.textContent = r.size ? size(r.size) : '';
   v.raw.hidden = !r.text || !['page', 'doc'].includes(r.kind); v.code.hidden = !!r.error || !(r.text != null || r.kind === 'image'); v.out.hidden = !r.open; v.dir.hidden = v.copy.hidden = !!r.error;
   v.way = waysOf(r.file || s.file, r)[0]; v.copy.title = `${COPY[v.way]} (Ctrl+C)`; v.copy.setAttribute('aria-label', COPY[v.way]);
@@ -68,8 +68,9 @@ function fillView(v) {
   v.box.dataset.kind = r.error ? 'none' : raw ? 'text' : r.kind;
   if (r.error) n = msg(r.error);
   else if (r.kind === 'image') {
-    n = el('img'); n.alt = r.file; n.onload = () => { v.info.textContent = T`${n.naturalWidth} × ${n.naturalHeight}`; }; n.onerror = () => putIn(v, msg(T('Ảnh này bị hỏng hoặc sai định dạng.'))); n.src = r.url;
-    n.onclick = () => v.big ? v.box.classList.toggle('full') : openBig(p, v.s.file);      // khung lớn: vừa khung <-> kích thước thật
+    n = el('img'); n.alt = r.file; n.onload = () => zoomTo(v, 0); n.onerror = () => putIn(v, msg(T('Ảnh này bị hỏng hoặc sai định dạng.'))); n.src = r.url;
+    n.draggable = false; n.onpointerdown = e => dragPic(v, n, e);
+    n.onclick = () => { if (v.dragged) return; if (v.z) zoomTo(v, 0); else if (v.big) zoomTo(v, 1); else openBig(p, v.s.file); };      // đang phóng thì về vừa khung; khung lớn: vừa khung <-> kích thước thật
   } else if (r.kind === 'video' || r.kind === 'audio') {
     n = document.createElement(r.kind); n.controls = true; n.autoplay = true; n.onloadedmetadata = () => { if (n.videoWidth) v.info.textContent = T`${n.videoWidth} × ${n.videoHeight}, ${size(r.size)}`; };
     n.onerror = () => putIn(v, msg(T('Định dạng này không phát được trong app.'), r.open ? T('Bấm "Mở bằng app khác" để xem.') : '')); n.src = r.url;
@@ -82,7 +83,34 @@ function fillView(v) {
   putIn(v, n);
   if (n.goto) n.goto();
 }
-function putIn(v, n) { const old = v.stage.firstChild; if (old?.pause) { old.pause(); old.removeAttribute('src'); old.load(); } v.stage.replaceChildren(n); v.stage.scrollTop = 0; }
+// ---------- phóng ảnh ----------
+// v.z là tỉ lệ so với kích thước thật, 0 là vừa khung. x, y: điểm giữ yên trên màn hình, thường là chỗ con trỏ.
+const picOf = v => { const n = v.stage.firstChild; return n?.tagName === 'IMG' && n.naturalWidth ? n : null; };
+function fitOf(v, n) { const s = v.stage, c = getComputedStyle(s), pad = (...k) => k.reduce((a, x) => a + parseFloat(c[x]), 0); return Math.min(1, (s.offsetWidth - pad('paddingLeft', 'paddingRight')) / n.naturalWidth, (s.offsetHeight - pad('paddingTop', 'paddingBottom')) / n.naturalHeight); }
+function zoomTo(v, z, x, y) {
+  const n = picOf(v); if (!n) return; const s = v.stage, b = s.getBoundingClientRect(), a = n.getBoundingClientRect(); x ??= b.left + b.width / 2; y ??= b.top + b.height / 2;
+  const fx = (x - a.left) / a.width, fy = (y - a.top) / a.height; v.z = z; v.box.classList.toggle('zoomed', !!z);
+  n.style.width = z ? n.naturalWidth * z + 'px' : ''; n.style.height = z ? n.naturalHeight * z + 'px' : '';
+  if (z) { const c = n.getBoundingClientRect(); s.scrollLeft += c.left + fx * c.width - x; s.scrollTop += c.top + fy * c.height - y; }
+  v.box.classList.toggle('drag', !!z && (s.scrollWidth > s.clientWidth || s.scrollHeight > s.clientHeight));
+  v.info.textContent = T`${n.naturalWidth} × ${n.naturalHeight}` + (z ? ` · ${Math.round(z * 100)}%` : '');
+}
+// k: gấp mấy lần so với bây giờ. Đi ngang cỡ vừa khung thì dừng lại ở đó một nấc.
+function zoomBy(v, k, x, y) {
+  const n = picOf(v); if (!n) return; const fit = fitOf(v, n), old = v.z || fit, z = Math.max(Math.min(fit, 1) / 4, Math.min(Math.max(8, fit * 4), old * k));
+  zoomTo(v, (old < fit * .999 && z >= fit) || (old > fit * 1.001 && z <= fit) ? 0 : z, x, y);
+}
+// ảnh to hơn khung thì giữ chuột kéo để xem chỗ khác
+function dragPic(v, n, e) {
+  v.dragged = false; if (e.button || !v.box.classList.contains('drag')) return; const s = v.stage, x = e.clientX, y = e.clientY, l = s.scrollLeft, t = s.scrollTop; n.setPointerCapture(e.pointerId);
+  n.onpointermove = m => { if (Math.abs(m.clientX - x) + Math.abs(m.clientY - y) > 4) v.dragged = true; if (v.dragged) { s.scrollLeft = l + x - m.clientX; s.scrollTop = t + y - m.clientY; } }; n.onpointerup = n.onpointercancel = () => { n.onpointermove = null; };
+}
+// settings.js hỏi trước khi đổi cỡ chữ: con trỏ (hoặc bàn phím) đang ở khung ảnh thì phóng ảnh. Trả về true là đã lo.
+function zoomPic(at, k, x, y) {
+  const box = !Big.box.hidden ? Big.box : at?.closest?.('.viewer'), v = box && (box === Big.box ? Big : box.v); if (!v || v.box.dataset.kind !== 'image') return false;
+  if (k) zoomBy(v, k, x, y); else zoomTo(v, 0); return true;
+}
+function putIn(v, n) { v.z = 0; v.box.classList.remove('zoomed', 'drag'); const old = v.stage.firstChild; if (old?.pause) { old.pause(); old.removeAttribute('src'); old.load(); } v.stage.replaceChildren(n); v.stage.scrollTop = 0; }
 // cả file là hai khối chữ (số dòng và mã), nên file dài vẫn nhẹ
 function textView(v, r, line) {
   const box = el('div', 'vcode'), num = el('pre', 'vnum'), code = el('pre', 'vtext'), rows = r.text.split('\n').length;

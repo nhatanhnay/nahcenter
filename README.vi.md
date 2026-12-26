@@ -158,7 +158,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 Màu cho biết số đó thuộc về đâu: xanh dương là Windows, tím là WSL, xanh ngọc là cả máy. Riêng quota luôn là thanh ngang màu xanh dương. RAM của WSL không tính phần cache file mà Linux tự nhả khi cần, nên thường thấp hơn số Task Manager báo.
 
 Nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
-Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
+Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Con trỏ đang ở trên ảnh trong phần xem file thì các phím này phóng ảnh; ảnh to hơn khung thì giữ chuột kéo để xem chỗ khác, bấm vào ảnh để về vừa khung. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
 
 ## Giải phóng RAM
 
