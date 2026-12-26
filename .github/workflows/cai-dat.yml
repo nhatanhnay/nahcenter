@@ -34,9 +34,10 @@ jobs:
       - run: node cai-dat/thu-git.js
       # phiên ChatGPT: Codex thật trên Windows, mô hình giả
       - run: node cai-dat/thu-codex.js
-      # phiên Gemini: agy thật tải từ Google. Chỉ ở nhánh thử, để Google trục trặc thì không chặn việc phát hành
+      # phiên Gemini: agy thật tải từ Google. Google trục trặc thì vẫn phát hành, nhưng bước này đỏ để biết
       - run: node cai-dat/thu-agy.js
-        if: github.ref != 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 6
       # nút chép file ở phần xem file
       - run: node cai-dat/thu-chep.js
       - uses: actions/upload-artifact@v4
