@@ -5,6 +5,8 @@ const { use, result } = require('./codex-msg');
 const obj = x => x && typeof x === 'object' && !Array.isArray(x) ? x : {};
 const pick = (i, ...ks) => { for (const k of ks) if (typeof i[k] === 'string' && i[k].trim()) return i[k]; return ''; };
 const list = x => Array.isArray(x) ? x : [];
+// tên ô chứa đường dẫn mỗi bản agy một khác, nên không khớp tên nào quen thì lấy ô nào trông như đường dẫn
+const pathIn = i => { const k = Object.keys(i).find(k => /(path|file|director(y|ies)|folder)$/i.test(k) && typeof i[k] === 'string' && i[k].trim()); return k ? i[k] : ''; };
 
 // ---------- một bước ----------
 // Tên công cụ gốc: có khi nằm ở name, có khi chỉ có trong tiêu đề ("Running view_file", "Run edit_file?")
@@ -18,12 +20,12 @@ function output(s) {
 const textOf = c => c.map(b => b.text || '').join('\n');
 // mỗi chỗ sửa một cặp trước/sau
 function edits(i) {
-  const chunks = list(i.ReplacementChunks || i.edits), one = x => ({ old_string: x.TargetContent ?? x.old_string ?? x.old_text ?? x.oldText ?? '', new_string: x.ReplacementContent ?? x.new_string ?? x.new_text ?? x.newText ?? '' });
+  const chunks = list(i.Edits || i.ReplacementChunks || i.edits), one = x => ({ old_string: x.Target ?? x.TargetContent ?? x.old_string ?? x.old_text ?? x.oldText ?? '', new_string: x.Replacement ?? x.ReplacementContent ?? x.new_string ?? x.new_text ?? x.newText ?? '' });
   const all = (chunks.length ? chunks : [i]).map(obj).map(one).filter(e => e.old_string || e.new_string); return all;
 }
 function shape(s, win, past) {
   const i = obj(s.rawInput), tool = native(s), diffs = list(s.content).filter(x => x.type === 'diff'), kind = s.kind || 'other', cmd = pick(i, 'CommandLine', 'command_line', 'commandLine', 'command');
-  const at = pick(i, 'TargetFile', 'AbsolutePath', 'absolute_path', 'file_path', 'path', 'DirectoryPath', 'directory_path', 'SearchPath', 'SearchDirectory') || diffs[0]?.path || list(s.locations)[0]?.path || '', say = pick(i, 'toolSummary', 'toolAction', 'Description', 'description');
+  const at = pick(i, 'TargetFile', 'AbsolutePath', 'absolute_path', 'file_path', 'path', 'DirectoryPath', 'directory_path', 'SearchPath', 'SearchDirectory') || diffs[0]?.path || list(s.locations)[0]?.path || pathIn(i), say = pick(i, 'toolSummary', 'toolAction', 'Description', 'description');
   const mcp = /^mcp_/.test(tool) || obj(s._meta).is_mcp_tool_call || /^MCP Tool /.test(s.title || '');
   if (mcp) { const via = pick(i, 'ServerName'), a = via ? obj(i.Arguments) : (({ toolSummary, toolAction, ...x }) => x)(i), full = tool.replace(/^mcp_/, '') || String(s.title || '').replace(/^MCP Tool /, ''); return { name: via ? `mcp__${via}__${pick(i, 'ToolName') || full}` : `mcp__${full.includes('_') ? full.replace('_', '__') : 'mcp__' + full}`, input: a }; }
   if (/^(start|invoke)_subagent$|^swarm$/.test(tool)) { const a = list(i.Subagents)[0] || i; return { name: 'Agent', input: { description: list(i.Subagents).map(x => x.Role).filter(Boolean).join(', ') || pick(a, 'Role', 'name', 'role') || say || 'Agent', prompt: pick(a, 'Prompt', 'brief') } }; }
@@ -36,7 +38,7 @@ function shape(s, win, past) {
     const files = [...new Set(diffs.map(d => d.path))], of = f => { const d = diffs.filter(x => x.path === f); return d.every(x => !x.oldText) ? { file_path: f, content: d.map(x => x.newText).join('') } : { file_path: f, edits: d.map(x => ({ old_string: x.oldText || '', new_string: x.newText })) }; };
     if (files.length > 1) return { name: 'Patch', input: { changes: files.map(of) } };
     if (files.length) { const x = of(files[0]); return { name: x.edits ? 'Edit' : 'Write', input: x, data: x.edits ? {} : { type: 'create' } }; }
-    const body = i.CodeContent ?? i.content; return typeof body === 'string' || /^(write|create)/.test(tool) ? { name: 'Write', input: { file_path: at, content: typeof body === 'string' ? body : '' } } : { name: 'Edit', input: { file_path: at, edits: edits(i) } };
+    const body = i.CodeContent ?? i.Content ?? i.content; return typeof body === 'string' || /^(write|create)/.test(tool) ? { name: 'Write', input: { file_path: at, content: typeof body === 'string' ? body : '' } } : { name: 'Edit', input: { file_path: at, edits: edits(i) } };
   }
   const q = pick(i, 'Query', 'query', 'Pattern', 'pattern', 'SearchTerm'), url = pick(i, 'Url', 'url', 'URL');
   if (url) return { name: 'WebFetch', input: { url } };

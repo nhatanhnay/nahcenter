@@ -5,13 +5,25 @@ const fs = require('fs'), path = require('path'), os = require('os'), http = req
 const root = fs.mkdtempSync(path.join(fs.realpathSync.native(process.env.TEMP || os.tmpdir()), 'thu-agy-')), work = path.join(root, 'dự án thử'), win = process.platform === 'win32';
 let bad = 0; const ok = (n, c, x) => { if (!c) bad++; console.log(c ? 'ok  ' : 'FAIL', n, c ? '' : x ?? ''); }, W = ms => new Promise(r => setTimeout(r, ms));
 fs.mkdirSync(work, { recursive: true }); const fresh = () => fs.writeFileSync(path.join(work, 'a.txt'), 'hello\nworld\n'); fresh();
-const PORT = 9940, seen = new Set(); let names = [];
+const PORT = 9940, seen = new Set(); let tools = [];
+// Mô hình giả gọi công cụ đúng theo khuôn mà chính agy vừa gửi lên, nên agy đổi tên ô thì bài thử vẫn chạy
+const FILL = { read: { path: 'a.txt' }, write: { path: 'b.txt', text: 'dòng một\n' }, edit: { path: 'a.txt', old: 'world', now: 'thế giới' }, run: { cmd: 'echo xin chao' } }, NAME = { read: /^(read_file|view_file)$/, write: /^write/, edit: /^(edit_file|replace)/, run: /^run_command$/ };
+function argsOf(tool, v) {
+  const P = (tool.parametersJsonSchema || tool.parameters || {}), props = P.properties || {}, need = new Set(P.required || []), out = {};
+  for (const [k, x] of Object.entries(props)) {
+    const t = String(x.type || '').toLowerCase();
+    if (v.path && /(path|file)$/i.test(k) && t === 'string') out[k] = path.join(work, v.path); else if (/^CommandLine$/i.test(k)) out[k] = v.cmd; else if (/^Target(Content)?$/.test(k) && v.old) out[k] = v.old; else if (/^Replacement(Content)?$/.test(k) && v.old) out[k] = v.now;
+    else if (/content$/i.test(k) && t === 'string' && v.text) out[k] = v.text; else if (/^toolSummary$/i.test(k)) out[k] = 'Việc thử'; else if (!need.has(k)) continue; else out[k] = t === 'boolean' ? false : /int|num/.test(t) ? 5000 : t === 'array' ? [] : t === 'object' ? {} : 'thử';
+  }
+  return out;
+}
 http.createServer(async (q, r) => {
   let b = ''; for await (const d of q) b += d; let j = {}; try { j = JSON.parse(b); } catch {} const at = q.url.replace(/\?.*/, ''); if (!seen.has(at)) { seen.add(at); console.log('agy gọi', q.method, at); }
-  const json = o => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); }; if (/countTokens/.test(at)) return json({ totalTokens: 100 }); if (/models\/?$/.test(at)) return json({ models: ['gemini-3.8-flash', 'gemini-4-argon'].map(n => ({ name: 'models/' + n, displayName: n, supportedGenerationMethods: ['generateContent', 'countTokens'] })) });
+  const json = o => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); }; if (/countTokens/.test(at)) return json({ totalTokens: 100 }); if (/models\/?$/.test(at)) return json({ models: ['gemini-3.8-flash', 'gemini-4-argon'].map(n => ({ name: 'models/' + n, displayName: n, supportedGenerationMethods: ['generateContent'] })) });
   if (!/enerateContent/.test(at)) return json({});
-  const c = j.contents || [], done = (c.at(-1)?.parts || []).some(p => p.functionResponse), said = c.filter(x => x.role === 'user').flatMap(x => x.parts || []).map(p => p.text || '').join('\n'), fn = (j.tools || []).flatMap(t => t.functionDeclarations || []); if (fn.length && !names.length) { names = fn.map(f => f.name); console.log('công cụ của agy:', names.join(' ')); for (const f of fn) if (/run_command|edit_file|write_to_file|view_file/.test(f.name)) console.log(f.name, JSON.stringify(f.parameters || f.parametersJsonSchema).slice(0, 1500)); }
-  const f = path.join(work, 'a.txt'), call = (name, args) => [{ functionCall: { name, args } }], want = /LENH/.test(said) ? call('run_command', { CommandLine: 'echo xin chao', Cwd: work, WaitMsBeforeAsync: 5000 }) : /DOC/.test(said) ? call('view_file', { AbsolutePath: f }) : /SUA/.test(said) ? call('write_to_file', { TargetFile: path.join(work, 'b.txt'), CodeContent: 'dòng một\n', Overwrite: true }) : null, parts = !done && want && names.includes(want[0].functionCall.name) ? want : [{ text: 'Xong việc.' }];
+  const c = j.contents || [], done = (c.at(-1)?.parts || []).some(p => p.functionResponse), said = c.filter(x => x.role === 'user').flatMap(x => x.parts || []).map(p => p.text || '').join('\n'), fn = (j.tools || []).flatMap(t => t.functionDeclarations || []);
+  if (fn.length && !tools.length) { tools = fn; console.log('công cụ của agy:', fn.map(f => f.name).join(' ')); for (const f of fn) if (Object.values(NAME).some(x => x.test(f.name))) console.log(f.name, JSON.stringify(Object.fromEntries(Object.entries((f.parametersJsonSchema || f.parameters || {}).properties || {}).map(([k, x]) => [k, x.type]))), 'bắt buộc', ((f.parametersJsonSchema || f.parameters || {}).required || []).join(' ')); }
+  const job = [...said.matchAll(/VIEC-(\w+)/g)].at(-1)?.[1], tool = job && fn.find(f => NAME[job]?.test(f.name)), parts = !done && tool ? [{ functionCall: { name: tool.name, args: argsOf(tool, FILL[job]) } }] : [{ text: 'Xong việc.' }];
   const o = { candidates: [{ content: { role: 'model', parts }, finishReason: 'STOP', index: 0 }], usageMetadata: { promptTokenCount: 1200, candidatesTokenCount: 10, totalTokenCount: 1210 } }; if (/stream/i.test(at)) { r.setHeader('content-type', 'text/event-stream'); r.write('data: ' + JSON.stringify(o) + '\r\n\r\n'); return r.end(); } json(o);
 }).listen(PORT, '127.0.0.1');
 (async () => {
@@ -26,8 +38,18 @@ http.createServer(async (q, r) => {
   const say = async (method, p, ms = 60000) => { try { const r = await raw.call(method, p, ms); console.log('→', method, JSON.stringify(r).slice(0, 3000)); return r; } catch (e) { console.log('→', method, 'LỖI', e.code, e.message, JSON.stringify(e.data)); return null; } };
   await say('initialize', { protocolVersion: 1, clientInfo: { name: 'nah-center', version: '0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } } });
   let n = await say('session/new', { cwd: work, mcpServers: [] }); if (!n) { await say('authenticate', { methodId: 'gemini-api-key' }); n = await say('session/new', { cwd: work, mcpServers: [] }); }
-  if (n) { for (const x of ['DOC file', 'SUA file', 'LENH']) await say('session/prompt', { sessionId: n.sessionId, prompt: [{ type: 'text', text: x }] }, 90000); await say('session/list', { cwd: work }); await say('session/load', { sessionId: n.sessionId, cwd: work, mcpServers: [] }); await say('session/fork', { sessionId: n.sessionId, cwd: work, mcpServers: [] }); }
+  if (n) { for (const x of ['VIEC-read']) await say('session/prompt', { sessionId: n.sessionId, prompt: [{ type: 'text', text: x }] }, 90000); await say('session/list', { cwd: work }); await say('session/load', { sessionId: n.sessionId, cwd: work, mcpServers: [] }); await say('session/fork', { sessionId: n.sessionId, cwd: work, mcpServers: [] }); }
   raw.close(); await W(3000);
-  if (n) { k = make(key); s = await k.eng.calls['chat:start']({ id: 'y', cwd: work, mode: 'default' }); console.log('app mở phiên:', JSON.stringify({ ...s, commands: s.commands?.length }).slice(0, 900)); if (s.ok) { k.eng.calls['chat:send']('y', { uuid: 'u1', text: 'SUA file' }); for (let i = 0; i < 600 && !k.msgs.some(x => x.type === 'result'); i++) await W(100); console.log('app nhận:', k.msgs.filter(x => x.type !== 'stream_event').map(x => JSON.stringify(x).slice(0, 400)).join('\n')); } k.eng.stopAll(); await W(3000); }
+  // từng việc thật qua đúng đường của app: đọc, ghi, sửa, chạy lệnh; có hỏi thì đồng ý
+  if (n) {
+    fresh(); k = make(key); s = await k.eng.calls['chat:start']({ id: 'y', cwd: work, mode: 'default' }); console.log('app mở phiên:', JSON.stringify({ ...s, commands: s.commands?.length }).slice(0, 900)); ok('mở được phiên', s.ok);
+    const go = async job => { const m0 = k.msgs.length, a0 = k.asks.length; k.eng.calls['chat:send']('y', { uuid: 'u-' + job, text: 'VIEC-' + job }); for (let i = 0; i < 600 && !k.msgs.slice(m0).some(x => x.type === 'result'); i++) await W(100); const got = k.msgs.slice(m0).filter(x => x.type !== 'stream_event'), asks = k.asks.slice(a0); console.log('---', job, got.map(x => JSON.stringify(x).slice(0, 900)).join('\n')); if (asks.length) console.log('hỏi:', JSON.stringify(asks).slice(0, 1500)); return { step: got.flatMap(x => x.message?.content || []).find(x => x.type === 'tool_use'), back: got.flatMap(x => x.message?.content || []).find(x => x.type === 'tool_result'), asks }; };
+    const same = (a, b) => String(a || '').toLowerCase().replace(/\\/g, '/').endsWith(b), has = f => { try { return fs.readFileSync(path.join(work, f), 'utf8'); } catch { return ''; } };
+    let x = await go('read'); ok('đọc file: hiện là Đọc, đúng tên file', x.step?.name === 'Read' && same(x.step.input.file_path, '/a.txt') && !x.back?.is_error, JSON.stringify(x.step));
+    x = await go('write'); ok('tạo file: ghi thật, hiện nội dung', has('b.txt').includes('dòng một') && x.step?.name === 'Write' && same(x.step.input.file_path, '/b.txt') && /dòng một/.test(x.step.input.content || ''), JSON.stringify([x.step, has('b.txt')])); ok('tạo file: có hỏi trước', x.asks.length === 1, x.asks.length);
+    x = await go('edit'); ok('sửa file: sửa thật, hiện chỗ sửa', has('a.txt').includes('thế giới') && x.step?.name === 'Edit' && JSON.stringify(x.step.input).includes('thế giới'), JSON.stringify([x.step, has('a.txt')]));
+    x = await go('run'); ok('chạy lệnh: hiện câu lệnh và kết quả', /^(Bash|PowerShell)$/.test(x.step?.name) && /echo xin chao/.test(x.step.input.command) && /xin chao/.test(JSON.stringify(x.back)), JSON.stringify([x.step, x.back]));
+    k.eng.stopAll(); await W(3000);
+  }
   console.log(bad ? `${bad} chỗ chưa đạt` : 'đạt hết'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.stack); process.exit(1); });
