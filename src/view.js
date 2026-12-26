@@ -25,7 +25,7 @@ const COPY = { image: T('Chép ảnh'), text: T('Chép nội dung'), file: T('Ch
 const PICTURE = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, BINARY = /\.(mp4|webm|mov|m4v|mkv|ogv|mp3|wav|ogg|oga|opus|m4a|aac|flac|pdf|zip|7z|rar|docx?|xlsx?|pptx?|od[tsp]|psd|ai|fig|exe|dll|bin|ttf|otf|woff2?|sqlite|db|pt|onnx)$/i;
 const waysOf = (file, r) => [PICTURE.test(file) ? 'image' : '', (r ? r.text != null : !BINARY.test(file) && !PICTURE.test(file)) || /\.svg$/i.test(file) ? 'text' : '', 'file', 'path'].filter(Boolean);
 async function copyOut(p, file, what, b) {
-  if (b?.busy) return; if (b) b.busy = true; let r = await nah.copyOut(p.path, file, what).catch(e => ({ error: e.message }));
+  if (b?.busy) return; if (b) b.busy = true; await docSaved(); let r = await nah.copyOut(p.path, file, what).catch(e => ({ error: e.message }));
   if (r.url) r = await toPng(r.url).then(u => nah.copyPng(u)).then(ok => ok ? {} : { error: T('Ảnh này bị hỏng hoặc sai định dạng.') }, () => ({ error: T('Ảnh này bị hỏng hoặc sai định dạng.') }));
   if (b) b.busy = false; if (r.error) return toast(T`Chưa chép được: ${r.error}`); if (b) ticked(b); else toast(COPIED[what]);
 }
@@ -33,29 +33,30 @@ function toPng(url) {
   return new Promise((yes, no) => { const i = new Image(); i.onerror = no; i.onload = () => { const c = el('canvas'), k = i.naturalWidth || 1024; c.width = k; c.height = i.naturalHeight || 1024; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); yes(c.toDataURL('image/png')); }; i.src = url; });
 }
 // bấm phải vào file, ở khung xem, ở tab hay ở danh sách Output
-function copyMenu(e, p, file, r) {
+function copyMenu(e, p, file, r, v) {
   if (e.target.closest('input,iframe') || !getSelection().isCollapsed) return; e.preventDefault(); e.stopPropagation(); const at = { getBoundingClientRect: () => new DOMRect(e.clientX, e.clientY, 0, 0) };
-  openMenu(at, waysOf(file, r).map(w => [COPY[w], () => copyOut(p, file, w)]));
+  openMenu(at, [...rowMenu(v, e), ...waysOf(file, r).map(w => [COPY[w], () => copyOut(p, file, w)])]);
 }
 
 // ---------- khung xem ----------
 const size = n => n < 1024 ? T`${n} byte` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1).replace('.', LOC.dot)} MB` : `${(n / 1073741824).toFixed(1).replace('.', LOC.dot)} GB`;
 // một khung xem file: thanh trên và nội dung. v.s = { p, file, line, r, raw } là thứ đang xem
 function makeViewer(box, big) {
-  const top = el('div', 'vtop'), path = () => v.s.p.path, v = { box, big, s: null, stage: el('div', 'vstage'), name: el('span', 'vname'), info: el('span', 'dim vsize'), pos: el('span', 'dim vpos') };
+  const top = el('div', 'vtop'), path = () => v.s.p.path, v = { box, big, s: null, stage: el('div', 'vstage'), name: el('span', 'vname'), info: el('span', 'dim vsize'), saved: el('span', 'dim vsaved'), pos: el('span', 'dim vpos') };
   v.raw = btn('ghost', T('Xem mã'), () => { v.s.raw = !v.s.raw; fillView(v); });
   v.code = btn('ghost', big ? T('Mở trong VS Code') : 'VS Code', () => nah.openFile(path(), v.s.file, v.s.line), T('Mở trong VS Code'));
   v.out = btn('ghost', T('Mở bằng app khác'), () => nah.openOut(path(), v.s.file));
   v.copy = iconBtn('copy', COPY.file, b => copyOut(v.s.p, v.s.file, v.way, b)); v.copy.classList.add('copyb');
   v.dir = iconBtn('folder', T('Mở folder chứa file'), () => nah.openOut(path(), v.s.file, true));
-  top.append(v.name, v.info, v.pos, el('span', 'grow'), v.raw, v.code, v.out, v.copy, v.dir);
+  top.append(v.name, v.info, v.saved, v.pos, el('span', 'grow'), v.raw, v.code, v.out, v.copy, v.dir);
   top.append(big ? iconBtn('x', T('Đóng (Esc)'), closeBig) : iconBtn('expand', T('Phóng to cả cửa sổ'), () => openBig(v.s.p, v.s.file, v.s.line)));
   // chữ thì bôi đen rồi Ctrl+C như thường; không bôi gì thì Ctrl+C chép cả ảnh, cả file chữ
-  v.stage.tabIndex = -1; box.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyC' && v.s && !v.s.r.error && getSelection().isCollapsed && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopPropagation(); copyOut(v.s.p, v.s.file, v.way, v.copy); } });
-  v.stage.oncontextmenu = v.copy.oncontextmenu = e => { if (v.s && !v.s.r.error) copyMenu(e, v.s.p, v.s.file, v.s.r); };
+  v.stage.tabIndex = -1; box.addEventListener('keydown', e => { if (e.ctrlKey && !e.altKey && (e.code === 'KeyZ' || e.code === 'KeyY') && v.doc) { e.preventDefault(); e.stopPropagation(); undoDoc(v.doc, e.code === 'KeyY' || e.shiftKey); } else if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyC' && v.s && !v.s.r.error && getSelection().isCollapsed && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopPropagation(); copyOut(v.s.p, v.s.file, v.way, v.copy); } });
+  v.stage.oncontextmenu = v.copy.oncontextmenu = e => { if (v.s && !v.s.r.error) copyMenu(e, v.s.p, v.s.file, v.s.r, v); };
   box.v = v; box.classList.add('viewer'); box.append(top, v.stage); return v;
 }
 function showIn(v, s) {
+  leaveDoc(v);
   const { r, p } = v.s = s; 
   v.name.textContent = where(p, r.file || s.file).rel; v.name.title = r.file || s.file; v.info.textContent = r.size ? size(r.size) : '';
   v.raw.hidden = !r.text || !['page', 'doc'].includes(r.kind); v.code.hidden = !!r.error || !(r.text != null || r.kind === 'image'); v.out.hidden = !r.open; v.dir.hidden = v.copy.hidden = !!r.error;
@@ -63,6 +64,7 @@ function showIn(v, s) {
   fillView(v);
 }
 function fillView(v) {
+  leaveDoc(v);
   const { r, raw, line, p } = v.s, msg = (text, note) => { const d = el('div', 'empty'); d.append(el('p', '', text)); if (note) d.append(el('p', 'dim', note)); return d; };
   v.raw.textContent = raw ? T('Xem trang') : T('Xem mã'); let n;
   v.box.dataset.kind = r.error ? 'none' : raw ? 'text' : r.kind;
@@ -76,8 +78,8 @@ function fillView(v) {
     n.onerror = () => putIn(v, msg(T('Định dạng này không phát được trong app.'), r.open ? T('Bấm "Mở bằng app khác" để xem.') : '')); n.src = r.url;
   } else if (!raw && (r.kind === 'pdf' || r.kind === 'page')) { n = document.createElement('iframe'); if (r.kind === 'page') n.setAttribute('sandbox', 'allow-scripts allow-forms'); n.src = r.url; n.title = r.file; }
   else if (!raw && r.kind === 'doc') {
-    n = el('div', 'md vdoc'); md(n, r.text); const base = where(p, r.file).dir;
-    n.onclick = e => { const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (/^https?:/i.test(h)) return openLink(p, h, e); if (h.startsWith('#')) return; const f = hrefFile(h); if (f) (v.big && !e.ctrlKey ? openBig : openAt)(p, /^([a-z]:|[\\/~])/i.test(f.file) || !base ? f.file : `${base}/${f.file}`, f.line, e); };
+    n = el('div', 'md vdoc'); if (r.cut) md(n, r.text); else drawDoc(v, n); const base = where(p, r.file).dir;
+    n.onclick = e => { if (docClick(v, e)) return; const a = e.target.closest('a'); if (!a) return; e.preventDefault(); const h = a.getAttribute('href') || ''; if (/^https?:/i.test(h)) return openLink(p, h, e); if (h.startsWith('#')) return; const f = hrefFile(h); if (f) (v.big && !e.ctrlKey ? openBig : openAt)(p, /^([a-z]:|[\\/~])/i.test(f.file) || !base ? f.file : `${base}/${f.file}`, f.line, e); };
   } else if (r.text != null) n = textView(v, r, line);
   else n = msg(T('Không xem trước được loại file này.'), r.open ? T('Bấm "Mở bằng app khác" để mở.') : T('Bấm nút folder để tới chỗ chứa file.'));
   putIn(v, n);
@@ -128,14 +130,14 @@ async function openBig(p, file, line) {
   bigList = { p, list, i: list.indexOf(file), line: Number(line) || 0 }; await drawBig();
 }
 async function drawBig() {
-  const b = bigList, file = b.list[b.i], r = await nah.view(b.p.path, file); if (bigList !== b || b.list[b.i] !== file) return;
+  const b = bigList, file = b.list[b.i]; await docSaved(); const r = await nah.view(b.p.path, file); if (bigList !== b || b.list[b.i] !== file) return;
   if (r.dir) { nah.reveal(r.dir); bigList = null; return; }
   if (r.error && Big.box.hidden) { bigList = null; return toast(r.error); }
   Big.pos.textContent = b.list.length > 1 ? `${b.i + 1} / ${b.list.length}` : ''; Big.nav.forEach(x => { x.hidden = b.list.length < 2; });
   Big.box.hidden = false; showIn(Big, { p: b.p, file, line: b.line, r }); Big.box.focus();
 }
-function closeBig() { if (Big.box.hidden) return; Big.box.hidden = true; putIn(Big, el('i')); bigList = null; focusActive(); }
-const Big = makeViewer($('#viewer'), true);
+function closeBig() { if (Big.box.hidden) return; leaveDoc(Big); Big.box.hidden = true; putIn(Big, el('i')); bigList = null; focusActive(); const t = curTerm(activeProject() || {}); if (t?.map) docSaved().then(() => freshSide(t)); }
+const Big = makeViewer($('#viewer'), true); Big.again = () => drawBig();
 {
   const go = d => { bigList.i = (bigList.i + d + bigList.list.length) % bigList.list.length; bigList.line = 0; drawBig(); };
   const nav = (d, path, name) => { const b = btn('icon vnav ' + (d < 0 ? 'l' : 'r'), null, () => go(d), name); b.append(svg(path)); return b; };

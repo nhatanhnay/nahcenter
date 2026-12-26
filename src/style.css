@@ -263,6 +263,11 @@ svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.2;flex:n
 .vstage{outline:0}.copyb.ok{color:var(--done)}.copyb.ok svg{--sw:2.8}
 .vdoc{padding:18px 28px 60px;user-select:text}.side .vdoc{padding:8px 18px 40px}
 .vcode{position:relative;display:flex;min-width:max-content;padding:10px 0 40px;user-select:text}.vcode pre{margin:0;font:calc(14px*var(--m))/calc(20px*var(--m)) var(--mono);tab-size:4}.vnum{position:sticky;left:0;z-index:1;background:var(--pane);color:#6e7681;text-align:right;padding:0 16px 0 20px;user-select:none}.vtext{padding-right:30px;position:relative}
+.vsaved.bad{color:var(--need)}
+/* sửa thẳng trên trang .md */
+.can{cursor:default}.can [data-e]{cursor:text;border-radius:3px;outline:0}.can [data-e]:not(td,th,pre):hover{background:#ffffff0a}.can :is(td,th,pre)[data-e]:hover{background:#ffffff08}
+.can .on{outline:0;box-shadow:inset 0 0 0 1px var(--run);background:#0078d414!important;caret-color:#fff}.can span.on,.can p.on,.can :is(h1,h2,h3,h4,h5,h6).on{box-shadow:0 0 0 3px #0078d414,0 0 0 4px var(--run)}.can span.on:empty,.can span.on{display:inline-block;min-width:40px}.can p.on{min-height:1.5em}
+.can .src{font-family:var(--mono);white-space:pre-wrap}.can input[type=checkbox]{cursor:pointer;accent-color:var(--run)}
 .vline{position:absolute;left:0;right:0;top:calc(10px + var(--l)*20px*var(--m));height:calc(20px*var(--m));background:#ffffff14;pointer-events:none;z-index:2}.vcut{position:absolute;left:20px;bottom:10px;margin:0}
 /* đường dẫn bấm được, ô màu */
 .md [data-f]:not(a){cursor:pointer;color:var(--run)}.md [data-f]:not(a):hover{text-decoration:underline}

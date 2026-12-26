@@ -893,5 +893,13 @@ const EN = {
   'Đã chép file, dán vào folder hay khung chat đều được.': 'File copied. Paste it into a folder or a chat.',
   'Đã chép đường dẫn.': 'Path copied.',
   'Chưa chép được: {}': 'Could not copy: {}',
+  'Đoạn này vừa được sửa ở chỗ khác nên chưa lưu. Phần bạn gõ đã nằm trong clipboard.': 'This part was just changed elsewhere, so it was not saved. What you typed is on the clipboard.',
+  'Chưa lưu': 'Not saved',
+  'Chưa lưu được: {}': 'Could not save: {}',
+  'Đã lưu': 'Saved',
+  'Thêm hàng bên dưới': 'Add row below',
+  'Xóa hàng này': 'Delete this row',
+  'File này không phải UTF-8.': 'This file is not UTF-8.',
+  'Đoạn này chưa sửa thẳng ở đây được, mở bằng VS Code nhé.': 'This part can\'t be edited here yet. Open it in VS Code.',
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = EN;

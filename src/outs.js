@@ -45,7 +45,7 @@ function buildOuts(t) {
   const e = el('div', 'mout'), bar = el('div', 'otabs'), list = el('div', 'olist'), box = el('div', 'side'); bar.setAttribute('role', 'tablist'); e.append(bar, list, box);
   const o = outsOf(t), at = o.bar ||= { left: 0, free: false };
   const row = tabBar(bar, { group: 'o' + t.id, at, move: (key, i) => { const x = o.tabs.find(x => x.key === key); o.tabs = o.tabs.filter(y => y !== x); o.tabs.splice(i, 0, x); pickSide(t, x); } });
-  t.map.out = { el: e, bar, row, list, view: makeViewer(box) }; return e;
+  t.map.out = { el: e, bar, row, list, view: makeViewer(box) }; t.map.out.view.again = () => freshSide(t); return e;
 }
 function drawOuts(t) {
   const O = t.map.out, o = outsOf(t), p = byId(t.pid); O.el.hidden = !o.list.length && !o.tabs.length; if (O.el.hidden) return;
@@ -65,21 +65,21 @@ function drawOuts(t) {
 }
 // mở file thành tab; đã mở rồi thì chuyển sang tab đó
 async function openSide(t, file, line) {
-  const p = byId(t.pid), r = await nah.view(p.path, file); if (!terms.has(t.id)) return;
+  const p = byId(t.pid); await docSaved(); const r = await nah.view(p.path, file); if (!terms.has(t.id)) return;
   if (r.dir) return nah.reveal(r.dir); if (r.error) return toast(r.error);
   const o = outsOf(t); let x = o.tabs.find(x => x.key === r.file); if (!x) o.tabs.push(x = { key: r.file, file }); x.line = line; x.pos = 0;
   if (!t.map) toggleMap(t); await pickSide(t, x, r);
 }
 async function pickSide(t, x, r) {
-  const o = outsOf(t), v = t.map.out.view; if (o.cur && !v.box.hidden) o.cur.pos = v.stage.scrollTop; o.cur = x; o.bar.free = false; drawOuts(t);
+  const o = outsOf(t), v = t.map.out.view; leaveDoc(v); if (o.cur && !v.box.hidden) o.cur.pos = v.stage.scrollTop; o.cur = x; o.bar.free = false; drawOuts(t);
   if (!x) { putIn(v, el('i')); return; }
-  const p = byId(t.pid); r ||= await nah.view(p.path, x.file); if (o.cur !== x || !t.map) return;
+  const p = byId(t.pid); if (!r) { await docSaved(); r = await nah.view(p.path, x.file); } if (o.cur !== x || !t.map) return;
   showIn(v, { p, file: x.file, line: x.line, r }); if (x.pos) v.stage.scrollTop = x.pos;
 }
 function closeSide(t, x) { const o = outsOf(t), i = o.tabs.indexOf(x); o.tabs.splice(i, 1); if (o.cur === x) pickSide(t, o.tabs[Math.min(i, o.tabs.length - 1)] || null); else drawOuts(t); }
 // Claude vừa sửa file đang mở thì nạp lại, giữ nguyên chỗ đang đọc
 async function freshSide(t) {
-  const x = outsOf(t).cur, v = t.map?.out.view, s = v?.s; if (!x || !s || !v.box.isConnected) return;
-  const r = await nah.view(s.p.path, x.file); if (v.s !== s || outsOf(t).cur !== x || r.error || r.dir || r.mtime === s.r.mtime) return;
+  const x = outsOf(t).cur, v = t.map?.out.view, s = v?.s; if (!x || !s || !v.box.isConnected || v.doc?.cur || v.doc?.q.length || v.doc?.busy) return;      // đang gõ dở thì thôi, lúc lưu main.js tự ghép
+  const r = await nah.view(s.p.path, x.file); if (v.s !== s || outsOf(t).cur !== x || r.error || r.dir || r.mtime === s.r.mtime || v.doc?.cur) return;
   const at = v.stage.scrollTop, raw = s.raw; showIn(v, { ...s, line: 0, r }); if (raw) { v.s.raw = true; fillView(v); } v.stage.scrollTop = at;
 }
