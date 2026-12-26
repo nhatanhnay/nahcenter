@@ -29,16 +29,19 @@ function highlight(code, lang) {
   try { if (lang && hljs.getLanguage(lang)) return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value; } catch {}
   return esc(code);
 }
-function md(node, text) {
-  node.innerHTML = DOMPurify.sanitize(marked.parse(text), { FORBID_TAGS: ['style', 'form', 'iframe', 'img', 'button', 'textarea', 'select', 'video', 'audio', 'svg', 'math'], FORBID_ATTR: ['style', 'id', 'name'] });
+const clean = html => DOMPurify.sanitize(html, { FORBID_TAGS: ['style', 'form', 'iframe', 'img', 'button', 'textarea', 'select', 'video', 'audio', 'svg', 'math'], FORBID_ATTR: ['style', 'id', 'name'] });
+function md(node, text) { dress(node, marked.parse(text)); }
+function dress(node, html) {
+  node.innerHTML = clean(html);
   for (const c of node.querySelectorAll('pre > code')) {
     const lang = /language-([\w+#-]+)/.exec(c.className)?.[1], raw = c.textContent;
     c.innerHTML = highlight(raw, lang);
-    const b = btn('icon copy', null, () => copyFrom(b, raw), T('Chép đoạn này'));
+    const b = btn('icon copy', null, () => copyFrom(b, c.textContent), T('Chép đoạn này'));
     b.append(svg('copy')); c.parentNode.append(b);
   }
   swatches(node); findPaths(node);
 }
+function dressLine(node, html) { node.innerHTML = clean(html); swatches(node); findPaths(node); }      // một đoạn chữ, không có khối mã
 const LANG = { ts: 'typescript', tsx: 'typescript', js: 'javascript', jsx: 'javascript', mjs: 'javascript', cjs: 'javascript', py: 'python', rs: 'rust', go: 'go', java: 'java', kt: 'kotlin', c: 'c', h: 'c', cpp: 'cpp', cc: 'cpp', hpp: 'cpp', cs: 'csharp', rb: 'ruby', php: 'php', swift: 'swift', sh: 'bash', bash: 'bash', ps1: 'bash', sql: 'sql', html: 'xml', xml: 'xml', vue: 'xml', svelte: 'xml', css: 'css', scss: 'scss', less: 'less', json: 'json', yml: 'yaml', yaml: 'yaml', md: 'markdown', toml: 'ini', ini: 'ini', lua: 'lua', r: 'r' };
 const langOf = f => LANG[/\.(\w+)$/.exec(f || '')?.[1]?.toLowerCase()] || '';
 
@@ -906,7 +909,7 @@ function drawAsk(t) {
     };
   }
   scroll(t);
-  if (visible(t) && (document.activeElement === document.body || t.host.contains(document.activeElement))) box.focus();
+  if (visible(t) && (document.activeElement === document.body || (t.host.contains(document.activeElement) && !document.activeElement.isContentEditable))) box.focus();      // đang gõ trong file .md thì đừng giành con trỏ
 }
 function questions(t, a, box) {
   const qs = a.input.questions || [], got = qs.map(() => new Set()), other = [], body = el('div', 'abody');

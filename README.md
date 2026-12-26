@@ -17,7 +17,7 @@ One window for the Claude Code sessions and terminals of all your projects, on W
 - **Activity panel.** RAM and CPU of the session, a map of its agents (what each one is doing, for how long, and what its commands use) and the files Claude made. Stop a single agent without stopping the rest.
 - **Machine at a glance.** CPU, disk and GPU charts (GPU needs an NVIDIA driver), the app's RAM, and RAM, swap and `/tmp` of WSL while a WSL project is running.
 - **Model, effort and Ultracode** next to the prompt box, changeable while Claude is working.
-- **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open in a tab beside the conversation, with a button to copy the image, the text or the file itself. Colour codes get a swatch.
+- **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open in a tab beside the conversation, with a button to copy the image, the text or the file itself. Click any text in a Markdown file, table cells included, to edit it in place. Colour codes get a swatch.
 - **Picks up after a usage limit.** If a session stops halfway because the limit ran out, it continues by itself when the limit resets.
 - **Keeps working when you close it.** Sessions run in a small background process, so closing the app, updating it, or a crash doesn't stop Claude halfway. Open the app again and you are back where it is.
 - **Search your history** by session name or by what was said, and jump straight to that message.

@@ -402,6 +402,26 @@ ipcMain.handle('copy-out', async (_, cwd, file, what) => {
   } catch (e) { return { error: e.message }; }
 });
 ipcMain.handle('copy-png', async (_, url) => { const i = nativeImage.createFromDataURL(String(url)); if (i.isEmpty()) return false; await putImage(i); return true; });
+// Lưu từng chỗ sửa trên trang .md: chỉ thay đúng đoạn đó, giữ nguyên kiểu xuống dòng và phần còn lại của file.
+// pre, post là chữ đứng ngay trước và sau. Claude vừa sửa cùng file thì vẫn tìm lại được đúng đoạn; không chắc là đoạn nào thì không ghi gì cả.
+const docWait = new Map();
+ipcMain.handle('doc:edit', async (_, cwd, file, { mtime, edits }) => {
+  const f = await locate(cwd, file); if (!f) return { error: T`Không tìm thấy file ${file}` }; if (kindOf(f.full) !== 'doc') return { error: T('File này không phải dạng chữ.') };
+  const run = (docWait.get(f.full) || Promise.resolve()).then(async () => {
+    const b = await fs.promises.readFile(f.full), st = await fs.promises.stat(f.full); let raw = b.toString('utf8'); if (!Buffer.from(raw).equals(b)) return { error: T('File này không phải UTF-8.') };
+    const bom = raw[0] === '\uFEFF' ? '\uFEFF' : ''; raw = raw.slice(bom.length); const eol = /\r\n/.test(raw) ? '\r\n' : '\n'; let s = raw.replace(/\r\n/g, '\n');
+    const spots = t => { const out = []; for (let i = s.indexOf(t); i >= 0 && out.length < 2; i = s.indexOf(t, i + 1)) out.push(i); return out; };
+    // vị trí tính theo \n đổi sang vị trí thật trong file
+    const real = i => { let k = 0, n = -1, at = 0; while ((n = raw.indexOf('\r\n', at)) >= 0 && n - k < i) { k++; at = n + 2; } return i + k; };
+    for (const { a, old, text, pre, post } of edits) {
+      let i = s.startsWith(pre + old + post, a - pre.length) ? a : -1;
+      if (i < 0) for (const [x, y] of [[pre, post], [pre.slice(-24), post.slice(0, 24)], [pre, ''], ['', post]]) { if ((x + old + y).length < 12) continue; const all = spots(x + old + y); if (all.length === 1) { i = all[0] + x.length; break; } }
+      if (i < 0) return { conflict: true }; const p = real(i), q = real(i + old.length); raw = raw.slice(0, p) + text.replace(/\n/g, eol) + raw.slice(q); s = s.slice(0, i) + text + s.slice(i + old.length);
+    }
+    await fs.promises.writeFile(f.full, bom + raw); const now = await fs.promises.stat(f.full); return { mtime: now.mtimeMs, size: now.size, ...(st.mtimeMs !== mtime ? { text: s } : {}) };
+  }).catch(e => ({ error: e.message }));
+  docWait.set(f.full, run); run.finally(() => { if (docWait.get(f.full) === run) docWait.delete(f.full); }); return run;
+});
 const misses = new Map();
 ipcMain.handle('exist', async (_, cwd, list) => {
   const all = (await chats.filesOf(cwd).catch(() => [])), names = new Set(), paths = new Set(all); for (const f of all) names.add(f.slice(f.lastIndexOf('/') + 1));
