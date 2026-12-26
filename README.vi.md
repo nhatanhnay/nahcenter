@@ -159,7 +159,8 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 ## Phiên Gemini
 
 - Dùng như phiên ChatGPT, tab có nhãn **GEM**. Gói Google có kèm model Claude và GPT thì chọn được trong danh sách model; nhóm đó có limit riêng, góc trái dưới đổi theo.
-- Auto cần vùng an toàn của hệ điều hành. Máy không có thì phiên hỏi trước.
+- Theo Google, Auto trên Windows cần Windows 11 24H2 trở lên và tài khoản cá nhân; trong WSL thì dùng được như Linux. Máy không có thì phiên hỏi trước.
+- Project nằm trong thư mục tạm của Windows (`%TEMP%`) thì Gemini tự sửa file mà không hỏi, kể cả ở chế độ Hỏi trước. Project ở chỗ khác thì hỏi bình thường.
 - Gemini đọc GEMINI.md và AGENTS.md. Quay lại thì chỉ quay được hội thoại, không quay được code.
 
 ## Claude giao việc cho ChatGPT và Gemini
