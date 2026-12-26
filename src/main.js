@@ -1,5 +1,5 @@
 const { T } = require('./i18n');
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, protocol, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, session, protocol, net, clipboard, ClipboardItem, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -391,6 +391,18 @@ ipcMain.handle('view', async (_, cwd, file) => {
   }
   return r;
 });
+// Chép từ khung xem file. what: ảnh, chữ, cả file, hay đường dẫn. Ảnh PNG và JPEG chép thẳng; loại khác thì trả về cho giao diện đổi sang PNG.
+const COPY_MAX = 50e6, putImage = i => clipboard.write([new ClipboardItem({ 'image/png': new Blob([i.toPNG()], { type: 'image/png' }) })]);
+ipcMain.handle('copy-out', async (_, cwd, file, what) => {
+  try {
+    const f = await locate(cwd, file); if (!f) return { error: T`Không tìm thấy file ${file}` }; if (what === 'path') { await clipboard.writeText(f.inner || f.full); return {}; }
+    if (what === 'file') { await require('./clip')(f.full); return {}; }
+    if ((await fs.promises.stat(f.full)).size > COPY_MAX) return { error: T('File lớn quá, chép cả file thì được.') }; const b = await fs.promises.readFile(f.full);
+    if (what === 'text') { if (b.subarray(0, 8000).includes(0)) return { error: T('File này không phải dạng chữ.') }; await clipboard.writeText(b.toString('utf8').replace(/^\uFEFF/, '')); return {}; }
+    const i = nativeImage.createFromBuffer(b); if (i.isEmpty()) return { url: `data:${MIME[extOf(f.full)] || 'image/png'};base64,${b.toString('base64')}` }; await putImage(i); return {};
+  } catch (e) { return { error: e.message }; }
+});
+ipcMain.handle('copy-png', async (_, url) => { const i = nativeImage.createFromDataURL(String(url)); if (i.isEmpty()) return false; await putImage(i); return true; });
 const misses = new Map();
 ipcMain.handle('exist', async (_, cwd, list) => {
   const all = (await chats.filesOf(cwd).catch(() => [])), names = new Set(), paths = new Set(all); for (const f of all) names.add(f.slice(f.lastIndexOf('/') + 1));

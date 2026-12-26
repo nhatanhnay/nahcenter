@@ -19,6 +19,25 @@ async function gallery(p, t) {
 }
 const MX = '\\.(?:png|jpe?g|gif|webp|bmp|svg|avif|ico|mp4|webm|mov|m4v|mkv|ogv)', ANYMEDIA = new RegExp(`\\]\\(<?([^)\\n>]+?${MX})>?\\)|\`([^\`\\n]+?${MX})\`|((?:[a-z]:[\\\\/]|[~.\\w/@-])[^\\s"'\`<>|*?()[\\]]*${MX})(?![\\w/])`, 'gi');
 
+// ---------- chép ----------
+// Ảnh thì chép ảnh, file chữ thì chép chữ, còn lại (PDF, video…) thì chép chính file đó. Bấm phải thì chọn được cách khác.
+const COPY = { image: T('Chép ảnh'), text: T('Chép nội dung'), file: T('Chép file'), path: T('Chép đường dẫn') }, COPIED = { image: T('Đã chép ảnh.'), text: T('Đã chép nội dung.'), file: T('Đã chép file, dán vào folder hay khung chat đều được.'), path: T('Đã chép đường dẫn.') };
+const PICTURE = /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, BINARY = /\.(mp4|webm|mov|m4v|mkv|ogv|mp3|wav|ogg|oga|opus|m4a|aac|flac|pdf|zip|7z|rar|docx?|xlsx?|pptx?|od[tsp]|psd|ai|fig|exe|dll|bin|ttf|otf|woff2?|sqlite|db|pt|onnx)$/i;
+const waysOf = (file, r) => [PICTURE.test(file) ? 'image' : '', (r ? r.text != null : !BINARY.test(file) && !PICTURE.test(file)) || /\.svg$/i.test(file) ? 'text' : '', 'file', 'path'].filter(Boolean);
+async function copyOut(p, file, what, b) {
+  if (b?.busy) return; if (b) b.busy = true; let r = await nah.copyOut(p.path, file, what).catch(e => ({ error: e.message }));
+  if (r.url) r = await toPng(r.url).then(u => nah.copyPng(u)).then(ok => ok ? {} : { error: T('Ảnh này bị hỏng hoặc sai định dạng.') }, () => ({ error: T('Ảnh này bị hỏng hoặc sai định dạng.') }));
+  if (b) b.busy = false; if (r.error) return toast(T`Chưa chép được: ${r.error}`); if (b) ticked(b); else toast(COPIED[what]);
+}
+function toPng(url) {
+  return new Promise((yes, no) => { const i = new Image(); i.onerror = no; i.onload = () => { const c = el('canvas'), k = i.naturalWidth || 1024; c.width = k; c.height = i.naturalHeight || 1024; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); yes(c.toDataURL('image/png')); }; i.src = url; });
+}
+// bấm phải vào file, ở khung xem, ở tab hay ở danh sách Output
+function copyMenu(e, p, file, r) {
+  if (e.target.closest('input,iframe') || !getSelection().isCollapsed) return; e.preventDefault(); e.stopPropagation(); const at = { getBoundingClientRect: () => new DOMRect(e.clientX, e.clientY, 0, 0) };
+  openMenu(at, waysOf(file, r).map(w => [COPY[w], () => copyOut(p, file, w)]));
+}
+
 // ---------- khung xem ----------
 const size = n => n < 1024 ? T`${n} byte` : n < 1048576 ? `${Math.round(n / 1024)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1).replace('.', LOC.dot)} MB` : `${(n / 1073741824).toFixed(1).replace('.', LOC.dot)} GB`;
 // một khung xem file: thanh trên và nội dung. v.s = { p, file, line, r, raw } là thứ đang xem
@@ -27,15 +46,20 @@ function makeViewer(box, big) {
   v.raw = btn('ghost', T('Xem mã'), () => { v.s.raw = !v.s.raw; fillView(v); });
   v.code = btn('ghost', big ? T('Mở trong VS Code') : 'VS Code', () => nah.openFile(path(), v.s.file, v.s.line), T('Mở trong VS Code'));
   v.out = btn('ghost', T('Mở bằng app khác'), () => nah.openOut(path(), v.s.file));
+  v.copy = iconBtn('copy', COPY.file, b => copyOut(v.s.p, v.s.file, v.way, b)); v.copy.classList.add('copyb');
   v.dir = iconBtn('folder', T('Mở folder chứa file'), () => nah.openOut(path(), v.s.file, true));
-  top.append(v.name, v.info, v.pos, el('span', 'grow'), v.raw, v.code, v.out, v.dir);
+  top.append(v.name, v.info, v.pos, el('span', 'grow'), v.raw, v.code, v.out, v.copy, v.dir);
   top.append(big ? iconBtn('x', T('Đóng (Esc)'), closeBig) : iconBtn('expand', T('Phóng to cả cửa sổ'), () => openBig(v.s.p, v.s.file, v.s.line)));
+  // chữ thì bôi đen rồi Ctrl+C như thường; không bôi gì thì Ctrl+C chép cả ảnh, cả file chữ
+  v.stage.tabIndex = -1; box.addEventListener('keydown', e => { if (e.ctrlKey && !e.shiftKey && !e.altKey && e.code === 'KeyC' && v.s && !v.s.r.error && getSelection().isCollapsed && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopPropagation(); copyOut(v.s.p, v.s.file, v.way, v.copy); } });
+  v.stage.oncontextmenu = v.copy.oncontextmenu = e => { if (v.s && !v.s.r.error) copyMenu(e, v.s.p, v.s.file, v.s.r); };
   box.classList.add('viewer'); box.append(top, v.stage); return v;
 }
 function showIn(v, s) {
   const { r, p } = v.s = s; v.box.classList.remove('full');
   v.name.textContent = where(p, r.file || s.file).rel; v.name.title = r.file || s.file; v.info.textContent = r.size ? size(r.size) : '';
-  v.raw.hidden = !r.text || !['page', 'doc'].includes(r.kind); v.code.hidden = !!r.error || !(r.text != null || r.kind === 'image'); v.out.hidden = !r.open; v.dir.hidden = !!r.error;
+  v.raw.hidden = !r.text || !['page', 'doc'].includes(r.kind); v.code.hidden = !!r.error || !(r.text != null || r.kind === 'image'); v.out.hidden = !r.open; v.dir.hidden = v.copy.hidden = !!r.error;
+  v.way = waysOf(r.file || s.file, r)[0]; v.copy.title = `${COPY[v.way]} (Ctrl+C)`; v.copy.setAttribute('aria-label', COPY[v.way]);
   fillView(v);
 }
 function fillView(v) {

@@ -37,6 +37,8 @@ jobs:
       # phiên Gemini: agy thật tải từ Google. Chỉ ở nhánh thử, để Google trục trặc thì không chặn việc phát hành
       - run: node cai-dat/thu-agy.js
         if: github.ref != 'refs/heads/main'
+      # nút chép file ở phần xem file
+      - run: node cai-dat/thu-chep.js
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: anh, path: 'dist/anh/**' }

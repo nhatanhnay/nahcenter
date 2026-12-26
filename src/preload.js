@@ -13,7 +13,7 @@ contextBridge.exposeInMainWorld('nah', {
   chatSessions: call('chat:sessions'), chatHistory: call('chat:history'), chatPics: call('chat:pics'), chatSearch: call('chat:search'), onChatFound: on('chat:found'), chatRename: call('chat:rename'),
   // ChatGPT và Gemini: ai là 'gpt' hay 'gem'
   ai: Object.fromEntries(['status', 'login', 'code', 'cancel', 'logout'].map(k => [k, (ai, ...a) => call(`${ai}:${k}`)(...a)])), aiGet: call('ai:get'), aiSize: call('ai:size'), onAiGot: on('ai:got'), onAiSigned: on('ai:signed'),
-  chatFiles: call('chat:files'), chatAttach: call('chat:attach'), chatPickFiles: call('chat:pickfiles'), openFile: call('open-file'), view: call('view'), exist: call('exist'), openOut: tell('open-out'),
+  chatFiles: call('chat:files'), chatAttach: call('chat:attach'), chatPickFiles: call('chat:pickfiles'), openFile: call('open-file'), view: call('view'), exist: call('exist'), openOut: tell('open-out'), copyOut: call('copy-out'), copyPng: call('copy-png'),
   guideList: call('guide:list'), guideRead: call('guide:read'), guideWrite: call('guide:write'), guideStat: call('guide:stat'),
   onChatMsg: on('chat:msg'), onChatAsk: on('chat:ask'), onChatAskGone: on('chat:askgone'), onChatEnd: on('chat:end'), onChatTitle: on('chat:title'), onChatCtx: on('chat:ctx'), onChatHanded: on('chat:handed'),
   onData: on('pty:data'), onExit: on('pty:exit'), onAdd: on('add'), onUsage: on('usage'), onUpdate: on('update'), onLibs: on('libs'), updateCheck: call('update:check'), updateApply: call('update:apply'),
