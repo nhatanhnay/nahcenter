@@ -177,7 +177,7 @@ New sessions start in Auto mode, as in Claude Code, where another model reviews 
 | Ctrl+Shift+B | Collapse the left column |
 | Shift+Tab | Change permission mode |
 | Enter / Shift+Enter | Send / new line |
-| Ctrl+wheel | Text size |
+| Ctrl+wheel | Text size, or zoom when the pointer is on a picture |
 
 Rings in the left column: solid yellow needs you, spinning blue is running, green has finished and is unread, grey has nothing new.
 
