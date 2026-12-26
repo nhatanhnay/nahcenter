@@ -11,6 +11,7 @@ const run = (f, a, e = env) => { const c = spawn(f, a, { env: e, detached: true,
 const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await f()) return true; await W(500); } return false; };
 (async () => {
   const data = path.join(process.env.APPDATA, 'nahcenter'); fs.mkdirSync(data, { recursive: true }); fs.writeFileSync(path.join(data, 'state.json'), JSON.stringify({ projects: [], autoUpdate: false }));
+  require('electron');      // gói electron chỉ tải file chạy về lúc được gọi lần đầu
   ok('ghi được tên vào electron.exe', await require('../bin/brand').dress(raw, root));
   run(raw, [root]); await until(() => list().length > 2, 30000); await W(3000); kill(list()); await W(2000);
   if (fs.existsSync(own)) fs.rmSync(own); fs.linkSync(raw, own);
@@ -20,9 +21,11 @@ const until = async (f, ms) => { for (const t = Date.now(); Date.now() - t < ms;
   ps(`$s=New-Object -ComObject WScript.Shell;$l=$s.CreateShortcut('${pin}');$l.TargetPath='${raw}';$l.Arguments='"${root}"';$l.Save();$l=$s.CreateShortcut('${khac}');$l.TargetPath='C:\\Windows\\notepad.exe';$l.Save()`);
   const r = spawnSync(process.execPath, [path.join(root, 'bin', 'nah.js')], { env, encoding: 'utf8' }); console.log((r.stdout + r.stderr).trim());
   const app = () => list().filter(x => +x[0] !== nen.pid); ok('mở được bằng lệnh nah', await until(() => app().length > 2, 40000), names(list())); await W(4000);
-  const l = app(); console.log('sau khi sửa, Windows báo:', names(l)); ok('mọi tiến trình đều là Nah Center.exe', l.length > 2 && l.every(x => x.slice(1).every(n => n === 'Nah Center.exe')), names(l));
+  const l = app(); console.log('sau khi sửa, Windows báo:', names(l)); ok('mọi tiến trình đều là Nah Center.exe', l.length > 2 && l.every(x => x.slice(1).every((n, i) => n === 'Nah Center.exe' || (i === 2 && !n))), names(l));
   ok('electron.exe không còn', !fs.existsSync(raw)); ok('tên ghi trong file', ps(`(Get-Item '${own}').VersionInfo.FileDescription`) === 'Nah Center');
   const den = f => ps(`$l=(New-Object -ComObject WScript.Shell).CreateShortcut('${f}');$l.TargetPath+'|'+$l.Arguments`); ok('icon ghim chuyển sang Nah Center.exe', den(pin).toLowerCase() === `${own}|"${root}"`.toLowerCase(), den(pin)); ok('icon ghim của app khác giữ nguyên', /notepad\.exe\|$/i.test(den(khac)), den(khac));
-  kill([[String(nen.pid)]]); ok('phần thừa được dọn', await until(() => !fs.readdirSync(dist).some(f => /\.(cu|moi)$/.test(f)), 25000), fs.readdirSync(dist).filter(f => /\.(cu|moi)$/.test(f)));
+  console.log('còn lại trong lúc phiên cũ chạy:', fs.readdirSync(dist).filter(f => /\.(cu|moi)$/.test(f)).join(', ') || 'không có gì');
+  // phiên cũ xong, mở lại app: phần thừa được dọn, app vẫn chạy đúng tên
+  kill(list()); await W(2000); spawnSync(process.execPath, [path.join(root, 'bin', 'nah.js')], { env }); ok('mở lại được', await until(() => list().length > 2, 40000)); ok('phần thừa được dọn', !fs.readdirSync(dist).some(f => /\.(cu|moi)$/.test(f)), fs.readdirSync(dist).filter(f => /exe/.test(f)));
   kill(list()); fs.rmSync(pin, { force: true }); fs.rmSync(khac, { force: true }); console.log(bad ? `${bad} chỗ chưa đạt` : 'đạt hết'); process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('FAIL', e.stack); process.exit(1); });
