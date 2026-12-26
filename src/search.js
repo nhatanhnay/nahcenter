@@ -18,11 +18,14 @@ const own = s => { s = s.replace(/<(system-reminder|ide_[a-z_]+|local-command-ca
 function read(line, m) {
   let j; try { j = JSON.parse(line); } catch { return null; }
   if ((j.type !== 'user' && j.type !== 'assistant') || j.isSidechain || j.isMeta || j.isCompactSummary || !j.uuid) return null;
-  const c = j.message?.content, text = (typeof c === 'string' ? [c] : (Array.isArray(c) ? c : []).filter(b => b.type === 'text').map(b => b.text)).map(s => j.type === 'user' ? own(s) : s).filter(Boolean).join('\n').replace(/\*\*|`/g, '').normalize('NFC'); if (!text) return null;
-  const f = m.find(text); if (!f) return null;
+  const c = j.message?.content, text = (typeof c === 'string' ? [c] : (Array.isArray(c) ? c : []).filter(b => b.type === 'text').map(b => b.text)).map(s => j.type === 'user' ? own(s) : s).filter(Boolean).join('\n'); return hit(text, m, { uuid: j.uuid, me: j.type === 'user', time: Date.parse(j.timestamp) || 0 });
+}
+// một tin khớp thì cắt ra đoạn quanh chỗ khớp để hiện trong danh sách
+function hit(text, m, o) {
+  text = text.replace(/\*\*|`/g, '').normalize('NFC'); const f = text && m.find(text); if (!f) return null;
   const from = Math.max(0, f.at - 36), cut = from ? text.indexOf(' ', from) + 1 || from : 0, a = cut <= f.at ? cut : from, flat = s => s.replace(/\s+/g, ' ');
-  const before = flat(text.slice(a, f.at)), hit = flat(text.slice(f.at, f.at + f.len));
-  return { uuid: j.uuid, me: j.type === 'user', whole: f.whole, time: Date.parse(j.timestamp) || 0, text: (a ? '…' : '') + before + hit + flat(text.slice(f.at + f.len, f.at + f.len + 120)), at: before.length + (a ? 1 : 0), len: hit.length };
+  const before = flat(text.slice(a, f.at)), at = flat(text.slice(f.at, f.at + f.len));
+  return { ...o, whole: f.whole, text: (a ? '…' : '') + before + at + flat(text.slice(f.at + f.len, f.at + f.len + 120)), at: before.length + (a ? 1 : 0), len: at.length };
 }
 const best = l => l.sort((a, b) => b.whole - a.whole || b.time - a.time).slice(0, 3);      // mỗi phiên tối đa ba chỗ, đúng cả cụm trước
 
@@ -63,4 +66,4 @@ function inWsl(w, m, on, stop) {
     p.on('error', () => ok()); p.on('exit', () => setTimeout(() => { flush(); ok(); }, 30));
   });
 }
-module.exports = { matcher, read, run: (cwd, q, on, stop) => { const m = matcher(q), w = wsl.parse(cwd); return m.words.length ? w ? inWsl(w, m, on, stop) : local(cwd, m, on, stop) : null; } };
+module.exports = { matcher, read, hit, best, run: (cwd, q, on, stop) => { const m = matcher(q), w = wsl.parse(cwd); return m.words.length ? w ? inWsl(w, m, on, stop) : local(cwd, m, on, stop) : null; } };

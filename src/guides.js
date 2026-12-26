@@ -56,6 +56,7 @@ module.exports = function guides({ ipcMain, filesOf }) {
     if (!start.length && hasAgents) start.push(agents);
     if (!start.includes(main[0]) && !start.includes(main[1])) add('start', main[0], T('chưa có, bấm để tạo'), true);
     for (const f of start) add('start', f, f === main[2] ? T('chỉ mình bạn') : inside(P, root, f) ? '' : T('từ folder cha'));
+    if (hasAgents && !start.includes(agents)) add('start', agents, T('phiên ChatGPT đọc file này'));      // không có AGENTS.md thì phiên ChatGPT đọc CLAUDE.md, xem codex.js
     const user = W.claude ? P.join(W.claude, 'CLAUDE.md') : null, imp = new Map();
     for (const f of [...start, ...(user ? [user] : [])]) await imports(W, f, imp);
     for (const [f, by] of imp) if (!by.startsWith(W.claude || '\0')) add('start', f, T`gọi từ ${P.basename(by)}`);
@@ -67,6 +68,7 @@ module.exports = function guides({ ipcMain, filesOf }) {
     for (const [d, n] of [['skills', 'skill'], ['agents', 'agent'], ['commands', T('lệnh')]]) for (const f of await mdIn(W, P.join(root, '.claude', d))) if (d !== 'skills' || P.basename(f) === 'SKILL.md') add('need', f, n);
     // 3. dùng chung
     if (user) { const u = await has(user); add('user', user, u ? '' : T('chưa có, bấm để tạo'), !u); for (const [f, by] of imp) add('user', f, T`gọi từ ${P.basename(by)}`); }
+    const both = W.home && P.join(W.home, '.codex', 'AGENTS.md'); if (both && await has(both)) add('user', both, 'ChatGPT');
     if (W.claude) {
       for (const f of await mdIn(W, P.join(W.claude, 'rules'))) add('user', f);
       for (const f of await mdIn(W, P.join(W.claude, 'projects', root.replace(/[^a-zA-Z0-9]/g, '-'), 'memory'), 1)) add('user', f, T('Claude tự ghi nhớ cho project này'));
@@ -76,7 +78,7 @@ module.exports = function guides({ ipcMain, filesOf }) {
     // 4. .md khác
     for (const f of files.filter(f => /\.md$/i.test(f) && !f.startsWith('.claude/')).sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b)).slice(0, 60)) {
       const full = P.join(root, f), b = P.basename(f);
-      add('other', full, /^claude(\.local)?\.md$/i.test(b) && !/^CLAUDE(\.local)?\.md$/.test(b) ? T('cần đổi tên thành CLAUDE.md để được đọc') : f === 'AGENTS.md' ? T('bị bỏ qua vì đã có CLAUDE.md') : '');
+      add('other', full, /^claude(\.local)?\.md$/i.test(b) && !/^CLAUDE(\.local)?\.md$/.test(b) ? T('cần đổi tên thành CLAUDE.md để được đọc') : '');
     }
     allowed.set(cwd, new Set(all.filter(x => !inside(P, root, x.file)).map(x => x.file)));
     return all;

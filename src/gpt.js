@@ -13,7 +13,7 @@ function sawGpt(t, r) {
   if (r.warn && !t.warned) { t.warned = true; note(t, r.warn); }
 }
 // lời giải thích từng chế độ cho phiên ChatGPT: Codex canh bằng vùng an toàn chứ không hỏi từng lệnh
-const GPT_MODES = { default: T('Đọc thoải mái, hỏi bạn trước khi sửa file hoặc chạy lệnh có thay đổi'), acceptEdits: T('Sửa file và chạy lệnh trong project, hỏi khi cần ra ngoài hoặc dùng mạng'), auto: T('Như Tự sửa file, model khác xét duyệt các bước cần ra ngoài thay bạn') };
+const GPT_MODES = { default: T('Đọc thoải mái, hỏi trước khi sửa'), acceptEdits: T('Làm trong project, hỏi khi ra ngoài'), auto: T('Model khác xét duyệt khi cần ra ngoài') };
 const modeSay = (t, v, d) => isGpt(t) && GPT_MODES[v] || d;
 
 // ---------- chưa có Codex, hoặc chưa đăng nhập ----------

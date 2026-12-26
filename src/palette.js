@@ -28,7 +28,7 @@ function sections(t) {
       SWITCH.go,
     ]],
     [T('Tùy chỉnh'), [
-      { label: T('File hướng dẫn'), sub: g ? 'AGENTS.md' : 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
+      { label: T('File hướng dẫn'), sub: g ? 'AGENTS.md, CLAUDE.md' : 'CLAUDE.md, rules, skills', find: 'instructions claude.md memory', act: () => openDocs(p) },
       ...(g ? [] : [{ label: T('Kết nối MCP'), find: 'mcp server', act: () => mcpMenu(t) },
       { label: T('Kiểu trả lời'), value: t.style && t.style !== 'default' ? t.style : '', find: 'output style', act: () => styleMenu(t) },
       { label: T('Quyền và hook của project'), sub: '.claude/settings.local.json', find: 'permissions hooks settings', act: conf('.claude/settings.local.json') }]),

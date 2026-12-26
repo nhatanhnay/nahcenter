@@ -10,6 +10,7 @@ module.exports = function engines(opt) {
   calls['chat:start'] = o => (o.ai === 'gpt' || isGpt(o.resume) ? gpt : claude).calls['chat:start'](o);
   calls['chat:stop'] = id => { for (const e of all) e.stop(id); };
   calls['chat:sessions'] = async (cwd, every) => (await Promise.all(all.map(e => e.calls['chat:sessions'](cwd, every)))).flat().sort((a, b) => b.time - a.time);
+  calls['chat:search'] = async (...a) => (await Promise.all(all.map(e => e.calls['chat:search'](...a)))).every(Boolean);
   return {
     calls, chats: { get size() { return claude.chats.size + gpt.chats.size; }, values: () => [...claude.chats.values(), ...gpt.chats.values()] },
     loose: grace => all.forEach(e => e.loose(grace)), live: () => all.flatMap(e => e.live()), warm: () => claude.warm(), stopAll: () => all.forEach(e => e.stopAll()),

@@ -18,9 +18,14 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
 
   // ---------- nói chuyện với app-server: mỗi dòng một JSON ----------
   // Codex trên Windows cần chọn một kiểu vùng an toàn. Bạn chưa chọn gì thì dùng kiểu không đòi quyền quản trị, chỉ cho phiên trong app.
-  function ownSandbox() { try { return /^\s*\[windows\][^[]*^\s*sandbox\s*=/m.test(fs.readFileSync(path.join(process.env.CODEX_HOME || path.join(os.homedir(), '.codex'), 'config.toml'), 'utf8')); } catch { return false; } }
-  function open(exe, w, on, end) {
-    const args = [...(!w && process.platform === 'win32' && !ownSandbox() ? ['-c', 'windows.sandbox="unelevated"'] : []), 'app-server'];
+  // Project chỉ có CLAUDE.md mà không có AGENTS.md thì cho Codex đọc CLAUDE.md, để hai bên theo cùng một hướng dẫn.
+  // Những gì bạn đã tự đặt trong ~/.codex/config.toml thì giữ nguyên.
+  async function extra(w) {
+    const home = w ? (await wsl.probe(w.distro))?.home : os.homedir(), file = w ? home && wsl.toUnc(w.distro, home + '/.codex/config.toml') : path.join(process.env.CODEX_HOME || path.join(home, '.codex'), 'config.toml'), own = file ? await fs.promises.readFile(file, 'utf8').catch(() => '') : '';
+    return [...(!w && process.platform === 'win32' && !/^\s*\[windows\][^[]*^\s*sandbox\s*=/m.test(own) ? ['-c', 'windows.sandbox="unelevated"'] : []), ...(/^\s*project_doc_fallback_filenames\s*=/m.test(own) ? [] : ['-c', 'project_doc_fallback_filenames=["CLAUDE.md"]'])];
+  }
+  function open(exe, w, on, end, more = []) {
+    const args = [...more, 'app-server'];
     const p = w ? wsl.talk(w, exe, args) : spawn(exe, args, { env: env(), stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true }), wait = new Map(); let n = 0, buf = '', err = '', dead = false;
     const put = o => { if (!dead) p.stdin.write(JSON.stringify(o) + '\n'); };
     const r = { pid: w ? 0 : p.pid, err: () => err.trim(), put,
@@ -90,9 +95,9 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     if (w && !await wsl.probe(distro)) return { error: T`Không gọi được WSL (${distro}). Thử mở ${distro} trong terminal một lần rồi quay lại.` };
     if (!await isDir(cwd)) return { error: w ? T`Folder không còn ở đây: ${dir} (${distro})` : T`Folder không còn ở đây: ${cwd}` };
     const exe = await bin.find(distro, true); if (!exe) return { error: 'codex', need: 'codex', size: sizeOf(distro) };
-    const c = { ...blank(), id, cwd, wsl: w, ai: 'gpt', sid: forkAt ? null : resume || null, tid: '', turnId: '', model: model && model !== 'default' ? model : '', effort: effort || '', mode: MODE[mode] ? mode : 'default', box: [], open: new Map(), texts: new Map(), agents: new Map(), back: new Map(), why: new Map(), idx: 0, plans: 0, last: '' };
+    const conf = await extra(w), c = { ...blank(), id, cwd, wsl: w, ai: 'gpt', sid: forkAt ? null : resume || null, tid: '', turnId: '', model: model && model !== 'default' ? model : '', effort: effort || '', mode: MODE[mode] ? mode : 'default', box: [], open: new Map(), texts: new Map(), agents: new Map(), back: new Map(), why: new Map(), idx: 0, plans: 0, last: '' };
     chats.set(id, c);
-    c.rpc = open(exe, w, (method, p, rid) => rid !== undefined ? request(c, method, p, rid) : notice(c, method, p), error => { c.over?.(); if (chats.get(c.id) !== c) return; clearTimeout(c.off); chats.delete(c.id); if (!c.init) return; if (c.away) onIdle({ sid: c.sid, cwd: c.cwd, at: Date.now(), bad: true, text: error }); send('chat:end', c.id, error); });
+    c.rpc = open(exe, w, (method, p, rid) => rid !== undefined ? request(c, method, p, rid) : notice(c, method, p), error => { c.over?.(); if (chats.get(c.id) !== c) return; clearTimeout(c.off); chats.delete(c.id); if (!c.init) return; if (c.away) onIdle({ sid: c.sid, cwd: c.cwd, at: Date.now(), bad: true, text: error }); send('chat:end', c.id, error); }, conf);
     try {
       await c.rpc.ready; const who = await account(c.rpc); if (!who.on) { stop(id); return { error: 'login', need: 'login' }; }
       const list = await models(c.rpc).catch(() => []); const sandboxed = !w && process.platform === 'win32' ? await fence(c) : '';
@@ -272,7 +277,7 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
     if (method === 'item/fileChange/requestApproval') {
       const own = [...c.open].filter(([k]) => k.startsWith(p.itemId + ':')).map(([, o]) => o.input), first = own[0] || {};
       const name = own.length > 1 ? 'Patch' : first.edits ? 'Edit' : 'Write', input = own.length > 1 ? { changes: own } : first;
-      return raise(c, { ...base, toolUseID: p.itemId + ':0', name, input, reason: p.reason || '', always: [{ type: 'addRules', say: T('các file này'), rules: [] }] }, a => { reply({ decision: a.allow ? (a.always ? 'acceptForSession' : 'accept') : a.message ? 'decline' : 'cancel' }); if (!a.allow) told(a); });
+      return raise(c, { ...base, toolUseID: p.itemId + ':0', more: own.slice(1).map((_, i) => `${p.itemId}:${i + 1}`), name, input, reason: p.reason || '', always: [{ type: 'addRules', say: T('các file này'), rules: [] }] }, a => { reply({ decision: a.allow ? (a.always ? 'acceptForSession' : 'accept') : a.message ? 'decline' : 'cancel' }); if (!a.allow) told(a); });
     }
     if (method === 'item/permissions/requestApproval') {
       const f = p.permissions?.fileSystem, want = [p.permissions?.network?.enabled && T('Dùng mạng'), f?.write?.length && T`Ghi vào ${f.write.join(', ')}`, f?.read?.length && T`Đọc ${f.read.join(', ')}`].filter(Boolean).join('\n'), given = Object.fromEntries(Object.entries(p.permissions || {}).filter(([, v]) => v));
@@ -336,6 +341,19 @@ module.exports = function codex({ send, env, version, data, onUsage, onIdle = ()
       const p = page((await turns(rpc, idOf(sid))).flatMap(t => M.history(on.has(t.id) ? { ...t, status: 'inProgress' } : t)), full, before); if (!p) return { error: T('Không tìm thấy chỗ nối.'), messages: [] };
       return { cut: p.cut, messages: p.messages.map(m => ({ ...m, message: light(m.message) })) };
     } catch (e) { return { error: e.message, messages: [] }; }
+  });
+  // tìm trong nội dung: đọc lần lượt từng phiên của project, mới trước
+  let asking = 0;
+  handle('chat:search', async (cwd, q, key) => {
+    const me = ++asking, S = require('./search'), m = q && S.matcher(q), rpc = m?.words.length && await helper(cwd); if (!rpc) return me === asking;
+    try {
+      const list = await calls['chat:sessions'](cwd, true);
+      for (const s of list) {
+        if (me !== asking) return false; const got = [];
+        for (const t of await turns(rpc, idOf(s.sid)).catch(() => [])) for (const x of M.history(t)) { if (x.origin || !/^(user|assistant)$/.test(x.type) || x.message.model === '<synthetic>') continue; const c = x.message.content, text = typeof c === 'string' ? '' : c.filter(b => b.type === 'text').map(b => b.text).join('\n'), h = S.hit(text, m, { uuid: x.uuid, me: x.type === 'user', time: (t.startedAt || 0) * 1000 }); if (h) got.push(h); }
+        if (got.length && me === asking) send('chat:found', key, { sid: s.sid, n: got.length, hits: S.best(got) });
+      }
+    } catch {} return me === asking;
   });
   handle('chat:pics', async (sid, cwd, tool) => { try { for (const t of await turns(await helper(cwd), idOf(sid))) for (const it of t.items) if (it.id === tool) return M.steps(it, true)[0].done.content.filter(x => x.type === 'image').map(x => ({ type: x.source.media_type, data: x.source.data })); } catch {} return []; });
   handle('chat:rename', async (sid, title, cwd) => { const id = idOf(sid), c = [...chats.values()].find(c => c.tid === id); try { await (c?.rpc || await helper(cwd)).call('thread/name/set', { threadId: id, name: title }); if (c) c.title = title; } catch {} });

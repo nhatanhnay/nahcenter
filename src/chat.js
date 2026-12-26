@@ -491,8 +491,8 @@ async function historyMenu(p, anchor) {
     // trong nội dung: mỗi phiên một dòng tên, dưới là những chỗ khớp; bấm vào là tới đúng tin đó
     const deep = [...found.values()].map(f => ({ ...f, s: list.find(s => s.sid === f.sid) })).filter(f => f.s).sort((a, b) => b.s.time - a.s.time), inside = [];
     for (const { s, hits, n } of deep.slice(0, 60)) {
-      const h = el('div', 'hs'); h.append(el('span', '', s.title), el('span', 'dim', ago(s.time))); inside.push(h);
-      for (const x of hits) { const b = row('mi hit', x.text, () => go(s, () => jumpTo(s.sid, x.uuid, q.value))), t = el('span'); t.append(x.text.slice(0, x.at), el('mark', '', x.text.slice(x.at, x.at + x.len)), x.text.slice(x.at + x.len)); b.append(el('span', 'dim who', x.me ? T('Bạn') : who(s)), t); inside.push(b); }
+      const h = el('div', 'hs'); h.append(...(s.ai ? [gptTag()] : []), el('span', '', s.title), el('span', 'dim', ago(s.time))); inside.push(h);
+      for (const x of hits) { const b = row('mi hit', x.text, () => go(s, () => jumpTo(s.sid, x.uuid, q.value))), t = el('span'); t.append(x.text.slice(0, x.at), el('mark', '', x.text.slice(x.at, x.at + x.len)), x.text.slice(x.at + x.len)); b.append(el('span', 'dim who', x.me ? T('Bạn') : s.ai ? 'GPT' : 'Claude'), t); inside.push(b); }
       if (n > hits.length) inside.push(el('div', 'hs more dim', T`và ${n - hits.length} chỗ nữa trong phiên này`));
     }
     const say = words.length && (loading || digging) ? T('Đang tìm…') : !hit.length && !deep.length ? T('Không tìm thấy.') : hit.length > 100 ? T`Còn ${hit.length - 100} phiên nữa, gõ thêm để lọc bớt.` : '', y = box.scrollTop, k = keep && at?.dataset?.k;
@@ -852,18 +852,20 @@ function settle(t) {
 
 // ---------- xin quyền, câu hỏi, kế hoạch ----------
 nah.onChatAsk(inTurn((id, a) => { const t = terms.get(id); if (!t) return nah.chatAnswer(id, a.rid, { allow: false }); sawAsk(t, a); }));
+// những bước đang chờ câu trả lời này; Codex có thể xin một lần cho nhiều file
+const askedSteps = (t, a) => [a?.toolUseID, ...(a?.more || [])].map(id => t.tools.get(id)).filter(Boolean);
 function sawAsk(t, a) {
   if (t.asks.some(x => x.rid === a.rid)) return; t.asks.push(a);
-  const x = t.tools.get(a.toolUseID); if (x) { x.asking = true; drawTool(t, x); }      // nội dung đã có trong khung hỏi
+  for (const x of askedSteps(t, a)) { x.asking = true; drawTool(t, x); }      // nội dung đã có trong khung hỏi
   drawAsk(t); t.line = askTitle(t, a); setStatus(t, 'need');
 }
-nah.onChatAskGone(inTurn((id, rid) => { const t = terms.get(id); if (!t) return; const a = t.asks.find(a => a.rid === rid), x = a && t.tools.get(a.toolUseID); if (x) { x.asking = false; drawTool(t, x); }
+nah.onChatAskGone(inTurn((id, rid) => { const t = terms.get(id); if (!t) return; const a = t.asks.find(a => a.rid === rid); for (const x of askedSteps(t, a)) { x.asking = false; drawTool(t, x); }
   t.asks = t.asks.filter(a => a.rid !== rid); drawAsk(t); after(t); }));
 function after(t) { if (t.asks.length) { t.line = askTitle(t, t.asks[0]); paint(); } else if (t.working) setStatus(t, 'run'); else settle(t); }
 function answer(t, a, r) {
   if (!t.asks.includes(a)) return;
   t.asks = t.asks.filter(x => x !== a);
-  const x = t.tools.get(a.toolUseID); if (x) { x.asking = false; if (!r.allow) x.denied = true; if (r.answers) x.answers = r.answers; drawTool(t, x); }
+  for (const x of askedSteps(t, a)) { x.asking = false; if (!r.allow) x.denied = true; if (r.answers) x.answers = r.answers; drawTool(t, x); }
   if (!r.allow && !r.message) t.stopping = true;
   nah.chatAnswer(t.id, a.rid, r); drawAsk(t); after(t); focusActive();
 }

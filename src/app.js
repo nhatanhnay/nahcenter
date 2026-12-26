@@ -423,7 +423,7 @@ function fillPane(s, p, i) {
   if (!p.missing) head.append(iconBtn('plus', T('Mở phiên hoặc terminal mới'), b => openMenu(b, [
     // bấm model là mở phiên luôn; model mặc định của bạn tô xanh và nhận Enter
     { title: 'Claude' }, { chips: MODELS.map(([n, m]) => { const own = pretty(modelRow()?.resolvedModel).startsWith(n + ' '); return [n, () => newChat(p, own ? {} : { model: m }), own]; }) },
-    { title: 'ChatGPT' }, { chips: gptModels.length ? gptModels.filter(m => m.value !== 'default').slice(0, 6).map(m => { const own = m.value === gptModels[0].resolvedModel; return [m.displayName, () => newChat(p, { ai: 'gpt', ...(own ? {} : { model: m.value }) }), own]; }) : [[T('Mở phiên ChatGPT'), () => newChat(p, { ai: 'gpt' })]] }, null, { title: 'Terminal' },
+    { title: 'ChatGPT' }, { chips: gptModels.length ? gptModels.filter(m => m.value !== 'default').slice(0, 4).map(m => { const own = m.value === gptModels[0].resolvedModel; return [m.displayName.replace(/^GPT-/, ''), () => newChat(p, { ai: 'gpt', ...(own ? {} : { model: m.value }) }), own]; }) : [[T('Mở phiên ChatGPT'), () => newChat(p, { ai: 'gpt' })]] }, null, { title: 'Terminal' },
     ...(p.wsl ? [[p.wsl, () => newTerm(p)]] : shells.map(s => [s.name, () => { shellId = s.id; save(); newTerm(p, { sid: s.id }); }])),
     ...(p.wsl ? [{ cmd: 'claude', name: 'Claude Code' }] : tools).map(t => [T`${t.name} trong terminal`, () => newTerm(p, { cmd: t.cmd, name: t.name })]),
   ])));
