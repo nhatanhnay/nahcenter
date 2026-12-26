@@ -388,7 +388,7 @@ function footer(t) {
   t.bSend.replaceChildren(svg(stop ? CI.stop : CI.up)); t.bSend.disabled = !stop && !hasDraft(t);
   t.bSend.title = stop ? T('Dừng (Esc)') : t.working ? T('Xếp hàng') : T('Gửi (Enter)'); t.bSend.setAttribute('aria-label', t.bSend.title);
   t.bSend.classList.toggle('stop', stop); t.box.classList.toggle('working', t.working);
-  const hint = hintsOn && !t.working && !t.asks.length && !hasDraft(t) && !t.ta.value && t.hint || ''; t.ghost.hidden = !hint; t.ghost.firstChild.textContent = t.ghost.title = hint;
+  const hint = hintsOn && !t.working && !t.asks.length && !t.ta.value && t.hint || ''; t.ghost.hidden = !hint; t.ghost.firstChild.textContent = t.ghost.title = hint;
   t.ta.placeholder = hint ? '' : t.working ? T('Xếp thêm tin nhắn…') : T('Nhắn cho Claude    @ nhắc file, / mở lệnh');
   const pct = t.window && t.used0 ? Math.round(100 * t.used0 / t.window) : 0;
   t.ctx.style.setProperty('--p', Math.min(pct, 100)); t.ctx.classList.toggle('high', pct >= 80); t.ctx.title = t.window && t.used0 ? T`Ngữ cảnh đã dùng ${Math.min(pct, 100)}%` : T('Ngữ cảnh còn trống'); t.ctx.setAttribute('aria-label', t.ctx.title);
