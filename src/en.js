@@ -769,5 +769,16 @@ const EN = {
   'Giải phóng RAM của {}, giữ nguyên các tab': 'Free up RAM used by {}, keep the tabs',
   'Đã giải phóng RAM. Bấm vào project để mở lại.': 'RAM freed. Click the project to open it again.',
   '\nĐã giải phóng RAM, bấm để mở lại': '\nRAM freed, click to open again',
+  'Windows không nhận file này': 'Windows would not accept this file',
+  'File lớn quá, chép cả file thì được.': 'This file is too large. Copy the file itself instead.',
+  'File này không phải dạng chữ.': 'This file is not text.',
+  'Chép ảnh': 'Copy image',
+  'Chép nội dung': 'Copy contents',
+  'Chép file': 'Copy file',
+  'Đã chép ảnh.': 'Image copied.',
+  'Đã chép nội dung.': 'Contents copied.',
+  'Đã chép file, dán vào folder hay khung chat đều được.': 'File copied. Paste it into a folder or a chat.',
+  'Đã chép đường dẫn.': 'Path copied.',
+  'Chưa chép được: {}': 'Could not copy: {}',
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = EN;

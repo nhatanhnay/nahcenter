@@ -201,6 +201,7 @@ Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RA
 - CPU là phần của phiên trong toàn bộ CPU của máy, như Task Manager.
 - Card: chỉ hiện khi phiên có lệnh đang dùng card, và lệnh đó có chữ "card" ở dòng của nó. VRAM là của cả card, gồm cả phần Windows đang dùng, vì driver không cho biết riêng từng tiến trình trong WSL. Mới có cho phiên chạy trong WSL. Card của cả máy thì xem ở biểu đồ góc trái dưới.
 - File Claude gửi, tạo hoặc sửa nằm trong tab Output, mới nhất ở trên. Bấm vào thì mở thành tab riêng.
+- Nút chép ở góc phần xem file (hoặc `Ctrl+C`): ảnh thì chép ảnh, file chữ thì chép nội dung, PDF và video thì chép chính file đó. Bấm phải vào file để chọn cách chép khác.
 - Số đo cập nhật mỗi 2 giây khi bảng mở. Trong WSL là bộ nhớ thật tiến trình chiếm (PSS); trên Windows là working set.
 
 ## File hướng dẫn

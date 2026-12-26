@@ -9,12 +9,11 @@ const MODES = [
 ];
 const EFFORT = [['low', T('Thấp')], ['medium', T('Vừa')], ['high', T('Cao')], ['xhigh', T('Rất cao')], ['max', T('Tối đa')]];
 // chép xong thì icon đổi thành dấu tích xanh một lúc
-function copyFrom(b, text) {
-  navigator.clipboard.writeText(text).then(() => {
-    const ok = svg('check'); b.replaceChildren(ok); lively(ok); b.classList.add('ok'); clearTimeout(b.back);
-    b.back = setTimeout(() => { b.classList.remove('ok'); b.replaceChildren(svg('copy')); }, 1500);
-  }, () => toast(T('Chưa chép được, thử lại nhé.')));
+function ticked(b) {
+  const ok = svg('check'); b.replaceChildren(ok); lively(ok); b.classList.add('ok'); clearTimeout(b.back);
+  b.back = setTimeout(() => { b.classList.remove('ok'); b.replaceChildren(svg('copy')); }, 1500);
 }
+function copyFrom(b, text) { navigator.clipboard.writeText(text).then(() => ticked(b), () => toast(T('Chưa chép được, thử lại nhé.'))); }
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const btn = (cls, text, fn, title) => { const b = el('button', cls, text); if (title) { b.title = title; b.setAttribute('aria-label', title); } b.onclick = fn; return b; };
 
