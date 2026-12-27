@@ -33,14 +33,23 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
   const calls = {}, handle = (name, fn) => { calls[name] = fn; };
 
   const { busy, begun, track, settle, loose, live, old, adopt } = keeper({ chats, stop, onIdle });
-  async function refreshUsage(c, force) {
-    if (!force && Date.now() - (c.usageAt || 0) < 20000) return;
-    c.usageAt = Date.now();
+  const placeOf = c => c.wsl?.distro || '';
+  async function refreshUsage(c, gap = 20000) {
+    clearTimeout(c.usageLate); const left = gap - (Date.now() - (c.usageAt || 0)); if (left > 0) { c.usageLate = setTimeout(refreshUsage, left, c, 0); return; }      // vừa hỏi xong: để lát nữa, không bỏ luôn
+    if (c.closed || !chats.has(c.id)) return; c.usageAt = Date.now();
     try {
       const r = await c.q.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true });
-      if (r.rate_limits) onUsage(r.rate_limits, `${c.wsl?.distro || ''}|`);
+      if (r.rate_limits) onUsage(r.rate_limits, `${placeOf(c)}|`);
     } catch {}                                 // API thử nghiệm: thiếu thì giữ số cũ
   }
+  // Câu trả lời nào của Anthropic cũng kèm mức đã dùng, kể cả của agent phụ. Claude Code chuyển lại ngay khi số đổi, nên thanh usage chạy theo lúc đang làm mà không phải hỏi thêm.
+  // Bản Claude Code cũ không kèm số thì hỏi riêng, thưa hơn.
+  function usageNow(c, w) {
+    const one = x => typeof x?.utilization === 'number' ? { utilization: Math.round(x.utilization * 1000) / 10, resets_at: x.resetsAt ? new Date(x.resetsAt * 1000).toISOString() : null } : undefined, five = one(w?.five_hour), week = one(w?.seven_day);
+    if (five || week) onUsage({ five_hour: five, seven_day: week }, `${placeOf(c)}|`, true); else refreshUsage(c, 60000);
+  }
+  // cửa sổ vừa được mở lại: có khi vừa dùng Claude ở web hay máy khác, hỏi một phiên đang mở ở nơi đó
+  handle('chat:usage', async place => { const all = [...chats.values()].filter(c => c.init && !c.closed && placeOf(c) === place); if (all.length && all.every(c => Date.now() - (c.usageAt || 0) > 60000)) await refreshUsage(all[0], 0); });
   // 'summary' tính từ lượt trả lời gần nhất, không gọi thêm API
   async function refreshContext(c) {
     try { const r = await c.q.getContextUsage({ detail: 'summary' }); if (r?.maxTokens) send('chat:ctx', c.id, c.ctx = { used: r.totalTokens, max: r.maxTokens }); } catch {}
@@ -121,6 +130,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
           if (m.session_id && m.type !== 'conversation_reset') c.sid = m.session_id;
           const s = slim(m);
           if (s) { track(c, s); send('chat:msg', c.id, s); settle(c); }
+          if (m.type === 'rate_limit_event') usageNow(c, m.rate_limit_info?.unifiedWindows);
           if (m.type === 'assistant' && !c.title && !m.parent_tool_use_id) setTimeout(refreshTitle, 1500, c);
           if (m.type === 'result') { refreshTitle(c); refreshUsage(c); refreshContext(c); }
         }
@@ -133,7 +143,7 @@ module.exports = function engine({ send, env, version, onUsage, onIdle = () => {
       c.pid = Number(init.pid) || 0;
       // luôn đặt rõ, vì Claude Code tự có chế độ mặc định riêng; không được (gói hay model chưa hỗ trợ) thì về hỏi trước
       const ask = await setMode(c, mode || 'default'), real = ask.mode || (await setMode(c, 'default')).mode || 'default';
-      refreshUsage(c, true);
+      refreshUsage(c, 0);
       if (flags) await c.q.applyFlagSettings(flags).catch(() => {});
       if (resume) refreshContext(c);
       const st = await c.q.getSettings?.().catch(() => null), ac = init.account || {};

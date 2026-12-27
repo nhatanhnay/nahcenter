@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('nah', {
   openUrl: tell('open-url'), reveal: tell('reveal'), code: tell('code'),
   spawn: call('pty:spawn'), write: tell('pty:write'), resize: tell('pty:resize'), kill: tell('pty:kill'),
   chatStart: call('chat:start'), chatSend: call('chat:send'), chatAnswer: call('chat:answer'), chatInterrupt: call('chat:interrupt'),
-  chatModel: call('chat:model'), chatMode: call('chat:mode'), chatEffort: call('chat:effort'), chatStop: tell('chat:stop'), chatRemote: call('chat:remote'), chatFlags: call('chat:flags'), ramAll: call('ram:all'), pulse: tell('pulse'), onPulse: on('pulse'), acctStatus: call('acct:status'), acctCmd: call('acct:cmd'), chatState: call('chat:state'), chatRewind: call('chat:rewind'), chatStyle: call('chat:style'),
+  chatModel: call('chat:model'), chatMode: call('chat:mode'), chatEffort: call('chat:effort'), chatStop: tell('chat:stop'), chatRemote: call('chat:remote'), chatFlags: call('chat:flags'), ramAll: call('ram:all'), pulse: tell('pulse'), onPulse: on('pulse'), acctStatus: call('acct:status'), acctCmd: call('acct:cmd'), chatState: call('chat:state'), chatRewind: call('chat:rewind'), chatStyle: call('chat:style'), chatUsage: call('chat:usage'),
   chatMcp: call('chat:mcp'), chatMcpSet: call('chat:mcpset'), saveText: call('save-text'), chatStopTask: call('chat:stoptask'), chatRam: call('chat:ram'),
   chatSessions: call('chat:sessions'), chatHistory: call('chat:history'), chatPics: call('chat:pics'), chatSearch: call('chat:search'), onChatFound: on('chat:found'), chatRename: call('chat:rename'),
   // ChatGPT và Gemini: ai là 'gpt' hay 'gem'

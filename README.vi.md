@@ -304,7 +304,7 @@ Khi bật, nội dung phiên được lưu trên máy chủ Anthropic để đ�
 
 ## Usage
 
-Góc trái dưới hiện phần đã dùng trong hạn mức 5 giờ và hạn mức tuần, cập nhật sau mỗi lượt trả lời.
+Góc trái dưới hiện phần đã dùng trong hạn mức 5 giờ và hạn mức tuần. Số chạy theo ngay trong lúc Claude làm, kể cả phần các agent phụ dùng.
 
 ## Thông báo của Windows
 

@@ -329,10 +329,15 @@ function keepUsage(key, u) {
   const m = { ...readUsages(), [key]: u }; try { fs.writeFileSync(usagesFile(), JSON.stringify(m)); } catch {}
   send('usage', key, u);
 }
-function onUsage(r, key) {
+// now: số đi kèm câu trả lời vừa xong. Còn số hỏi riêng thì có khi cũ: lúc máy chủ bận, Claude Code đưa lại số lần trước của riêng phiên đó.
+// Trong cùng một cửa sổ mức dùng chỉ tăng, nên số hỏi riêng mà thấp hơn số vừa nhận thì bỏ.
+function onUsage(r, key, now) {
   if (/^(gpt|gem3?):/.test(key)) { const was = readUsages()[key] || {}; return keepUsage(key, { five: r.five || was.five, week: r.week || was.week }); }      // ChatGPT, Gemini: codex.js và agy.js đã đổi sẵn
-  const one = u => u && typeof u.utilization === 'number' ? { pct: u.utilization, reset: u.resets_at ? Date.parse(u.resets_at) / 1000 : 0, at: Date.now() } : undefined;
-  const old = readUsages()[key] || {}, next = { five: one(r.five_hour) || old.five, week: one(r.seven_day) || old.week };
+  const one = (u, was) => {
+    if (typeof u?.utilization !== 'number') return was; const n = { pct: u.utilization, reset: u.resets_at ? Date.parse(u.resets_at) / 1000 : 0, at: Date.now() };
+    return !now && was && n.pct < was.pct && Math.abs(n.reset - was.reset) < 120 && n.at - was.at < 30 * 60e3 ? was : n;
+  };
+  const old = readUsages()[key] || {}, next = { five: one(r.five_hour, old.five), week: one(r.seven_day, old.week) };
   if (key === '|') try { fs.writeFileSync(usageFile(), JSON.stringify(next)); } catch {}
   keepUsage(key, next);
 }

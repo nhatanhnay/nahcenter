@@ -538,6 +538,8 @@ function paintUsage() {
   box.replaceChildren(...rows);
 }
 nah.onUsage((key, u) => { usages[key] = u; paintUsage(); });
+// vừa quay lại cửa sổ mà số đã để hơn hai phút: hỏi lại một lần qua một phiên đang mở, vì có khi vừa dùng Claude ở web hay máy khác
+function askUsage() { const p = activeProject(), u = p && usages[acctKey(p)]; if (p && Date.now() - Math.max(u?.five?.at || 0, u?.week?.at || 0) > 120000 && live().some(t => !kin(t) && placeOf(byId(t.pid)) === placeOf(p))) nah.chatUsage(placeOf(p)); }
 setInterval(paintUsage, 30000);
 
 // ================= khởi động =================
@@ -572,7 +574,7 @@ async function branches() {
   let changed = false; list.forEach((p, i) => { if (p.branch !== b[i]) { p.branch = b[i]; changed = true; } });
   if (changed) render();
 }
-addEventListener('focus', () => { seen(); branches(); curTerm(activeProject())?.sync?.(); });
+addEventListener('focus', () => { seen(); branches(); askUsage(); curTerm(activeProject())?.sync?.(); });
 nah.onAdd(addProjects);
 
 (async () => {
