@@ -108,6 +108,20 @@ const handTab = (t, sid) => t && sid ? byId(t.pid)?.terms.find(q => q.sid === si
 const handOpen = (t, sid) => btn('go', T('Mở phiên'), e => { e.stopPropagation(); resume(byId(t.pid), { sid, title: '' }); }, T`Mở tab của phiên ${AI[aiOf(sid)]?.name || ''} này`);
 // tab bên kia đổi trạng thái thì bước giao việc bên Claude đổi theo
 function tellBoss(t) { if (kin(t) && t.boss) { const b = terms.get(t.boss.id), x = b?.tools.get(t.boss.tool); if (x && !x.result) drawTool(b, x); } }
+// Việc đã giao, mỗi phiên bên kia một mục (lần giao gần nhất), để sơ đồ agent và nút Agent tính như một agent của Claude.
+// Biết việc xong nhờ: kết quả của chính bước giao, tin báo kết quả gửi về sau, bước hỏi thăm, hoặc tiến trình nền báo (t.hands).
+const HAND_END = { done: 'ok', failed: 'bad', stopped: 'stop', closed: 'stop' };
+function handEnd(t, r) { const x = [...t.tools.values()].findLast(x => isSend(x.name) && (x.to || x.input?.session || handSaid(x.result?.text).sid) === r.sid); if (x) x.end = r.state; mapChanged(t); }
+function helpers(t) {
+  if (kin(t)) return []; const by = new Map(), p = byId(t.pid);
+  for (const x of t.tools.values()) {
+    if (!HAND.test(x.name) || x.denied) continue; const h = t.hands?.get(x.id), g = x.result ? handSaid(x.result.text, p) : null, sid = h?.sid || x.input?.session || g?.sid; if (!sid) continue;
+    if (!isSend(x.name)) { const o = by.get(sid); if (o && HAND_END[g?.state]) o.state = HAND_END[g.state]; continue; }
+    if (!h && !g) continue; const state = HAND_END[x.end || h?.state || g?.state] || ((h && !x.old) || t.waits > 0 ? 'run' : 'stop'); by.delete(sid);
+    const q = handTab(t, sid), k = aiOf(sid); by.set(sid, { id: 'giao:' + sid, sid, ai: k, q, state, start: h?.at || 0, ms: h?.ms || 0, name: q ? label(q) : x.input?.title || AI[k]?.name, model: q ? modelName(q.model, q) : '', act: q?.status === 'need' ? T('đang chờ bạn ở tab đó') : q?.working ? q.activity || q.line || '' : '' });
+  }
+  return [...by.values()];
+}
 // Claude vừa mở hoặc nhắn một phiên: hiện tab của nó cạnh tab Claude, không chuyển sang đó
 nah.onChatHanded(h => {
   const from = terms.get(h.from), p = from ? byId(from.pid) : projects.find(p => norm(p.path) === norm(h.cwd)); if (!p) return;
@@ -116,6 +130,6 @@ nah.onChatHanded(h => {
     const cur = curTerm(p); t = newChat(p, { ai: h.ai, sid: h.fresh ? null : h.sid, title: h.title, mode: h.mode, custom: h.ai === 'gem' && h.fresh ? h.title : '' }, true);      // agy tự đặt tên phiên, không nhận tên từ ngoài, nên tên Claude đặt do tab giữ
     if (from) { p.terms.pop(); let i = p.terms.indexOf(from) + 1; while (p.terms[i]?.boss?.id === from.id) i++; p.terms.splice(i, 0, t); } if (cur) p.cur = p.terms.indexOf(cur);
   }
-  if (from) { t.boss = { id: from.id, tool: h.tool }; const x = from.tools.get(h.tool); if (x) { x.to = h.sid; drawTool(from, x); } }
+  if (from) { t.boss = { id: from.id, tool: h.tool }; const x = from.tools.get(h.tool); if (x) { x.to = h.sid; drawTool(from, x); } (from.hands ||= new Map()).set(h.tool, { sid: h.sid, at: Date.now() }); mapChanged(from); }
   if (!t.live && !t.starting) { t.take = h.id; t.nap = false; if (t.opened) start_(t); else openChat(t); } save(); render();
 });

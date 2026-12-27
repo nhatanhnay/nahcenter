@@ -561,7 +561,7 @@ function joinLive(t, L) {
   for (const m of L.stream) onMessage(t, m);
   for (const u of L.queued) { const b = [...t.col.querySelectorAll('.me')].find(b => b.dataset.u === u); if (b) { b.classList.add('queued'); (t.queued ||= new Map()).set(u, b); } }
   if (L.limit) onMessage(t, L.limit); if (L.ctx) { t.window = L.ctx.max; t.used0 = L.ctx.used; }
-  t.waits = L.waits || 0; if (L.rc) t.rc = L.rc; if (L.rcm) onMessage(t, L.rcm);
+  t.waits = L.waits || 0; t.hands = new Map(L.hands || []); if (L.rc) t.rc = L.rc; if (L.rcm) onMessage(t, L.rcm);
   if (L.turn) { setWorking(t, true, t.activity || T('Đang nghĩ')); t.since0 = L.since; busyText(t); } else { t.working = false; settle(t); }
   for (const a of L.asks) sawAsk(t, a); mapChanged(t); scroll(t, true); requestAnimationFrame(() => scroll(t, true));
 }
@@ -674,7 +674,7 @@ function setWorking(t, on, act) {
   if (on) { busyText(t); if (t.status !== 'run' && !t.asks.length) setStatus(t, 'run'); }
   footer(t); reportUsed(); scroll(t); if (!on) outsChanged(t);
 }
-function act(t, text) { if (t.activity !== text) { t.activity = text; t.line = text; busyText(t); paint(); } }
+function act(t, text) { if (t.activity !== text) { t.activity = text; t.line = text; busyText(t); paint(); if (kin(t)) { tellBoss(t); mapChanged(t); } } }      // phiên bên kia đang làm việc Claude giao thì sơ đồ bên Claude hiện theo
 function busyText(t) { const s = Math.floor((Date.now() - (t.since0 || Date.now())) / 1000); t.busy.lastChild.textContent = `${t.activity || T('Đang nghĩ')}…${s > 2 ? ` ${s < 60 ? s + T(' giây') : Math.floor(s / 60) + T(' phút ') + (s % 60) + T(' giây')}` : ''}`; }
 setInterval(() => { for (const t of terms.values()) if (t.kind === 'chat' && t.working && t.host.isConnected) busyText(t); }, 1000);
 
@@ -717,6 +717,7 @@ function onMessage(t, m, old) {
 function onSystem(t, m) {
   if (/^(task_|background_tasks)/.test(m.subtype)) { trackTask(t, m); return void (t.working || settle(t)); }
   if (m.subtype === 'commands') { if (kin(t) && m.commands.length) kin(t).commands = m.commands; return; }
+  if (m.subtype === 'hand_over') { const h = t.hands?.get(m.tool); if (h) { h.state = m.state; h.ms = m.ms; } return mapChanged(t); }
   if (m.subtype === 'hand_waits') { t.waits = m.n; return void (t.working || settle(t)); }
   if (m.subtype === 'init') { if (t.sid !== m.session_id) { t.sid = m.session_id; t.fork = null; save(); } if (!t.working) setWorking(t, true, T('Đang nghĩ')); }
   else if (m.subtype === 'status') {
@@ -798,7 +799,7 @@ function onAssistant(t, m, old) {
 function relayOf(t, s, o) {
   const kind = o?.kind; s = s.trim();
   if (kind === 'claude') return [{ title: T('Claude giao việc'), body: s }];
-  if (kind !== 'human' && HAND_DONE.test(s)) { const g = handSaid(s.replace(HAND_DONE, ''), byId(t.pid)); return [{ title: `${HAND_DONE.exec(s)[1]} ${handWord(g)}`, body: g.md, sid: g.sid }]; }
+  if (kind !== 'human' && HAND_DONE.test(s)) { const g = handSaid(s.replace(HAND_DONE, ''), byId(t.pid)); return [{ title: `${HAND_DONE.exec(s)[1]} ${handWord(g)}`, body: g.md, sid: g.sid, state: g.state }]; }
   if (kind === 'human' || (!o && !/^((Another Claude|A peer) session sent a message|<(agent|teammate|cross-session)-message\b)/.test(s))) return null;
   if (kind === 'auto-continuation' || kind === 'observer-activity') return [];
   const out = [];
@@ -835,7 +836,7 @@ function onUser(t, m, old) {
   }
   if (t.sent.has(m.uuid)) return;
   if (texts[0]?.startsWith(GO.slice(0, 60))) return void note(t, T`Limit đã có lại, ${who(t)} chạy tiếp.`);
-  const relay = relayOf(t, texts.join('\n'), m.origin); if (relay) return relay.forEach(r => report(t, r));
+  const relay = relayOf(t, texts.join('\n'), m.origin); if (relay) return relay.forEach(r => { if (r.state) handEnd(t, r); report(t, r); });
   if (old ? m.is_meta : m.isSynthetic || m.local_command_run) return;
   const s = texts.map(cleanUser).filter(Boolean).join('\n');
   if (/^\[Request interrupted/.test(s)) { finishTools(t); return void note(t, T('Đã dừng')); }

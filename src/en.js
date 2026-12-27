@@ -901,5 +901,6 @@ const EN = {
   'Xóa hàng này': 'Delete this row',
   'File này không phải UTF-8.': 'This file is not UTF-8.',
   'Đoạn này chưa sửa thẳng ở đây được, mở bằng VS Code nhé.': 'This part can\'t be edited here yet. Open it in VS Code.',
+  'Dừng việc này': 'Stop this task',
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = EN;

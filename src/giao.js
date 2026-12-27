@@ -46,7 +46,8 @@ module.exports = ({ claude, kin, send }) => {
         wait: z.boolean().optional().describe('Default true: wait for the answer. false: return at once and get the answer later as a message, for handing out several tasks or working on something else meanwhile'),
       }, async (a, extra) => {
         const h = await eng.hand({ cwd: c.cwd, to: a.session, text: a.message, mode: c.mode, model: a.model, effort: a.effort, title: a.title || a.message }); if (h.error) return text(NEED[h.error === 'cli' ? 'codex' : h.error] || h.error, true);
-        (c.jobs ||= new Map()).set(h.sid, h.job); send('chat:handed', { from: c.id, tool: extra?._meta?.['claudecode/toolUseId'] || '', ai: k, id: h.id, sid: h.sid, cwd: c.cwd, title: h.title, fresh: h.fresh, mode: h.mode });
+        const use = extra?._meta?.['claudecode/toolUseId'] || '', at = Date.now(), mark = { sid: h.sid, at }; (c.hands ||= new Map()).set(use, mark); h.job.over.then(o => { mark.state = o.status; mark.ms = Date.now() - at; send('chat:msg', c.id, { type: 'system', subtype: 'hand_over', tool: use, state: o.status, ms: mark.ms }); });      // sơ đồ agent bên giao diện
+        (c.jobs ||= new Map()).set(h.sid, h.job); send('chat:handed', { from: c.id, tool: use, ai: k, id: h.id, sid: h.sid, cwd: c.cwd, title: h.title, fresh: h.fresh, mode: h.mode });
         if (a.wait === false) { later(c, h, ai); return text(`${head(h.sid, 'working')}\nSent. The result will arrive as a message when ${ai.name} is done.`); }
         const o = await limit(h.job.over, extra?.signal); if (o === 'cut') { h.job.cancel(); return text(told(h.sid, { status: 'stopped' }), true); }
         if (!o) { later(c, h, ai); return text(busyText(ai, h.sid, h.state())); } return text(told(h.sid, o), o.status === 'failed');

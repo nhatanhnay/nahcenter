@@ -58,7 +58,7 @@ function keeper({ chats, stop, onIdle }) {
   const old = sid => sid && [...chats.values()].find(c => c.sid === sid && !c.seen && c.init);
   function adopt(c, id) {
     const handed = /^giao-/.test(c.id); chats.delete(c.id); c.id = id; chats.set(id, c); c.seen = true; c.away = false; clearTimeout(c.off);
-    return { ...c.init, ok: true, sid: c.sid, mode: c.mode || c.init.mode, handed, live: { turn: c.turn, since: c.since, asks: [...c.asks.values()].map(a => a.show), tail: c.tail, stream: c.stream, tasks: [...c.tasks.values()].map(x => ({ start: x.start, last: x.last, at: x.at })), bgm: c.bgm, rcm: c.rcm, rc: c.rc, ctx: c.ctx, limit: c.limit, title: c.title || c.wish, waits: c.waits || 0, queued: [...c.queued], began: [...c.began], ultra: !!c.ultra } };
+    return { ...c.init, ok: true, sid: c.sid, mode: c.mode || c.init.mode, handed, live: { turn: c.turn, since: c.since, asks: [...c.asks.values()].map(a => a.show), tail: c.tail, stream: c.stream, tasks: [...c.tasks.values()].map(x => ({ start: x.start, last: x.last, at: x.at })), bgm: c.bgm, rcm: c.rcm, rc: c.rc, ctx: c.ctx, limit: c.limit, title: c.title || c.wish, waits: c.waits || 0, hands: [...(c.hands || [])], queued: [...c.queued], began: [...c.began], ultra: !!c.ultra } };
   }
   return { busy, begun, track, settle, loose, live, old, adopt };
 }

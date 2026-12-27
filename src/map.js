@@ -7,7 +7,7 @@ const fmtMB = kb => kb >= 1048576 * 0.95 ? `${(kb / 1048576).toLocaleString(LOC.
 const fmtTok = n => n >= 1000 ? T`${(n / 1000).toLocaleString(LOC.num, { maximumFractionDigits: n >= 100000 ? 0 : 1 })}k token` : T`${n || 0} token`;
 const fmtMs = ms => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? T`${s} giây` : s < 3600 ? T`${Math.floor(s / 60)} phút ${s % 60 ? s % 60 + T(' giây') : ''}`.trim() : T`${Math.floor(s / 3600)} giờ ${Math.floor(s % 3600 / 60)} phút`; };
 const isAgent = n => n === 'Agent' || n === 'Task';
-const running = t => [...t.agents.values()].filter(a => a.state === 'run');
+const running = t => [...t.agents.values()].filter(a => a.state === 'run'), busyAgents = t => running(t).length + helpers(t).filter(a => a.state === 'run').length;      // cả ChatGPT, Gemini đang làm việc Claude giao
 
 // ================= theo dõi agent và lệnh =================
 function agentSeen(t, id, input = {}, o = {}) {
@@ -103,7 +103,7 @@ setInterval(() => {
 // nút trên đầu khung: số agent đang chạy và tổng RAM
 function drawMapButton(t) {
   const b = t.bMap; if (!b) return;
-  const n = running(t).length, s = [n ? T`${n} agent` : 'Agent', t.ram?.total ? fmtMB(t.ram.total) : ''].filter(Boolean).join(' · ');
+  const n = busyAgents(t), s = [n ? T`${n} agent` : 'Agent', t.ram?.total ? fmtMB(t.ram.total) : ''].filter(Boolean).join(' · ');
   if (b.lastChild.textContent !== s) b.lastChild.textContent = s; b.classList.toggle('live', n > 0); b.setAttribute('aria-pressed', !!t.map);
 }
 let mapTick = 0;
@@ -136,7 +136,7 @@ const AICON = { ok: 'check', old: 'check', bad: 'x', stop: 'stop', proc: 'termin
 function stateIcon(state) { const i = el('span', 'mico'); if (AICON[state]) i.append(svg(AICON[state])); i.title = STATE[state] || ''; return i; }
 const STATE = { run: T('Đang chạy'), ok: T('Xong'), bad: T('Lỗi'), stop: T('Đã dừng'), old: T('Xong') };
 function drawMap(t) {
-  const M = t.map, r = t.ram, run = running(t), all = [...t.agents.values()];
+  const M = t.map, r = t.ram, all = [...helpers(t), ...t.agents.values()], run = all.filter(a => a.state === 'run');
   // tổng quan
   const live = run.length, done = all.length - live;
   const inWsl = !!byId(t.pid).wsl, stats = el('div', 'mstats');
@@ -169,6 +169,14 @@ function drawMap(t) {
   const finished = kidsOf(null).filter(a => a.state !== 'run'), hide = !M.old && finished.length > 5 ? new Set(finished.slice(0, -3).map(a => a.id)) : new Set();
   if (hide.size) put_('more', [hide.size], n => { n.className = 'mn more'; n.append(btn('more', T`Xem ${hide.size} agent đã xong trước đó`, () => { M.old = true; drawMap(t); })); });
   const addAgent = (a, depth) => {
+    if (a.sid) {                                      // phiên ChatGPT hay Gemini Claude giao việc: tiến trình riêng nên có RAM riêng
+      const use = a.q?.live && a.q.ram?.total ? { kb: a.q.ram.total, cpu: a.q.ram.cpu || 0 } : null;
+      return put_(a.id, [a.state, a.name, a.act, a.model, Math.round((use?.kb || 0) / 2048), Math.round(use?.cpu || 0), !!a.q?.working], n => {
+        n.className = `mn agent ${a.state}`; n.style.setProperty('--d', 0); n.dataset.parent = 'main'; const h = el('div', 'mtop'), open = () => resume(byId(t.pid), { sid: a.sid, title: '' });
+        h.append(stateIcon(a.state), aiTag(a.ai), btn('mname', a.name, open, T`Mở tab của phiên ${AI[a.ai].name} này`), el('span', 'mt dim')); if (a.state === 'run' && a.q?.working) h.append(iconBtn('stop', T('Dừng việc này'), () => nah.chatInterrupt(a.q.id))); n.append(h);
+        if (a.state !== 'ok') n.append(el('div', 'mact', a.state === 'run' ? a.act || T('Đang nghĩ') : STATE[a.state])); n.append(el('div', 'mmeta dim', [a.model || AI[a.ai].name, use ? usageOf(use) : ''].filter(Boolean).join(' · ')));
+      });
+    }
     const cmds = [...t.cmds.values()].filter(c => c.owner === a.id && c.on && (c.text || c.desc)), use = cmds.map(c => r?.use?.get(c.id)).filter(Boolean).reduce((a, b) => ({ kb: a.kb + b.kb, cpu: a.cpu + b.cpu, card: a.card || b.card }), { kb: 0, cpu: 0, card: false }), kb = use.kb;
     put_(a.id, [a.state, a.name, a.act, a.tokens, a.steps, a.model, depth, Math.round(kb / 2048), Math.round(use.cpu), use.card, cmds.map(c => c.id).join()], n => {
       n.className = `mn agent ${a.state === 'old' ? 'ok' : a.state}`; n.style.setProperty('--d', depth); n.dataset.parent = a.parent || 'main';
@@ -198,7 +206,7 @@ function node(M, box, key, sig, fill) {
   let n = M.nodes.get(key); if (!n) { n = el('div'); n.dataset.key = key; M.nodes.set(key, n); box.append(n); }
   const s = JSON.stringify(sig); if (n.dataset.sig !== s) { n.dataset.sig = s; n.replaceChildren(); fill(n); } return n;
 }
-function times(t) { if (t.map) for (const a of t.agents.values()) { const s = t.map.nodes.get(a.id)?.querySelector('.mt'), v = a.state === 'run' ? fmtMs(Date.now() - a.start) : a.ms > 1 ? fmtMs(a.ms) : ''; if (s && s.textContent !== v) s.textContent = v; } }
+function times(t) { if (t.map) for (const a of [...helpers(t), ...t.agents.values()]) { const s = t.map.nodes.get(a.id)?.querySelector('.mt'), v = a.state === 'run' ? a.start ? fmtMs(Date.now() - a.start) : '' : a.ms > 1 ? fmtMs(a.ms) : ''; if (s && s.textContent !== v) s.textContent = v; } }
 setInterval(() => { const t = curTerm(activeProject()); if (t?.map) times(t); }, 1000);
 // các nhánh: một thân dọc đi từ phiên chính xuống, rẽ vào biểu tượng của từng agent; agent con rẽ từ agent mẹ
 function edges(t) {
