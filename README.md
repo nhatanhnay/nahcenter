@@ -13,19 +13,24 @@ One window for the Claude Code, ChatGPT and Gemini sessions and the terminals of
 ## What it does
 
 - **Many projects, one pane.** Projects sit in the left column with a ring that shows which one is running, finished or waiting for you. Only one session or terminal is on screen at a time.
-- **ChatGPT and Gemini next to Claude.** Click **+** and pick one for a new tab. They run on the ChatGPT and Google AI plans you already have, in the same chat view, with the same history, permission prompts, activity panel and usage bars. Claude can also hand work to a ChatGPT or Gemini session and read the answer.
+- **ChatGPT and Gemini next to Claude.** Click **+** and pick one for a new tab. They run on the ChatGPT and Google AI plans you already have, in the same chat view, with the same history, permission prompts, activity panel and usage bars.
+- **Claude can hand work to ChatGPT and Gemini.** It follows them like its own agents, reads the answer and carries on.
 - **Windows and WSL side by side.** A WSL project runs Claude Code inside WSL, with the sign-in, settings, CLAUDE.md and history that live there.
 - **Activity panel.** RAM and CPU of the session, a map of its agents (what each one is doing, for how long, and what its commands use) and the files Claude made. Stop a single agent without stopping the rest.
 - **Machine at a glance.** CPU, disk and GPU charts (GPU needs an NVIDIA driver), the app's RAM, and RAM, swap and `/tmp` of WSL while a WSL project is running.
 - **Model, effort and Ultracode** next to the prompt box, changeable while Claude is working.
-- **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open in a tab beside the conversation, with a button to copy the image, the text or the file itself. Click any text in a Markdown file, table cells included, to edit it in place. Colour codes get a swatch.
+- **Click to preview.** File paths, images, video, PDF, HTML and Markdown that Claude mentions open in a tab beside the conversation. Zoom into pictures, and copy the image, the text or the file itself. Colour codes get a swatch.
+- **Edit Markdown in place.** Click any text on the page, table cells included, and type.
 - **Picks up after a usage limit.** If a session stops halfway because the limit ran out, it continues by itself when the limit resets.
 - **Keeps working when you close it.** Sessions run in a small background process, so closing the app, updating it, or a crash doesn't stop Claude halfway. Open the app again and you are back where it is.
+- **Free up RAM** of a project you are done with and keep all its tabs.
 - **Search your history** by session name or by what was said, and jump straight to that message.
 - **Remote Control** on for every session, so you can follow along from claude.ai/code or the Claude app.
 - Also: rewind, permission modes, session history (including sessions started in VS Code), Windows notifications, an editor for instruction files (with a button that has Claude write CLAUDE.md for you), web tabs, RAM per project.
 
 ![The activity panel: RAM, CPU, three agents running, and the files Claude made](docs/agents-en.png)
+
+![Claude has handed the tests to Gemini, which runs as a GEM card in the agent map](docs/handoff-en.png)
 
 ## Requirements
 
@@ -115,9 +120,11 @@ If the file already has content, add the `env` part to it. **Settings** then sho
 
 ### ChatGPT
 
-1. Click **+** in a project and choose **New ChatGPT session**.
+1. Click **+** in a project and choose **Open a ChatGPT session**.
 2. The first time, the tab offers to download Codex: about 165 MB, or 500 MB once unpacked. It comes from npm, where OpenAI publishes it. Windows and each WSL distro get their own copy.
-3. Click **Sign in to ChatGPT** and finish in your browser. If you already use the `codex` command there, you are already signed in.
+3. Click **Sign in to ChatGPT** and finish in your browser.
+
+**If Codex is already signed in on this machine, the app uses that account**, even when your browser is on a different one. Check the email and plan on the ChatGPT line in **Settings**, and use **Change ChatGPT account…** if it is the wrong one. OpenAI decides the model list per account, so look there first when a model is missing.
 
 If the browser can't get back to the app, choose **Use a code instead**. ChatGPT accounts also have one sign-in for Windows and one for each WSL distro.
 
@@ -125,13 +132,15 @@ If the browser can't get back to the app, choose **Use a code instead**. ChatGPT
 
 1. Click **+** in a project and choose **Open a Gemini session**.
 2. If the machine has no Antigravity CLI yet, the tab offers to download it. It comes from Google's own release storage, is checked against Google's checksum, and goes where Google's installer puts it, so `agy` in a terminal is the same program. Windows and each WSL distro get their own copy.
-3. Click **Sign in to Google** and finish in your browser. In WSL, copy the code from the last page into the tab. If you already use `agy` there, you are already signed in.
+3. Click **Sign in to Google** and finish in your browser. In WSL, copy the code from the last page into the tab.
+
+If `agy` is already signed in there, the app uses that account too. Check or change it on the Gemini line in **Settings**.
 
 With a personal account, Google may use what you send to improve its models by default. To turn that off, run `agy` in a terminal, type `/config` and switch off **Enable Telemetry**.
 
 ### Changing accounts
 
-Use **Settings** → **Switch account…** again. Open sessions reconnect with the new account and keep their conversation. The browser signs in with whichever account it is currently on, so switch accounts at claude.ai first. The change also applies to `claude` and the VS Code extension in the same place, because they share the sign-in.
+In **Settings**, Claude, ChatGPT and Gemini each have a line with the email, the plan and their own button to change it. Open sessions reconnect with the new account and keep their conversation. The browser signs in with whichever account it is currently on, so switch accounts on that company's website first. The change also applies to `claude`, `codex`, `agy` and the VS Code extension in the same place, because they share the sign-in.
 
 ## Accounts and Anthropic's terms
 
@@ -158,9 +167,32 @@ To use `nah .` from inside WSL, open WSL in the nahcenter folder (`/mnt/c/...`) 
 mkdir -p ~/.local/bin && ln -sf "$PWD/bin/nah-wsl.sh" ~/.local/bin/nah
 ```
 
-**Let Claude hand work to ChatGPT or Gemini.** Ask for it in a Claude session, for example "have ChatGPT write the tests for this file" or "ask that Gemini session to review your change". Claude opens a tab for it next to its own, or writes to one that is already there, then gets the answer and carries on. It can also hand out several tasks and get the answers later. The other side works in the same folder but does not see your conversation with Claude, only what Claude writes to it. It never gets more permission than Claude has at that moment or than its own tab allows, and it asks you in its own tab. Stopping Claude while it waits stops that task too. Claude only has this once Codex or Antigravity CLI is on the machine.
+**Let Claude hand work to ChatGPT or Gemini.** Ask for it in a Claude session, for example "have ChatGPT write the tests for this file" or "ask that Gemini session to review your change". Claude opens a tab for it next to its own, or writes to one that is already there, then gets the answer and carries on. It can also hand out several tasks and get the answers later. Each session it hands work to is a card in the agent map of the Claude session, with what it is doing, for how long, its model and its RAM. Click the name to open its tab, or the square to stop only that task. The other side works in the same folder but does not see your conversation with Claude, only what Claude writes to it. It never gets more permission than Claude has at that moment or than its own tab allows, and it asks you in its own tab. Stopping Claude while it waits stops that task too. Claude only has this once Codex or Antigravity CLI is on the machine.
 
 ChatGPT and Gemini sessions have no Remote Control or Ultracode, those are Claude features. Rewinding one goes back in the conversation but not in the code, because Codex and Antigravity CLI keep no old copies of files. ChatGPT reads AGENTS.md, or CLAUDE.md if there is no AGENTS.md. Gemini reads GEMINI.md and AGENTS.md. Auto mode in a Gemini session needs the sandbox of your operating system; where that is missing, the session asks first instead. According to Google, on Windows that means Windows 11 24H2 or later and a personal account. In a project inside the Windows temp folder, Gemini edits files without asking, even in Ask first mode; anywhere else it asks.
+
+### Files
+
+![Editing a table cell of a Markdown file on the page](docs/edit-en.png)
+
+Click a file path in the conversation, or a file under **Output**, to open it in a tab on the right. `file.py:120` opens at line 120. Ctrl+click opens it in VS Code, and the two-way arrow fills the window.
+
+- **Pictures:** hold Ctrl and turn the wheel to zoom at the pointer. Drag to move around a picture that is larger than the pane, and click it or press Ctrl+`0` to fit it again.
+- **Copying:** use the copy button or Ctrl+C. Pictures are copied as images, text files as text, and PDF or video as the file itself, ready to paste into a folder or a chat. Right-click for the other ways, including the path.
+- **Editing Markdown:** click any text, table cells and code blocks included, and type. It saves by itself and replaces only the part you changed. If Claude edits another part of the file at the same time, both changes are kept. If Claude edits the same part, your text is not written over it and is put on the clipboard. A few passages with unusual Markdown can't be edited on the page, and the app then points you to VS Code.
+
+| Key while editing Markdown | Action |
+|---|---|
+| Enter | New paragraph or list item; in a table, the cell below |
+| Shift+Enter | Line break in the same paragraph |
+| Tab / Shift+Tab | Next / previous cell; Tab in the last cell adds a row |
+| Ctrl+B / Ctrl+I | Bold / italic |
+| Ctrl+Z / Ctrl+Y | Undo / redo, also after saving |
+| Esc | Stop editing |
+
+Right-click a table to add or delete a row. Click a checkbox in a task list to tick it.
+
+### Permissions and keys
 
 New sessions start in Auto mode, as in Claude Code, where another model reviews most steps for you. If you would rather approve each step, choose **Ask first** under "New sessions start in" in **Settings**.
 
@@ -194,7 +226,7 @@ Done with a project for the day? Hover over it on the left and click the moon, o
 
 ## Closing the app while Claude works
 
-Claude sessions run in a separate background process. If you close the app while Claude is busy, it asks whether to keep running, stop everything, or stay. If you keep it running, Claude carries on, and opening Nah Center again reconnects you to the same point, including any question waiting for an answer. A crash or an update doesn't interrupt sessions either. When all the work is done, the background process exits by itself.
+Claude, ChatGPT and Gemini sessions run in a separate background process. If you close the app while one is busy, it asks whether to keep running, stop everything, or stay. If you keep it running, the work carries on, and opening Nah Center again reconnects you to the same point, including any question waiting for an answer. A crash or an update doesn't interrupt sessions either. When all the work is done, the background process exits by itself.
 
 - Idle sessions close with the app, and so do terminals.
 - While the app is closed there is no Windows notification when Claude finishes. You see the result when you open the app.
@@ -210,7 +242,7 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 
 - Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex and Gemini sessions go to Google through Antigravity CLI, and so does anything Claude hands to them.
 - Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Settings**.
-- Nah Center itself contacts only GitHub, for updates, and npm, to download libraries, plus whatever pages you open in its web tabs. It has no analytics and no server.
+- Nah Center itself contacts only GitHub, for updates, npm, to download libraries and Codex, and Google's release storage, to download Antigravity CLI if you use Gemini, plus whatever pages you open in its web tabs. It has no analytics and no server.
 
 ## Troubleshooting
 
@@ -220,6 +252,7 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 | "running scripts is disabled on this system" | PowerShell is blocking npm's scripts. Type `nah.cmd` (and `npm.cmd`) instead, or allow scripts for your user with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
 | npm 12 says install scripts for `node-pty` were blocked | Safe to ignore on Windows. The files it needs come prebuilt. |
 | A session says it isn't signed in | Sign in for the place that project lives in, Windows or WSL, then send your message again. |
+| A ChatGPT session is missing models, for example it only offers Luna | Check the email and plan on the ChatGPT line in **Settings**. Often Codex was already signed in with another account. |
 | WSL project cannot find Claude Code | Install it inside WSL with the command above, then open a new session. |
 | Remote Control icon is yellow | It could not connect, or the session uses an API key. The rest of the session still works. |
 
@@ -227,7 +260,7 @@ To remove Nah Center: if you used the installer, go to Windows **Settings** → 
 
 ## Status
 
-A personal project, built for one person's daily work and shared as it is. Most checks run on Linux with a simulated WSL, and each installer is tried on a real Windows machine before release, but without WSL or a GPU. Problems are still possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
+A personal project, built for one person's daily work and shared as it is. Most checks run on Linux with a simulated WSL, and each installer is tried on a real Windows machine before release, but without WSL or a GPU. ChatGPT and Gemini sessions are tried there with the real Codex and Antigravity CLI, but with a stand-in for the model. Problems are still possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
 
 Pull requests are welcome. The code is plain JavaScript without a build step: `src/main.js` is the Electron main process, `src/engine.js` talks to the Agent SDK, `src/codex.js` to Codex and `src/agy.js` to Antigravity CLI, all usually in the background process (`src/host.js`), `src/wsl.js` handles WSL, and the other files in `src/` are the interface.
 

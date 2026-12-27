@@ -8,6 +8,21 @@ Một cửa sổ chứa phiên Claude Code, ChatGPT, Gemini và terminal của m
 
 > **Dự án không chính thức.** Nah Center không do Anthropic, OpenAI hay Google làm, bảo trợ hay hỗ trợ. App chạy Claude Code nguyên bản qua [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview), chạy ChatGPT qua [Codex](https://github.com/openai/codex) nguyên bản của OpenAI, và chạy Gemini qua [Antigravity CLI](https://antigravity.google/docs/cli/acp/) nguyên bản của Google, đều bằng tài khoản hoặc API key của chính bạn.
 
+## Làm được gì
+
+- **Nhiều project, một khung.** Project nằm ở cột trái, vòng số cho biết cái nào đang chạy, vừa xong hay đang cần bạn. Mỗi lúc chỉ hiện một phiên hoặc một terminal.
+- **ChatGPT và Gemini cạnh Claude.** Bấm **+** rồi chọn bên muốn mở. Dùng gói ChatGPT và Google AI bạn đang có, chung khung chat, lịch sử, xin quyền và thanh limit.
+- **Claude giao việc cho ChatGPT và Gemini**, theo dõi như agent của chính nó, nhận kết quả rồi làm tiếp.
+- **Windows và WSL cùng một chỗ.** Project WSL chạy ngay trong WSL, với đăng nhập, cài đặt và lịch sử ở đó.
+- **Bấm là xem.** Ảnh, video, PDF, trang HTML, markdown và code mở thành tab cạnh hội thoại. Phóng to ảnh, chép ảnh, chép chữ hay chép cả file.
+- **Sửa file .md ngay trên trang đang xem**, kể cả ô trong bảng.
+- **Bảng Hoạt động:** RAM, CPU, sơ đồ agent, và các file phiên đó làm ra.
+- **Hết limit thì tự chạy tiếp** khi limit có lại. **Tắt app thì Claude vẫn làm tiếp** trong nền.
+- **Giải phóng RAM** của một project mà vẫn giữ nguyên các tab.
+- **Tìm trong lịch sử** theo tên phiên hoặc theo câu đã nói.
+
+![Claude giao Gemini viết test, thẻ GEM đang chạy trong sơ đồ agent](docs/handoff.png)
+
 ## Cần có
 
 - Windows 10 (1809 trở lên) hoặc Windows 11. Chưa hỗ trợ macOS và Linux.
@@ -98,7 +113,9 @@ File đã có nội dung thì chỉ thêm phần `env` vào. **Cài đặt** s�
 
 1. Bấm **+** trong project rồi chọn **Mở phiên ChatGPT**.
 2. Lần đầu, tab mời bạn tải Codex: khoảng 165 MB, bung ra khoảng 500 MB, lấy từ npm là nơi OpenAI phát hành. Windows và mỗi bản WSL có một bản riêng.
-3. Bấm **Đăng nhập ChatGPT** rồi làm tiếp trong trình duyệt. Đã dùng lệnh `codex` ở đó thì có sẵn đăng nhập rồi.
+3. Bấm **Đăng nhập ChatGPT** rồi làm tiếp trong trình duyệt.
+
+**Máy đã đăng nhập Codex từ trước thì app dùng luôn tài khoản đó**, dù trên web bạn đang ở tài khoản khác. Xem email và tên gói ở **Cài đặt**, dòng ChatGPT; sai thì bấm **Đổi tài khoản ChatGPT…**. Danh sách model là do OpenAI trả về theo tài khoản, nên thấy thiếu model thì xem dòng này trước.
 
 Trình duyệt không quay lại được app thì chọn **Dùng mã thay thế**. Tài khoản ChatGPT cũng riêng cho Windows và từng bản WSL.
 
@@ -106,13 +123,15 @@ Trình duyệt không quay lại được app thì chọn **Dùng mã thay thế
 
 1. Bấm **+** trong project rồi chọn **Mở phiên Gemini**.
 2. Máy chưa có Antigravity CLI thì tab mời bạn tải. File lấy từ kho phát hành của chính Google, so mã kiểm tra của Google, rồi đặt đúng chỗ bộ cài của họ vẫn đặt, nên lệnh `agy` trong terminal và phiên trong app là một. Windows và mỗi bản WSL có một bản riêng.
-3. Bấm **Đăng nhập Google** rồi làm tiếp trong trình duyệt. Ở WSL thì chép mã ở trang cuối dán vào tab. Đã dùng lệnh `agy` ở đó thì có sẵn đăng nhập rồi.
+3. Bấm **Đăng nhập Google** rồi làm tiếp trong trình duyệt. Ở WSL thì chép mã ở trang cuối dán vào tab.
+
+Máy đã đăng nhập `agy` từ trước thì app cũng dùng luôn tài khoản đó. Xem và đổi ở **Cài đặt**, dòng Gemini.
 
 Với tài khoản cá nhân, Google mặc định được dùng những gì bạn gửi để cải thiện model. Muốn tắt thì mở `agy` trong terminal, gõ `/config` rồi tắt **Enable Telemetry**.
 
 ### Đổi tài khoản
 
-Cũng ở **Cài đặt**, **Đổi tài khoản…** Đổi xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên. Trình duyệt đang ở tài khoản nào thì đăng nhập bằng tài khoản đó, nên đổi ở claude.ai trước. Lệnh `claude` và extension VS Code ở cùng nơi cũng đổi theo, vì dùng chung đăng nhập.
+Cũng ở **Cài đặt**: Claude, ChatGPT và Gemini mỗi bên một dòng có email, tên gói và nút đổi riêng. Đổi xong thì các phiên đang mở tự nối lại bằng tài khoản mới, hội thoại giữ nguyên. Trình duyệt đang ở tài khoản nào thì đăng nhập bằng tài khoản đó, nên đổi ở trang web của bên đó trước. Lệnh `claude`, `codex`, `agy` và extension VS Code ở cùng nơi cũng đổi theo, vì dùng chung đăng nhập.
 
 ## Tài khoản và điều khoản của Anthropic
 
@@ -168,6 +187,7 @@ Nah Center tìm Claude Code trong WSL theo thứ tự: lệnh `claude`, rồi b�
 Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này" hay "nhờ phiên Gemini kia xem lại đoạn vừa sửa".
 
 - Claude mở một tab của bên đó cạnh tab của nó, hoặc nhắn vào tab đang có, nhận câu trả lời rồi làm tiếp. Giao nhiều việc một lúc cũng được, kết quả tự gửi về sau.
+- Mỗi phiên được giao là một thẻ trong sơ đồ Agent của phiên Claude: đang làm gì, bao lâu, model nào, chiếm bao nhiêu RAM. Bấm tên để mở tab của nó, nút vuông để dừng riêng việc đó.
 - Bên được giao làm trong cùng folder nhưng không thấy hội thoại giữa bạn và Claude, chỉ thấy những gì Claude viết cho nó.
 - Quyền luôn theo bên chặt hơn, giữa chế độ của Claude lúc đó và chế độ của tab bên kia. Cần hỏi thì nó hỏi bạn ở tab của nó.
 - Bấm dừng Claude lúc đang đợi thì việc đó cũng dừng.
@@ -181,10 +201,8 @@ Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này"
 - Bảng lệnh (nút `/`): đính kèm, quay lại, lưu câu trả lời, xuất hội thoại, model, effort, Ultracode, MCP, kiểu trả lời, quyền, và mọi lệnh cùng skill của Claude Code. Enter để chạy, Tab để điền lệnh rồi gõ thêm.
 - Quay lại: rê chuột vào tin nhắn của bạn rồi bấm mũi tên cong. Khôi phục được code, hội thoại, hoặc tách thành phiên mới. File chỉ bị đổi bằng lệnh terminal thì không khôi phục được.
 - Đồng hồ ở ô nhập là hạn của prompt cache: nhắn tiếp trước khi hết thì nhanh và đỡ tốn usage hơn.
-- Đường dẫn file: bấm vào là mở thành một tab trong bảng "Hoạt động" bên phải, hội thoại vẫn ở bên trái. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Bấm vào ảnh hoặc nút mũi tên hai đầu để phóng ra cả cửa sổ. Ctrl+bấm thì mở trong VS Code.
 - File Claude gửi cho bạn: ảnh và video hiện ngay trong hội thoại, bấm vào ảnh để phóng to; loại khác là nút bấm để xem.
 - Kết quả review code, trang Claude đăng lên claude.ai và lời nhắn cho bạn luôn hiện rõ, không bị gấp lại. Kết quả của công cụ MCP (cả ảnh chụp) thì bấm mũi tên để mở.
-- Loại khác (Word, Excel, AVI...) có nút "Mở bằng app khác". File chạy được như .exe thì chỉ mở folder chứa nó.
 - Mã màu như `#00c471` hay `hsl(48 95% 54%)` có ô màu bên cạnh.
 - Link web: bấm vào thì hỏi mở trong Nah Center (thành một tab của project) hay bằng trình duyệt. Tích "Lần sau làm luôn, không hỏi" để nhớ lựa chọn; đổi lại ở nút `/`, mục "Khi bấm link". Chuột phải vào link thì luôn được chọn.
 - Tab web: Ctrl+R tải lại, Ctrl+L sửa địa chỉ, Alt+←/→ lùi tiến. Đăng nhập trong tab được lưu riêng, không dùng chung với trình duyệt của bạn. Mỗi tab là một tiến trình riêng nên tốn thêm RAM; đóng tab là trả lại.
@@ -196,6 +214,28 @@ Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này"
 - Mở lại phiên dài thì app hiện khoảng 400 mục cuối. Cuộn lên gần đầu là tự tải tiếp phần cũ hơn.
 - Hội thoại dài: app chỉ dựng phần gần màn hình để đỡ RAM, cuộn tới đâu dựng tới đó. Muốn chép cả hội thoại thì dùng "Xuất hội thoại" ở nút `/`, đừng dùng Ctrl+A.
 
+## Xem và sửa file
+
+![Sửa một ô trong bảng của file .md ngay trên trang đang xem](docs/edit.png)
+
+Bấm vào đường dẫn file trong hội thoại, hoặc file trong tab Output, là mở thành một tab ở bảng bên phải. Ảnh, video, âm thanh, PDF, trang HTML, markdown và code đều xem được; `file.py:120` thì mở đúng dòng 120. Ctrl+bấm thì mở trong VS Code. Nút mũi tên hai đầu phóng ra cả cửa sổ.
+
+- **Ảnh:** giữ Ctrl và lăn chuột để phóng ngay chỗ con trỏ. Ảnh to hơn khung thì giữ chuột kéo để xem chỗ khác, bấm vào ảnh hoặc Ctrl+`0` để về vừa khung.
+- **Chép:** nút chép ở góc, hoặc Ctrl+C. Ảnh thì chép ảnh, file chữ thì chép nội dung, PDF và video thì chép chính file đó để dán vào folder hay khung chat. Bấm phải để chọn cách chép khác, có cả chép đường dẫn.
+- **Sửa file .md:** bấm vào chữ nào là gõ được ngay chỗ đó, kể cả ô trong bảng và khối mã, rồi tự lưu. App chỉ thay đúng đoạn bạn sửa. Claude sửa chỗ khác của file cùng lúc thì giữ cả hai; sửa đúng đoạn đó thì app không ghi đè, phần bạn gõ nằm trong clipboard. Đoạn nào viết kiểu lạ chưa sửa thẳng được thì app báo mở bằng VS Code.
+- **Loại khác** (Word, Excel, AVI...) có nút "Mở bằng app khác". File chạy được như .exe thì chỉ mở folder chứa nó.
+
+| Phím khi sửa file .md | Việc |
+|---|---|
+| Enter | Thêm đoạn hoặc mục mới; trong bảng thì xuống ô dưới |
+| Shift+Enter | Xuống dòng trong cùng đoạn |
+| Tab / Shift+Tab | Ô kế / ô trước; ở ô cuối thì Tab thêm hàng |
+| Ctrl+B / Ctrl+I | Đậm / nghiêng |
+| Ctrl+Z / Ctrl+Y | Lùi / làm lại, kể cả sau khi đã lưu |
+| Esc | Thôi sửa |
+
+Bấm phải vào bảng để thêm hoặc xóa hàng. Bấm vào ô vuông của danh sách việc để đánh dấu xong.
+
 ## Góc trái dưới
 
 - **Biểu đồ xung:** CPU, ổ đĩa và card của cả máy trong 2 phút gần nhất, 2 giây đo một lần. Rê chuột vào để xem tốc độ đọc ghi, VRAM, nhiệt độ. Card chỉ đo được với NVIDIA, vì số lấy từ `nvidia-smi` đi kèm driver. Thu nhỏ cửa sổ thì ngừng đo; muốn tắt hẳn thì vào Cài đặt, mục "Biểu đồ CPU, ổ đĩa, card".
@@ -205,7 +245,7 @@ Cứ nói trong phiên Claude, ví dụ "giao ChatGPT viết test cho file này"
 Màu cho biết số đó thuộc về đâu: xanh dương là Windows, tím là WSL, xanh ngọc là cả máy. Riêng quota luôn là thanh ngang màu xanh dương. RAM của WSL không tính phần cache file mà Linux tự nhả khi cần, nên thường thấp hơn số Task Manager báo.
 
 Nút Cài đặt: cỡ chữ, chế độ của phiên mới, cách mở link, Remote Control, thông báo, gợi ý câu tiếp theo, đổi tài khoản.
-Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Con trỏ đang ở trên ảnh trong phần xem file thì các phím này phóng ảnh; ảnh to hơn khung thì giữ chuột kéo để xem chỗ khác, bấm vào ảnh để về vừa khung. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
+Ctrl + lăn chuột, hoặc Ctrl + `=` và Ctrl + `-`, để phóng to, thu nhỏ chữ; Ctrl + `0` về mặc định. Con trỏ đang ở trên ảnh trong phần xem file thì các phím này phóng ảnh. Trong tab web, Ctrl + lăn chuột phóng to trang đó.
 
 ## Giải phóng RAM
 
@@ -220,9 +260,9 @@ Hết giờ làm một project thì rê chuột vào nó ở cột trái rồi b
 
 ## Tắt app khi Claude đang làm
 
-Phiên Claude chạy trong một tiến trình nền riêng. Tắt app lúc Claude đang làm dở thì app hỏi: để chạy ngầm, dừng hết, hay ở lại. Để chạy ngầm thì Claude làm tiếp, mở lại Nah Center là nối vào đúng chỗ đang chạy, câu hỏi đang chờ cũng còn nguyên. App lỗi hay cập nhật giữa chừng cũng không ngắt phiên. Việc xong hết thì tiến trình nền tự thoát, không chiếm RAM nữa.
+Phiên Claude, ChatGPT và Gemini chạy trong một tiến trình nền riêng. Tắt app lúc đang làm dở thì app hỏi: để chạy ngầm, dừng hết, hay ở lại. Để chạy ngầm thì Claude làm tiếp, mở lại Nah Center là nối vào đúng chỗ đang chạy, câu hỏi đang chờ cũng còn nguyên. App lỗi hay cập nhật giữa chừng cũng không ngắt phiên. Việc xong hết thì tiến trình nền tự thoát, không chiếm RAM nữa.
 
-- Phiên đang rảnh thì tắt theo app như trước. Terminal cũng vậy, vì chỉ phiên Claude chạy ngầm được.
+- Phiên đang rảnh thì tắt theo app như trước. Terminal cũng vậy, vì chỉ các phiên chat chạy ngầm được.
 - Lúc app tắt thì chưa có thông báo của Windows khi Claude làm xong; mở lại app mới thấy.
 - Không muốn chạy ngầm thì tắt ở Cài đặt, mục "Phiên đang dở chạy tiếp khi tắt app".
 - Chữ đang gõ dở trong ô nhập được giữ lại qua các lần tắt app.
@@ -241,21 +281,19 @@ Phiên đang chạy dở mà hết limit thì app hiện giờ limit có lại, 
 
 Mục "Agent" dưới ô nhập cho biết số agent đang chạy và tổng RAM của phiên. Bấm vào, hoặc Ctrl+Shift+A, để mở bảng. Phần trên là RAM, CPU, card của phiên và sơ đồ agent, phần dưới là các file Claude làm ra. Kéo mép trái hoặc vạch giữa để đổi cỡ.
 
-
 - Agent đang chạy là một thẻ, xong thì thu lại thành một dòng. Mỗi agent cho biết đang làm gì, đã chạy bao lâu, bao nhiêu token, và RAM, CPU của lệnh agent đó đang chạy. Nút vuông để dừng riêng agent đó, bấm tên để tới chỗ của nó trong hội thoại.
+- ChatGPT và Gemini đang làm việc Claude giao cũng là một thẻ, có nhãn GPT hay GEM và số RAM riêng, vì mỗi phiên bên đó là một tiến trình riêng.
 - Vòng tròn ở thẻ phiên chính là phần ngữ cảnh đã dùng.
-- Các agent chạy chung trong một tiến trình Claude Code, nên không tách được RAM hay CPU riêng cho từng agent. Phần dùng chung đó là ô màu "WSL" (tím) hoặc "Windows" (xanh dương), tùy phiên chạy ở đâu. "Code" (cam) là các lệnh Claude đang chạy.
+- Các agent của Claude chạy chung trong một tiến trình Claude Code, nên không tách được RAM hay CPU riêng cho từng agent. Phần dùng chung đó là ô màu "WSL" (tím) hoặc "Windows" (xanh dương), tùy phiên chạy ở đâu. "Code" (cam) là các lệnh Claude đang chạy.
 - CPU là phần của phiên trong toàn bộ CPU của máy, như Task Manager.
 - Card: chỉ hiện khi phiên có lệnh đang dùng card, và lệnh đó có chữ "card" ở dòng của nó. VRAM là của cả card, gồm cả phần Windows đang dùng, vì driver không cho biết riêng từng tiến trình trong WSL. Mới có cho phiên chạy trong WSL. Card của cả máy thì xem ở biểu đồ góc trái dưới.
-- File Claude gửi, tạo hoặc sửa nằm trong tab Output, mới nhất ở trên. Bấm vào thì mở thành tab riêng.
-- Nút chép ở góc phần xem file (hoặc `Ctrl+C`): ảnh thì chép ảnh, file chữ thì chép nội dung, PDF và video thì chép chính file đó. Bấm phải vào file để chọn cách chép khác.
-- File .md thì bấm vào chữ nào là sửa được ngay chỗ đó, kể cả ô trong bảng, và tự lưu. `Enter` thêm mục hay đoạn mới (trong bảng thì xuống ô dưới), `Tab` sang ô bên cạnh, `Ctrl+B` in đậm, `Ctrl+Z` lùi lại, `Esc` để thôi sửa. Bấm phải vào bảng để thêm hoặc xóa hàng. App chỉ thay đúng đoạn bạn sửa, nên Claude đang sửa chỗ khác của file đó cũng không sao.
+- File Claude gửi, tạo hoặc sửa nằm trong tab Output, mới nhất ở trên. Bấm vào thì mở thành tab riêng, xem thêm ở mục [Xem và sửa file](#xem-và-sửa-file).
 - Số đo cập nhật mỗi 2 giây khi bảng mở. Trong WSL là bộ nhớ thật tiến trình chiếm (PSS); trên Windows là working set.
 
 ## File hướng dẫn
 
 Project chưa có CLAUDE.md thì tab này có nút **Để Claude viết**: Claude xem qua project rồi viết file, bằng lệnh `/init` của Claude Code, trong một phiên riêng.
-Nút quyển sách trên mỗi project mở CLAUDE.md và các file hướng dẫn khác, chia theo lúc Claude đọc.
+Nút quyển sách trên mỗi project mở CLAUDE.md và các file hướng dẫn khác, chia theo lúc Claude đọc. AGENTS.md và GEMINI.md, là file ChatGPT và Gemini đọc, cũng nằm ở đây.
 Ô tìm phía trên mở được mọi file chữ trong project, hoặc tạo file .md mới. Lưu bằng Ctrl+S.
 
 ## Remote Control
@@ -298,7 +336,9 @@ Với terminal thường, trạng thái được đoán từ chữ in ra.
 | Ctrl+Shift+A | Bảng Hoạt động |
 | Ctrl+Shift+O | Thêm project |
 | Ctrl+Shift+B | Thu gọn cột trái |
+| Shift+Tab | Đổi chế độ quyền |
 | Enter / Shift+Enter | Gửi / xuống dòng |
+| Ctrl+lăn chuột | Cỡ chữ, hoặc phóng ảnh khi con trỏ ở trên ảnh |
 | 1, 2, 3 | Chọn khi Claude xin quyền |
 
 Nhấp đúp vào tab để đổi tên.
@@ -316,7 +356,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 - Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT gửi lên OpenAI qua Codex, phiên Gemini gửi lên Google qua Antigravity CLI, kể cả việc Claude giao sang.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
-- Bản thân Nah Center chỉ gọi tới GitHub để cập nhật và npm để tải thư viện, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
+- Bản thân Nah Center chỉ gọi tới GitHub để cập nhật, npm để tải thư viện và Codex, kho phát hành của Google để tải Antigravity CLI khi bạn dùng Gemini, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 
 ## Gặp lỗi
 
@@ -326,6 +366,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 | "running scripts is disabled on this system" | PowerShell đang chặn script của npm. Gõ `nah.cmd` (và `npm.cmd`), hoặc cho phép với riêng bạn: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
 | npm 12 báo đã chặn install script của `node-pty` | Trên Windows thì bỏ qua được, file cần dùng đã dựng sẵn. |
 | Phiên báo chưa đăng nhập | Đăng nhập ở đúng nơi project nằm (Windows hoặc WSL), rồi gửi lại tin nhắn. |
+| Phiên ChatGPT thiếu model, ví dụ chỉ có Luna | Xem email và tên gói ở **Cài đặt**, dòng ChatGPT. Thường là do Codex đã đăng nhập sẵn một tài khoản khác. |
 | Project WSL không tìm thấy Claude Code | Cài trong WSL bằng lệnh ở trên, rồi mở phiên mới. |
 | Biểu tượng Remote Control màu vàng | Chưa kết nối được, hoặc phiên đang dùng API key. Phần còn lại của phiên vẫn chạy. |
 
@@ -333,12 +374,12 @@ Gỡ Nah Center: cài bằng file cài đặt thì vào **Settings**, **Apps** c
 
 ## Tình trạng
 
-Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
+Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Phiên ChatGPT và Gemini được thử trên đó với Codex và Antigravity CLI thật, nhưng mô hình trả lời là giả. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
 
-Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/engine.js` nói chuyện với Agent SDK và thường chạy trong tiến trình nền (`src/host.js`), `src/wsl.js` lo phần WSL, các file còn lại trong `src/` là giao diện.
+Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/engine.js` nói chuyện với Agent SDK, `src/codex.js` với Codex, `src/agy.js` với Antigravity CLI, cả ba thường chạy trong tiến trình nền (`src/host.js`), `src/wsl.js` lo phần WSL, các file còn lại trong `src/` là giao diện.
 
 ## Giấy phép
 
-[MIT](LICENSE), áp dụng cho mã nguồn trong repo này. Claude Code và Claude Agent SDK được cài từ npm và theo điều khoản riêng của Anthropic. Codex được tải từ npm khi bạn dùng ChatGPT lần đầu, theo [Apache License 2.0](https://github.com/openai/codex/blob/main/LICENSE).
+[MIT](LICENSE), áp dụng cho mã nguồn trong repo này. Claude Code và Claude Agent SDK được cài từ npm và theo điều khoản riêng của Anthropic. Codex được tải từ npm khi bạn dùng ChatGPT lần đầu, theo [Apache License 2.0](https://github.com/openai/codex/blob/main/LICENSE). Antigravity CLI được tải từ Google khi bạn dùng Gemini lần đầu, theo điều khoản riêng của Google.
 
 Icon trong `src/icons.js` lấy từ [It's Hover](https://www.itshover.com) và sửa lại cho hợp app, theo [Apache License 2.0](src/icons-LICENSE.txt). Icon loại file trong `src/filetypes` lấy từ [Material Icon Theme](https://github.com/material-extensions/vscode-material-icon-theme), theo [MIT License](src/filetypes/LICENSE.txt).
