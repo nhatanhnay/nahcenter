@@ -289,6 +289,8 @@ ipcMain.on('save', (_, patch) => {
   if (patch.notify) toasts.show({ id: 'thu', title: T('Thông báo đã bật'), body: T('Khi bạn ở app khác, Nah Center báo ở đây lúc một phiên cần bạn hoặc vừa xong.'), test: true });
   else if (patch.notify === false) toasts.clearAll();
 });
+// cho Nah Satellite: trạng thái từng tab như ở cột trái. Chỉ có tên tab và trạng thái, không có nội dung
+ipcMain.on('tabs', (_, projects) => { const f = path.join(DATA, 'tabs.json'); try { fs.writeFileSync(f + '.moi', JSON.stringify({ pid: process.pid, projects }), { mode: 0o600 }); fs.renameSync(f + '.moi', f); } catch {} });
 ipcMain.on('touched', (_, n, work) => { touched = n; atWork = work || 0; });
 // ---------- tự cập nhật từ GitHub ----------
 const up = require('../bin/update'), ROOT = path.join(__dirname, '..');

@@ -513,6 +513,12 @@ function paint() {
     if (!count[k]) continue; const sp = el('span', k); sp.append(el('b', '', count[k]), ' ' + w); sum.append(sp);
   }
   if (!sum.children.length) sum.textContent = projects.length ? T`${projects.length} project, không có gì chờ bạn` : 'Nah Center';
+  tellTabs();
+}
+// main.js ghi lại cho Nah Satellite đọc; không có gì đổi thì thôi
+function tellTabs() {
+  const l = projects.map(p => ({ path: p.path, tabs: p.terms.filter(t => t.kind === 'chat' || t.kind === 'term').map(t => ({ id: t.id, kind: t.kind, title: label(t), state: t.status, ...(t.kind === 'chat' ? { sid: t.sid || '', bad: !!t.final?.bad } : { used: !!t.used }) })) })), s = JSON.stringify(l);
+  if (s !== tellTabs.last) { tellTabs.last = s; nah.tabs(l); }
 }
 
 // ================= usage =================

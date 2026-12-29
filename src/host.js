@@ -26,6 +26,8 @@ const own = {      // mấy lệnh này giữ nguyên qua mọi phiên bản, đ
   'host:who': () => ({ proto: PROTO, pid: process.pid, live: eng.live() }),
   'host:loose': () => { eng.loose(20000); return eng.live(); },      // giao diện vừa tải lại: để nó nhận lại các phiên
   'host:chats': () => [...eng.chats.values()].map(c => ({ id: c.id, pid: c.pid, distro: c.wsl?.distro || '' })),
+  // cho Nah Satellite: đủ để biết phiên nào đang làm, đang đợi gì, từ lúc nào. Chỉ có tên công cụ của câu hỏi, không có nội dung.
+  'host:look': () => { const on = new Set(eng.live().map(x => x.id)); return [...eng.chats.values()].map(c => ({ sid: c.sid || c.id, cwd: c.cwd, title: c.title || c.wish || '', busy: on.has(c.id), since: c.turn ? c.since : 0, asks: [...c.asks.values()].map(a => a.show.name), bad: !!c.said?.bad })); },
   'host:lang': l => { T.set(l); return true; },
   'host:stop': () => { eng.stopAll(); setTimeout(quit, 300); return true; },
 };
