@@ -307,13 +307,28 @@ Khi bật, nội dung phiên được lưu trên máy chủ Anthropic để đ�
 
 Nút **Xem trên điện thoại** ở góc trái dưới cho điện thoại hay laptop khác xem mọi project trong Nah Center: cái nào đang chạy và bao lâu rồi, cái nào cần bạn, cái nào vừa xong. Trang đó tên là Nah Satellite. Chỉ để xem, không trả lời hay dừng phiên từ đó được. Mặc định tắt.
 
-Làm một lần:
+Có hai cách nối, chọn trong bảng:
+
+- **Tailscale:** không cần máy chủ. Cài một app miễn phí trên máy tính và điện thoại.
+- **VPS của tôi:** bạn có VPS thì cài [Nah Link](https://github.com/nhatanhnay/nahlink) lên đó bằng một lệnh. Điện thoại không phải cài gì, tên miền có cũng được, không có thì dùng thẳng IP.
+
+### Bằng Tailscale
 
 1. Cài [Tailscale](https://tailscale.com/download) trên máy này và trên điện thoại, đăng nhập cùng một tài khoản. Đây là mạng riêng nối các máy của bạn với nhau. Gói cá nhân của họ miễn phí, chỉ cho việc phi thương mại.
 2. Bấm **Xem trên điện thoại**, rồi **Bật xem từ xa**. Lần đầu Tailscale có thể đưa một trang để bạn đồng ý bật HTTPS. Tên máy của bạn trong Tailscale khi đó nằm trong sổ chứng chỉ công khai, nên đừng đặt tên máy có gì riêng tư.
 3. Bật Tailscale trên điện thoại và quét mã QR. Mã dùng được một lần, trong 5 phút.
 
-Trên Android, chọn **Cài đặt ứng dụng** trong menu của Chrome để có icon như một app. Trên iPhone thì mở địa chỉ trong bảng bằng Safari, thêm vào màn hình chính trước, mở từ đó rồi nhập mã 6 số, vì app trên màn hình chính không dùng chung đăng nhập với Safari.
+### Bằng VPS
+
+1. Trên VPS, chạy lệnh trong [trang của Nah Link](https://github.com/nhatanhnay/nahlink/blob/main/README.vi.md). Cuối cùng nó in ra một mã nối, VPS nào mã nấy.
+2. Bấm **Xem trên điện thoại**, **Bật xem từ xa**, chọn **VPS của tôi**, rồi dán mã nối.
+3. Quét mã QR bằng điện thoại.
+
+Máy này gọi ra VPS nên nhà không phải mở cổng. Tin đi qua VPS được mã hóa bằng khóa chỉ điện thoại và máy này có. Trang web thì do VPS đưa ra, nên chỉ dùng VPS của chính bạn.
+
+### Trên điện thoại
+
+Trên Android, chọn **Cài đặt ứng dụng** trong menu của Chrome để có icon như một app. Trên iPhone thì mở địa chỉ trong bảng bằng Safari, thêm vào màn hình chính trước, mở từ đó rồi nhập mã trong bảng, vì app trên màn hình chính không dùng chung đăng nhập với Safari.
 
 Bấm **Thông báo** trên điện thoại để được báo khi một project cần bạn quá 15 giây, hoặc khi một lượt chạy từ 1 phút trở lên vừa xong. Bật tắt riêng cho từng loại, từng thiết bị.
 
@@ -375,7 +390,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 - Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT gửi lên OpenAI qua Codex, phiên Gemini gửi lên Google qua Antigravity CLI, kể cả việc Claude giao sang.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
-- Xem trên điện thoại mặc định tắt. Khi bật, Nah Center chỉ nghe ngay trên máy (127.0.0.1), Tailscale đưa thiết bị của bạn vào, và thiết bị phải ghép bằng mã trước. Nó thấy tên project, tên phiên và tab, trạng thái và giờ, không thấy nội dung hội thoại hay đường dẫn. Bật thông báo trên thiết bị thì tên project và trạng thái đi qua máy chủ thông báo của hãng làm trình duyệt (Google, Apple, Mozilla hay Microsoft), đã mã hóa nên hãng không đọc được.
+- Xem trên điện thoại mặc định tắt. Khi bật, thiết bị phải ghép bằng mã trước. Qua Tailscale thì Nah Center chỉ nghe ngay trên máy (127.0.0.1) và Tailscale đưa thiết bị của bạn vào. Qua VPS thì Nah Center gọi ra Nah Link của bạn; VPS thấy IP, lúc nối và cỡ tin, không đọc được nội dung, trừ khi có người chiếm được VPS và sửa trang web trên đó. Thiết bị thấy tên project, tên phiên và tab, trạng thái và giờ, không thấy nội dung hội thoại hay đường dẫn. Bật thông báo trên thiết bị thì tên project và trạng thái đi qua máy chủ thông báo của hãng làm trình duyệt (Google, Apple, Mozilla hay Microsoft), đã mã hóa nên hãng không đọc được.
 - Ngoài hai việc trên, Nah Center chỉ gọi tới GitHub để cập nhật, npm để tải thư viện và Codex, kho phát hành của Google để tải Antigravity CLI khi bạn dùng Gemini, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 
 ## Gặp lỗi
@@ -394,7 +409,7 @@ Gỡ Nah Center: cài bằng file cài đặt thì vào **Settings**, **Apps** c
 
 ## Tình trạng
 
-Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Phần xem trên điện thoại mới chạy thử với Tailscale giả lập. Phiên ChatGPT và Gemini được thử trên đó với Codex và Antigravity CLI thật, nhưng mô hình trả lời là giả. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
+Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Phần xem trên điện thoại mới chạy thử với Tailscale và VPS giả lập. Phiên ChatGPT và Gemini được thử trên đó với Codex và Antigravity CLI thật, nhưng mô hình trả lời là giả. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
 
 Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/engine.js` nói chuyện với Agent SDK, `src/codex.js` với Codex, `src/agy.js` với Antigravity CLI, cả ba thường chạy trong tiến trình nền (`src/host.js`), `src/wsl.js` lo phần WSL, `src/satellite/` là phần xem trên điện thoại, các file còn lại trong `src/` là giao diện.
 

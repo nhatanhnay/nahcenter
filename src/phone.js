@@ -1,6 +1,8 @@
 'use strict';
-// Bảng "Xem trên điện thoại": bật Nah Satellite, nối qua Tailscale, quét QR để ghép, xem và gỡ thiết bị. Phần chạy nền nằm ở satellite/.
-let phoneOn = false, phoneBox = null, phoneTimer = null, phoneKey = '', phoneSeen = null, phoneAsked = false, phoneGot = false, phoneCode = null;
+// Bảng "Xem trên điện thoại": bật Nah Satellite, chọn đường nối, quét QR để ghép, xem và gỡ thiết bị. Phần chạy nền nằm ở satellite/.
+// Hai đường: Tailscale, hoặc Nah Link trên VPS của người dùng.
+const NAH_LINK = 'https://github.com/nhatanhnay/nahlink';
+let phoneOn = false, phoneBox = null, phoneTimer = null, phoneKey = '', phoneSeen = null, phoneAsked = false, phoneGot = false, phoneCode = null, phoneTyped = '';
 function drawPhone(on) { phoneOn = !!on; $('#phone').classList.toggle('on', phoneOn); $('#phone').title = phoneOn ? T('Xem trên điện thoại (đang bật)') : T('Xem trên điện thoại'); }
 const phoneShown = () => phoneBox?.isConnected && !$('#menu').hidden;
 function qrPic(rows, label) {
@@ -8,7 +10,7 @@ function qrPic(rows, label) {
   x.fillStyle = '#fff'; x.fillRect(0, 0, n, n); x.fillStyle = '#000'; rows.forEach((r, y) => [...r].forEach((b, i) => { if (b === '1') x.fillRect(i + 4, y + 4, 1, 1); })); return c;
 }
 function phoneMenu() {
-  phoneBox = el('div', 'phone'); phoneKey = ''; phoneSeen = null; phoneAsked = phoneGot = false; phoneCode = null; phoneBox.append(el('p', '', T('Đang xem kết nối…')));
+  phoneBox = el('div', 'phone'); phoneKey = ''; phoneSeen = null; phoneAsked = phoneGot = false; phoneCode = null; phoneTyped = ''; phoneBox.append(el('p', '', T('Đang xem kết nối…')));
   openMenu($('#phone'), [phoneBox]); lookPhone();
 }
 $('#phone').onclick = phoneMenu;
@@ -32,11 +34,19 @@ function paintPhone(r) {
   if (r.error && !r.on) { say(r.error, 'bad'); }
   else if (!r.on) {
     say(T('Quét một mã QR là điện thoại hoặc laptop khác thấy mọi project ở đây: cái nào đang chạy, cần bạn hay vừa xong. Chỉ để xem, không điều khiển được phiên.'));
-    say(T('Thiết bị nối về máy này qua Tailscale, mạng riêng chỉ có máy của bạn.'), 'dim');
+    say(T('Nối bằng Tailscale, hoặc bằng VPS của bạn thì điện thoại không phải cài gì.'), 'dim');
     row(press(T('Bật xem từ xa'), async () => { const x = await nah.satSet(true); if (x?.error) toast(x.error); else drawPhone(true); }));
   } else {
+    const go = (w, at) => async () => { phoneAsked = phoneGot = false; const x = await nah.satWay(w, at); if (x?.error) toast(x.error); return x; }, tabs = el('div', 'pways'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', T('Nối bằng'));
+    for (const [w, n] of [['tail', 'Tailscale'], ['link', T('VPS của tôi')]]) { const b = press(n, r.way === w ? async () => {} : go(w), ''); b.setAttribute('aria-pressed', r.way === w); tabs.append(b); } out.push(tabs);
     if (r.error) say(r.error, 'bad');
-    if (way === 'missing') {
+    if (way === 'none') {
+      say(T('Nah Link là chương trình nhỏ chạy trên VPS của bạn, chuyển dữ liệu đã mã hóa giữa máy này và điện thoại.')); const l = el('ol'), a = el('li', '', T('Cài lên VPS bằng một lệnh: ')), b = el('li', '', T('Dán mã nối mà nó in ra:')), f = el('form', 'pkey'), inp = el('input'), ok = el('button', 'primary', T('Nối'));
+      inp.placeholder = 'https://…#…'; inp.spellcheck = false; inp.autocomplete = 'off'; inp.value = phoneTyped; inp.setAttribute('aria-label', T('Mã nối')); inp.oninput = () => { phoneTyped = inp.value; };
+      f.onsubmit = async e => { e.preventDefault(); ok.disabled = true; const x = await go('link', inp.value.trim())(); ok.disabled = false; if (!x?.error) { phoneTyped = ''; lookPhone(); } }; f.append(inp, ok);
+      a.append(press(T('Mở hướng dẫn'), () => nah.openUrl(NAH_LINK), 'ghost pbox')); b.append(f); l.append(a, b); out.push(l);
+    } else if (way === 'connecting') { say(T`Đang nối với ${r.route.url.replace(/^https?:\/\//, '')}…`); if (r.route.failed) say(r.route.failed, 'bad'); row(press(T('Đổi mã nối'), go('link', ''), 'ghost pbox')); }
+    else if (way === 'missing') {
       say(T('Cài Tailscale một lần trên cả hai máy, đăng nhập cùng một tài khoản.')); const l = el('ol'), a = el('li', '', T('Trên máy này: ')), b = el('li', '', T('Trên điện thoại, quét mã này để tải:')); a.append(press(T('Mở trang tải'), () => nah.openUrl('https://tailscale.com/download'))); b.append(qrPic(r.get, T('Mã QR tới trang tải Tailscale'))); l.append(a, b); out.push(l);
       say(T('Cài xong, bảng này tự sang bước tiếp theo.'), 'dim');
     } else if (way === 'stopped') say(T('Mở Tailscale trên máy này và đăng nhập. Bảng này tự sang bước tiếp theo.'));
@@ -45,11 +55,11 @@ function paintPhone(r) {
     else if (way === 'off') say(T('Đang nối với Tailscale…'));
     else if (way === 'public') { say(T('Địa chỉ này đang mở ra cả internet vì lệnh tailscale funnel.'), 'bad'); row(press(T('Chỉ cho thiết bị của tôi vào'), () => nah.satLink())); }
     else if (r.qr) {
-      say(T('Trên điện thoại, bật Tailscale rồi quét mã này:')); out.push(qrPic(r.qr, T('Mã QR để ghép thiết bị')));
-      const p = say(T('Hoặc mở '), 'dim'), a = el('span', 'purl', r.route.url); p.append(a, T(' rồi nhập '), el('b', 'pcode', r.code.text.slice(0, 3) + ' ' + r.code.text.slice(3))); say('', 'dim left');
-    } else row(press(r.devices.length ? T('Thêm thiết bị') : T('Lấy mã mới'), () => lookPhone(true)));
+      say(r.way === 'link' ? T('Quét mã này bằng điện thoại:') : T('Trên điện thoại, bật Tailscale rồi quét mã này:')); out.push(qrPic(r.qr, T('Mã QR để ghép thiết bị')));
+      const p = say(T('Hoặc mở '), 'dim'), a = el('span', 'purl', r.route.url); p.append(a, T(' rồi nhập '), el('b', 'pcode', r.code.text.match(r.way === 'link' ? /.{4}/g : /.{3}/g).join(' '))); say('', 'dim left');
+    } else row(press(r.devices.length ? T('Thêm thiết bị') : T('Lấy mã mới'), () => lookPhone(true)), ...(r.way === 'link' ? [press(T('Đổi mã nối'), go('link', ''), 'ghost')] : []));
     if (r.devices?.length) {
-      const l = el('ul', 'pdev'); for (const d of r.devices) { const li = el('li'), s = el('span', '', d.name); s.append(el('span', 'dim', T`ghép ngày ${new Date(d.at).toLocaleDateString(LOC.time, { day: 'numeric', month: 'numeric' })}${d.push ? T(', có nhận thông báo') : ''}`)); const b = press(T('Gỡ'), () => nah.satDrop(d.id), 'ghost'); b.setAttribute('aria-label', T`Gỡ ${d.name}`); li.append(s, b); l.append(li); }
+      const l = el('ul', 'pdev'); for (const d of r.devices) { const li = el('li'), s = el('span', '', d.name); s.append(el('span', 'dim', (d.link ? 'VPS, ' : 'Tailscale, ') + T`ghép ngày ${new Date(d.at).toLocaleDateString(LOC.time, { day: 'numeric', month: 'numeric' })}${d.push ? T(', có nhận thông báo') : ''}`)); const b = press(T('Gỡ'), () => nah.satDrop(d.id), 'ghost'); b.setAttribute('aria-label', T`Gỡ ${d.name}`); li.append(s, b); l.append(li); }
       out.push(l);
     }
     const f = el('div', 'pfoot'); f.append(el('span', 'dim', T('Tắt app thì điện thoại vẫn xem được, tới khi các phiên chạy ngầm xong.')), off()); out.push(f);

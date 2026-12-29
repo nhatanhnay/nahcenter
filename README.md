@@ -237,13 +237,28 @@ Claude, ChatGPT and Gemini sessions run in a separate background process. If you
 
 The **View on your phone** button at the bottom left lets a phone or another laptop see every project in Nah Center: what is running and for how long, what needs you and what just finished. The page is called Nah Satellite. It is view only, so you can't answer or stop a session from it. It is off by default.
 
-You do this once:
+There are two ways to connect, chosen in the panel:
+
+- **Tailscale:** no server needed. Install a free app on the computer and the phone.
+- **My VPS:** if you have a VPS, install [Nah Link](https://github.com/nhatanhnay/nahlink) on it with one command. The phone needs nothing installed, and a domain is optional.
+
+### With Tailscale
 
 1. Install [Tailscale](https://tailscale.com/download) on this computer and on the phone, and sign in to both with the same account. It is a private network between your own machines. Its Personal plan is free, for non-commercial use only.
 2. Click **View on your phone**, then **Turn on remote view**. The first time, Tailscale may give you a page where you agree to turn on HTTPS. Your computer's Tailscale name then appears in the public certificate log, so don't put anything private in that name.
 3. Turn on Tailscale on the phone and scan the QR code. It works once, for 5 minutes.
 
-On Android, choose **Install app** in Chrome's menu to get an icon like any other app. On iPhone, open the address from the panel in Safari, add it to the Home Screen first, open it from there and type the 6-digit code, because Home Screen apps don't share sign-ins with Safari.
+### With a VPS
+
+1. On the VPS, run the command from the [Nah Link page](https://github.com/nhatanhnay/nahlink). At the end it prints a connection code that belongs to that VPS.
+2. Click **View on your phone**, **Turn on remote view**, choose **My VPS** and paste the code.
+3. Scan the QR code with your phone.
+
+This computer calls out to the VPS, so no port opens at home. Messages through the VPS are encrypted with a key that only the phone and this computer have. The web page itself comes from the VPS, so use only a VPS of your own.
+
+### On the phone
+
+On Android, choose **Install app** in Chrome's menu to get an icon like any other app. On iPhone, open the address from the panel in Safari, add it to the Home Screen first, open it from there and type the code from the panel, because Home Screen apps don't share sign-ins with Safari.
 
 Tap **Notifications** on the phone to hear when a project has needed you for more than 15 seconds, or when a run of a minute or longer finishes. Each kind can be turned on or off per device.
 
@@ -261,7 +276,7 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 
 - Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex and Gemini sessions go to Google through Antigravity CLI, and so does anything Claude hands to them.
 - Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Settings**.
-- View on your phone is off by default. When it is on, Nah Center listens only on the computer itself (127.0.0.1), Tailscale lets your devices in, and each device has to be paired with a code first. A device sees project names, session and tab names, status and times, never conversations or paths. If you turn on notifications on a device, the project name and status pass through the push service of your browser's maker (Google, Apple, Mozilla or Microsoft), encrypted so that it can't read them.
+- View on your phone is off by default. When it is on, each device has to be paired with a code first. With Tailscale, Nah Center listens only on the computer itself (127.0.0.1) and Tailscale lets your devices in. With a VPS, Nah Center calls out to your Nah Link; the VPS sees IP addresses, connection times and message sizes but can't read the content, unless someone takes over the VPS and changes the web page on it. A device sees project names, session and tab names, status and times, never conversations or paths. If you turn on notifications on a device, the project name and status pass through the push service of your browser's maker (Google, Apple, Mozilla or Microsoft), encrypted so that it can't read them.
 - Apart from those two, Nah Center contacts only GitHub, for updates, npm, to download libraries and Codex, and Google's release storage, to download Antigravity CLI if you use Gemini, plus whatever pages you open in its web tabs. It has no analytics and no server.
 
 ## Troubleshooting
@@ -280,7 +295,7 @@ To remove Nah Center: if you used the installer, go to Windows **Settings** → 
 
 ## Status
 
-A personal project, built for one person's daily work and shared as it is. Most checks run on Linux with a simulated WSL, and each installer is tried on a real Windows machine before release, but without WSL or a GPU. ChatGPT and Gemini sessions are tried there with the real Codex and Antigravity CLI, but with a stand-in for the model. The phone view has so far been tried with a simulated Tailscale. Problems are still possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
+A personal project, built for one person's daily work and shared as it is. Most checks run on Linux with a simulated WSL, and each installer is tried on a real Windows machine before release, but without WSL or a GPU. ChatGPT and Gemini sessions are tried there with the real Codex and Antigravity CLI, but with a stand-in for the model. The phone view has so far been tried with a simulated Tailscale and VPS. Problems are still possible. If something breaks, open an issue with what you did, your Windows version and the output of `node -v`. Please remove any project names or keys from screenshots first.
 
 Pull requests are welcome. The code is plain JavaScript without a build step: `src/main.js` is the Electron main process, `src/engine.js` talks to the Agent SDK, `src/codex.js` to Codex and `src/agy.js` to Antigravity CLI, all usually in the background process (`src/host.js`), `src/wsl.js` handles WSL, `src/satellite/` is the phone view, and the other files in `src/` are the interface.
 
