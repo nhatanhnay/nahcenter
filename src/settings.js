@@ -80,7 +80,7 @@ $('#update').onclick = async () => {
   // không phải cài thư viện thì phiên đang chạy vẫn chạy ngầm trong lúc app mở lại, khỏi phải đợi
   const n = busyChats().length; if (!n || (keepOn && !fresh_.install && !updWait)) return applyUpdate();
   openMenu($('#update'), [{ title: T`${n} phiên đang chạy`, sub: T('Muốn cập nhật thì app phải tắt rồi mở lại.') },
-    updWait ? [T('Thôi, không đợi nữa'), () => waitUpdate(false)] : [T('Đợi chạy xong rồi tự cập nhật'), () => waitUpdate(true)], [T('Cập nhật ngay'), applyUpdate, T('Cắt ngang việc đang chạy')]]);
+    updWait ? [T('Thôi, không đợi nữa'), () => waitUpdate(false)] : [T('Đợi chạy xong rồi tự cập nhật'), () => waitUpdate(true)], [T('Cập nhật ngay'), applyUpdate, T('Việc đang chạy dừng một lúc, mở lại thì tự chạy tiếp')]]);
 };
 setInterval(() => {
   if (!updWait) return; if (fresh_.state !== 'new') return waitUpdate(false);

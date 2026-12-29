@@ -16,6 +16,6 @@ module.exports = function engines(o) {
   Object.assign(calls, sat.calls);
   return {
     calls, chats,
-    loose: grace => all.forEach(e => e.loose(grace)), live: () => all.flatMap(e => e.live()), warm: () => claude.warm(), stopAll: () => { sat.stop(); all.forEach(e => e.stopAll()); }, hold: sat.hold,
+    loose: grace => all.forEach(e => e.loose(grace)), live: () => all.flatMap(e => e.live()), warm: () => claude.warm(), stopAll: () => { sat.stop(); all.forEach(e => e.stopAll()); }, hold: sat.hold, telling: sat.telling,
   };
 };

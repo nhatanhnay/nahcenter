@@ -86,6 +86,11 @@ async function pull() {
     const { s, j } = await call('/api/look'); if (s === 401) { lost(false); return pair(); } if (s !== 200) throw new Error(s);
     // Nah Center vừa đổi ngôn ngữ thì tải lại trang; thử một lần thôi, vì trang mới có khi tới sau một chút
     if (j.lang !== T.lang() && sessionStorage.lang !== j.lang) { sessionStorage.lang = j.lang; setTimeout(() => location.reload(), 1500); return; }
+    // Nah Center vừa lên bản mới: tải lại để lấy trang mới. Chưa tới thì thử lại sau một phút, ba lần là thôi
+    if (j.v && j.v !== document.documentElement.dataset.v) {
+      const [v, n, t] = (sessionStorage.v || '').split(' '), k = v === j.v ? +n : 0;
+      if (k < 3 && !(k && Date.now() - t < 60e3)) { sessionStorage.v = `${j.v} ${k + 1} ${Date.now()}`; setTimeout(() => location.reload(), 1500); return; }
+    }
     if (at) return; last = j; gotAt = Date.now(); skew = last.at - gotAt; lost(false); draw();
   } catch { if (at) return; lost(true); draw(); }
   if (!document.hidden) timer = setTimeout(pull, EVERY);

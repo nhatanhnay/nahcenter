@@ -2,13 +2,15 @@
 // Nằm trong tiến trình nền, nên app đã đóng mà phiên còn chạy thì điện thoại vẫn xem được và vẫn được báo.
 // Điện thoại vào bằng một trong hai đường: Tailscale (chỉ nghe trên 127.0.0.1, Tailscale đưa vào), hoặc Nah Link trên VPS của bạn (máy này gọi ra). Thiết bị nào cũng phải ghép bằng mã trước.
 const { T } = require('../i18n'), L = require('./link');
+// nạp hết từ đầu: app cập nhật thay file trong lúc tiến trình nền còn chạy, nạp dần thì thành nửa bản cũ nửa bản mới
+const makeTalk = require('./talk'), makePush = require('./push'), makeLook = require('./look'), makeServer = require('./server'), makeAlerts = require('./alerts'), qrOf = require('./qr');
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
 const PORT = Number(process.env.NAH_SAT_PORT) || 4874, EVERY = 2000, STAY = 30 * 60e3;      // STAY: app đang tắt mà việc vừa xong thì ở lại thêm chừng này cho điện thoại xem kết quả
 
 module.exports = function satellite({ data, chats, live, here, engine = {}, send, onRest = () => {} }) {
   const file = path.join(data, 'state.json'), dir = path.join(data, 'satellite'), WAY = path.join(dir, 'duong.json');
   let way = { way: 'tail' }; try { way = { ...way, ...JSON.parse(fs.readFileSync(WAY, 'utf8')) }; } catch {}      // { way: 'tail' | 'link', url, key, room }
-  const talk = require('./talk')({ dir, data, chats, calls: engine, send, here });
+  const talk = makeTalk({ dir, data, chats, calls: engine, send, here });
   const keep = o => { way = { ...way, ...o }; fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(WAY + '.moi', JSON.stringify(way), { mode: 0o600 }); fs.renameSync(WAY + '.moi', WAY); };
   let on = false, up = null, error = '', timer = null, again = null, tabs = null, state = {}, stamp = '', busy = false, endAt = 0, sending = 0; const ended = new Map();
   function saved() { try { const s = fs.statSync(file), k = s.mtimeMs + ' ' + s.size; if (k !== stamp) { state = JSON.parse(fs.readFileSync(file, 'utf8')); stamp = k; } } catch {} return state; }
@@ -21,9 +23,9 @@ module.exports = function satellite({ data, chats, live, here, engine = {}, send
     up.step(up.look.watch); up.link?.refresh(); if (!here() && !chats.size) onRest();
   }
   function start() {
-    if (up) return; const push = require('./push')(dir), look = require('./look')(talk.learn); error = '';
-    const srv = require('./server')({ dir, port: PORT, push, talk, look: () => up.last });
-    up = { srv, look, step: require('./alerts')(a => { sending++; srv.tell(a).finally(() => sending--); }), last: null }; turn(); timer = setInterval(turn, EVERY); enter();
+    if (up) return; const push = makePush(dir), look = makeLook(talk.learn); error = '';
+    const srv = makeServer({ dir, port: PORT, push, talk, look: () => up.last });
+    up = { srv, look, step: makeAlerts(a => { sending++; srv.tell(a).finally(() => sending--); }), last: null }; turn(); timer = setInterval(turn, EVERY); enter();
   }
   function enter() { if (way.way === 'tail') listen(); else if (way.url) up.link = L.link({ at: way, page: up.srv.page, onMessage: up.srv.relay, onHub: up.srv.hub }); }
   function exit() { clearTimeout(again); error = ''; up?.link?.stop(); if (up) up.link = null; up?.srv.stop(); up?.srv.noCode(); }
@@ -38,7 +40,7 @@ module.exports = function satellite({ data, chats, live, here, engine = {}, send
     // mọi thứ bảng "Xem trên điện thoại" cần. fresh: lấy mã ghép mới
     'sat:info': async fresh => {
       if (!on || !up) return { on: false }; if (fresh) up.srv.newCode(way.way); const route = way.way === 'tail' ? await net.route() : up.link ? up.link.route() : { state: 'none' }; if (!up) return { on: false };
-      const code = up.srv.code(); return { on, way: way.way, error, route, devices: up.srv.devices(), log: talk.log(), code, qr: route.state === 'on' && code ? require('./qr')(`${route.url}/#ma=${code.text}${way.way === 'link' ? '.' + way.room : ''}`) : null, get: way.way === 'tail' ? require('./qr')('https://tailscale.com/download') : null };
+      const code = up.srv.code(); return { on, way: way.way, error, route, devices: up.srv.devices(), log: talk.log(), code, qr: route.state === 'on' && code ? qrOf(`${route.url}/#ma=${code.text}${way.way === 'link' ? '.' + way.room : ''}`) : null, get: way.way === 'tail' ? qrOf('https://tailscale.com/download') : null };
     },
     // đổi đường vào. at: mã nối "https://địa-chỉ#khóa" mà Nah Link in ra; '' là quên Nah Link đang dùng
     'sat:way': async (w, at) => {
@@ -53,5 +55,5 @@ module.exports = function satellite({ data, chats, live, here, engine = {}, send
   };
   // vừa mở tiến trình nền: lần trước đang bật thì bật lại
   if (saved().sat) { on = true; setImmediate(() => on && start()); }
-  return { calls, stop, over: x => { if (on) ended.set(x.sid, !!x.bad); }, hold: () => on && !!up && up.srv.devices().length > 0 && (sending > 0 || up.step.pending() || (endAt > 0 && Date.now() - endAt < STAY)) };
+  return { calls, stop, over: x => { if (on) ended.set(x.sid, !!x.bad); }, telling: () => !!up && (sending > 0 || up.step.pending()), hold: () => on && !!up && up.srv.devices().length > 0 && (sending > 0 || up.step.pending() || (endAt > 0 && Date.now() - endAt < STAY)) };
 };

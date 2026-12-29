@@ -283,7 +283,11 @@ Anyone who holds that unlocked phone can then make sessions run commands on your
 
 ## Updates
 
-The app checks this repo when it starts and every 30 minutes. When `main` has a new commit, it downloads it and shows a button at the bottom left. The update is applied when you click that button or the next time you open the app. Sessions keep running in the background while the app reopens. If an update needs new packages, it asks first, and in that case running sessions have to stop: you can choose to wait, and the app updates by itself once every session has finished.
+The app checks this repo when it starts and every 30 minutes. When `main` has a new commit, it downloads it and shows a button at the bottom left. The update is applied when you click that button or the next time you open the app.
+
+After an update, the sessions you had open come back one after another, in the same project and tab order, with any text you were typing. If less than 1 GB of RAM is free, it stops there and the rest open when you click their tab. A terminal can't keep a running command, so it starts fresh in the same folder.
+
+Running sessions keep going in the background while the app reopens, still on the previous version. Once nothing is running, the background process switches to the new version, and that is when your phone gets the new page. If you don't want to wait, open **View on your phone** and click **Switch now**: sessions stop briefly and then continue. If an update needs new packages, running sessions also have to stop, so the app asks first: wait until they finish and update then, or update now.
 
 This means that you run whatever is on `main`. To decide for yourself, turn off **Update automatically from GitHub** in **Settings**. With a source install you can then use `git pull` when you want to. If you have changed files in the folder, the app does not overwrite them.
 

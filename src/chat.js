@@ -649,7 +649,8 @@ async function submit(t, given) {
   const images = given == null ? t.images : []; if (given == null) { t.images = []; t.last = t.ta.value.trim(); t.ta.value = ''; t.files = []; drawThumbs(t); }
   const uuid = crypto.randomUUID(); youSaid(t, text, images, uuid);
   if (t.authFail) { t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null; }      // vừa đăng nhập lại đúng tài khoản cũ: mở lại phiên để nhận đăng nhập mới
-  if (!await start_(t) || !await nah.chatSend(t.id, { uuid, text, images: images.map(({ type, data }) => ({ type, data })) })) {
+  t.moved = false; const push = async () => await start_(t) && await nah.chatSend(t.id, { uuid, text, images: images.map(({ type, data }) => ({ type, data })) });
+  if (!await push() && !(t.moved && await push())) {      // moved: đúng lúc tiến trình nền đang được thay thì gửi lại lần nữa
     setWorking(t, false); if (!t.err) { t.live = false; note(t, T('Chưa gửi được. Thử gửi lại.'), 'bad'); } t.ta.value ||= text; footer(t);
   }
 }
@@ -838,6 +839,7 @@ function onUser(t, m, old) {
     agentEnd(t, a, { completed: 'ok', failed: 'bad' }[g('status')] || 'stop', { total_tokens: +g('subagent_tokens') || +g('total_tokens'), tool_uses: +g('tool_uses'), duration_ms: +g('duration_ms') || 1 }); agentReport(t, a.id, g('status'), g('result'));
   }
   if (t.sent.has(m.uuid)) return;
+  if (texts[0]?.startsWith(GO_ON.slice(0, 60))) return void note(t, T`Nah Center vừa đổi sang bản mới, ${who(t)} chạy tiếp việc đang dở.`);
   if (texts[0]?.startsWith(GO.slice(0, 60))) return void note(t, T`Limit đã có lại, ${who(t)} chạy tiếp.`);
   const relay = relayOf(t, texts.join('\n'), m.origin); if (relay) return relay.forEach(r => { if (r.state) handEnd(t, r); report(t, r); });
   if (old ? m.is_meta : m.isSynthetic || m.local_command_run) return;

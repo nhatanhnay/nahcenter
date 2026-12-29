@@ -40,6 +40,8 @@ function paintPhone(r) {
     const go = (w, at) => async () => { phoneAsked = phoneGot = false; const x = await nah.satWay(w, at); if (x?.error) toast(x.error); return x; }, tabs = el('div', 'pways'); tabs.setAttribute('role', 'group'); tabs.setAttribute('aria-label', T('Nối bằng'));
     for (const [w, n] of [['tail', 'Tailscale'], ['link', T('VPS của tôi')]]) { const b = press(n, r.way === w ? async () => {} : go(w), ''); b.setAttribute('aria-pressed', r.way === w); tabs.append(b); } out.push(tabs);
     if (r.error) say(r.error, 'bad');
+    // vừa cập nhật mà tiến trình nền còn là bản trước, nên trang trên điện thoại cũng là bản trước
+    if (r.older) { say(r.older.n === 1 ? T('Điện thoại còn dùng bản cũ, vì một phiên đang chạy từ trước lần cập nhật. Chạy xong là tự đổi sang bản mới.') : r.older.n ? T`Điện thoại còn dùng bản cũ, vì ${r.older.n} phiên đang chạy từ trước lần cập nhật. Chạy xong là tự đổi sang bản mới.` : T('Điện thoại còn dùng bản cũ, đang tự đổi sang bản mới.'), 'pold'); if (r.older.n) row(press(T('Đổi ngay'), swapNow, 'ghost pbox')); }
     if (way === 'none') {
       say(T('Nah Link là chương trình nhỏ chạy trên VPS của bạn, chuyển dữ liệu đã mã hóa giữa máy này và điện thoại.')); const l = el('ol'), a = el('li', '', T('Cài lên VPS bằng một lệnh: ')), b = el('li', '', T('Dán mã nối mà nó in ra:')), f = el('form', 'pkey'), inp = el('input'), ok = el('button', 'primary', T('Nối'));
       inp.placeholder = 'https://…#…'; inp.spellcheck = false; inp.autocomplete = 'off'; inp.value = phoneTyped; inp.setAttribute('aria-label', T('Mã nối')); inp.oninput = () => { phoneTyped = inp.value; };
@@ -60,8 +62,9 @@ function paintPhone(r) {
     } else row(press(r.devices.length ? T('Thêm thiết bị') : T('Lấy mã mới'), () => lookPhone(true)), ...(r.way === 'link' ? [press(T('Đổi mã nối'), go('link', ''), 'ghost')] : []));
     if (r.devices?.length) {
       const l = el('ul', 'pdev'); for (const d of r.devices) { const li = el('li'), s = el('span', '', d.name); s.append(el('span', 'dim', (d.link ? 'VPS, ' : 'Tailscale, ') + T`ghép ngày ${new Date(d.at).toLocaleDateString(LOC.time, { day: 'numeric', month: 'numeric' })}${d.push ? T(', có nhận thông báo') : ''}`)); const b = press(T('Gỡ'), () => nah.satDrop(d.id), 'ghost'); b.setAttribute('aria-label', T`Gỡ ${d.name}`); li.append(s, b); l.append(li);
+        if (!('ctl' in d)) continue;      // bản cũ chưa có phần trả lời và duyệt
         const c = el('li', 'pctl'), g = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = d.ctl; i.setAttribute('role', 'switch'); i.setAttribute('aria-label', T`Cho ${d.name} trả lời và duyệt`); i.onchange = async () => { i.disabled = true; await nah.satCtl(d.id, i.checked); lookPhone(); }; g.append(i, el('span', '', T('Cho trả lời và duyệt'))); c.append(g); l.append(c); }
-      out.push(l); say(r.devices.some(d => d.link) ? T('Bật mục này thì ai cầm thiết bị đó, hoặc chiếm được VPS, có thể cho phiên chạy lệnh trên máy này.') : T('Bật mục này thì ai cầm thiết bị đó có thể cho phiên chạy lệnh trên máy này.'), 'dim');
+      out.push(l); if ('ctl' in r.devices[0]) say(r.devices.some(d => d.link) ? T('Bật mục này thì ai cầm thiết bị đó, hoặc chiếm được VPS, có thể cho phiên chạy lệnh trên máy này.') : T('Bật mục này thì ai cầm thiết bị đó có thể cho phiên chạy lệnh trên máy này.'), 'dim');
       if (r.log?.length) { const h = el('div', 'plog'); h.append(el('b', '', T('Vừa làm từ điện thoại'))); for (const x of r.log) { const w = { yes: T('Đồng ý'), no: T('Từ chối'), say: T('Nhắn') }[x.kind], q = el('p', 'dim', `${new Date(x.at).toLocaleString(LOC.time, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${w} · ${x.what}`); q.title = `${x.device} · ${x.title}\n${x.what}`; h.append(q); } out.push(h); }
     }
     const f = el('div', 'pfoot'); f.append(el('span', 'dim', T('Tắt app thì điện thoại vẫn xem được, tới khi các phiên chạy ngầm xong.')), off()); out.push(f);

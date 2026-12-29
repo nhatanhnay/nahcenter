@@ -8,6 +8,7 @@ const lines = (sock, fn) => { let buf = ''; sock.setEncoding('utf8'); sock.on('d
 module.exports = { PROTO, lines, info: data => path.join(data, 'host.json'), done: data => path.join(data, 'done.json') };
 if (require.main !== module) return;
 
+const CODE = require('./code');      // tính ngay lúc mở, trước khi có bản cập nhật nào thay file
 const DATA = process.argv[2], INFO = module.exports.info(DATA), DONE = module.exports.done(DATA), token = crypto.randomBytes(24).toString('hex'), name = `nahcenter-${crypto.randomBytes(8).toString('hex')}`;
 const pipe = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : path.join(os.tmpdir(), name + '.sock');
 const log = e => { try { fs.appendFileSync(path.join(DATA, 'host.log'), `${new Date().toISOString()} ${e?.stack || e}\n`); } catch {} };
@@ -25,17 +26,19 @@ function quit() {
   if (process.platform !== 'win32') fs.rmSync(pipe, { force: true }); process.exit(0);
 }
 const own = {      // mấy lệnh này giữ nguyên qua mọi phiên bản, để app mới vẫn hỏi được tiến trình nền của bản cũ
-  'host:who': () => ({ proto: PROTO, pid: process.pid, live: eng.live() }),
+  'host:who': () => ({ proto: PROTO, pid: process.pid, live: eng.live(), code: CODE }),
   'host:loose': () => { eng.loose(20000); return eng.live(); },      // giao diện vừa tải lại: để nó nhận lại các phiên
   'host:chats': () => [...eng.chats.values()].map(c => ({ id: c.id, pid: c.pid, distro: c.wsl?.distro || '' })),
   'host:lang': l => { T.set(l); return true; },
+  // app bản mới xin thay: chỉ nhường khi không còn gì chạy dở và không còn thông báo nào đang đợi gửi
+  'host:bow': () => { if (eng.live().length || eng.telling()) return false; eng.stopAll(); setTimeout(quit, 300); return true; },
   'host:stop': () => { eng.stopAll(); setTimeout(quit, 300); return true; },
 };
 const server = net.createServer(sock => {
   let me = false;
   sock.on('error', () => {});
   lines(sock, async m => {
-    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, ais: ['gpt', 'gem', 'sat'] }) + '\n'); }
+    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, code: CODE, ais: ['gpt', 'gem', 'sat'] }) + '\n'); }
     const f = own[m.call] || (sock === app && eng.calls[m.call]), back = o => { if (!sock.destroyed) sock.write(JSON.stringify({ n: m.n, ...o }) + '\n'); };
     if (!f) return back({ no: T('Không có lệnh này.') });
     try { back({ ok: await f(...(m.args || [])) ?? null }); } catch (e) { back({ no: e.message }); }

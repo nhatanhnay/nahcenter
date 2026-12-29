@@ -129,7 +129,7 @@ const THEME = {       // màu terminal của VS Code
   black: '#000000', red: '#cd3131', green: '#0dbc79', yellow: '#e5e510', blue: '#2472c8', magenta: '#bc3fbc', cyan: '#11a8cd', white: '#e5e5e5',
   brightBlack: '#666666', brightRed: '#f14c4c', brightGreen: '#23d18b', brightYellow: '#f5f543', brightBlue: '#3b8eea', brightMagenta: '#d670d6', brightCyan: '#29b8db', brightWhite: '#e5e5e5',
 };
-function newTerm(p, { cmd, name, sid, noEnter } = {}) {
+function newTerm(p, { cmd, name, sid, noEnter, quiet } = {}) {
   const x = new Terminal({
     theme: THEME, fontFamily: "Consolas, 'Courier New', monospace", fontSize: sizes.mono, lineHeight: 1.1,
     scrollback: 3000, cursorBlink: true, allowProposedApi: true, minimumContrastRatio: 4.5,
@@ -143,10 +143,8 @@ function newTerm(p, { cmd, name, sid, noEnter } = {}) {
     name: name || p.wsl || shells.find(s => s.id === (sid || shellId))?.name || 'Terminal' };
   terms.set(t.id, t);
   p.terms.push(t);
-  p.cur = p.terms.length - 1;
-  render();                       // gắn host vào trang trước khi mở xterm
-  x.open(host);
-  fit.fit();
+  // mở lại sau khi cập nhật: tab có sẵn, shell chỉ chạy khi bạn xem tới nó
+  if (quiet) t.begin = () => { t.begin = null; x.open(host); fit.fit(); start(t, p, sid, cmd); }; else { p.cur = p.terms.length - 1; render(); x.open(host); fit.fit(); }      // gắn host vào trang trước khi mở xterm
   x.attachCustomKeyEventHandler(e => keys(e, t));
   x.onData(d => {
     if (t.dead) { if (d === '\r') restart(t); return; }
@@ -169,6 +167,7 @@ function newTerm(p, { cmd, name, sid, noEnter } = {}) {
     if (x.hasSelection()) { navigator.clipboard.writeText(x.getSelection()); x.clearSelection(); }
     else x.paste(await navigator.clipboard.readText());
   });
+  if (quiet) { t.sid = sid || shellId; t.cmd = cmd; return t; }
   start(t, p, sid, cmd);
   focusActive();
   return t;
@@ -444,7 +443,7 @@ function fillPane(s, p, i) {
     if (!p.rest) wakeTab(t);
     if (body.firstChild !== t.host || body.children.length > 1) {
       const top = t.log?.scrollTop; body.replaceChildren(t.host);
-      if (t.kind === 'chat') { if (t.stick) scroll(t); else t.log.scrollTop = top; wakeLog(t); } else if (t.x?.element) requestAnimationFrame(() => fitIn(body));
+      if (t.kind === 'chat') { if (t.stick) scroll(t); else t.log.scrollTop = top; wakeLog(t); } else if (t.begin) t.begin(); else if (t.x?.element) requestAnimationFrame(() => fitIn(body));
     }
     if (t.kind === 'chat') { openChat(t); drawMapButton(t); if (t.map) drawMap(t); } else t.sync?.();
   }
@@ -519,6 +518,7 @@ function paint() {
 function tellTabs() {
   const l = projects.map(p => ({ path: p.path, tabs: p.terms.filter(t => t.kind === 'chat' || t.kind === 'term').map(t => ({ id: t.id, kind: t.kind, title: label(t), state: t.status, ...(t.kind === 'chat' ? { sid: t.sid || '', bad: !!t.final?.bad } : { used: !!t.used }) })) })), s = JSON.stringify(l);
   if (s !== tellTabs.last) { tellTabs.last = s; nah.tabs(l); }
+  noteOpen();
 }
 
 // ================= usage =================
@@ -597,6 +597,7 @@ nah.onAdd(addProjects);
   // luôn chỉ một ô; bản cũ có thể đã lưu 2 hoặc 4 ô nên lấy ô đang dùng
   const last = s.layout?.slots?.[s.layout.active || 0];
   slots = [byId(last) ? last : projects[0]?.id ?? null];
+  if (s.open) reopenTabs(s.open, s.cut, s.live || [], s.done || []); openReady = true; if (s.open === null) reopenRecent();
   if (s.add.length) addProjects(s.add); else { render(); wake(); focusActive(); }
   wakeHolds(); wakeLive(s.live || [], s.done || []);
   if (projects.some(p => p.wsl)) branches();

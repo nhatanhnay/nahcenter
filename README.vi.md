@@ -397,7 +397,9 @@ Lần mở sau, các project và phiên Claude được mở lại.
 ## Cập nhật
 
 App tự hỏi GitHub lúc mở và mỗi 30 phút. Có commit mới thì nó tải sẵn và hiện nút "Có bản mới, cập nhật" ở góc trái dưới. Bấm nút đó thì app tắt, thay file rồi tự mở lại; không bấm thì lần mở app kế tiếp cũng tự áp dụng. Phải cài thêm thư viện thì app hỏi trước, vì mất vài phút.
-Phiên đang chạy vẫn chạy ngầm trong lúc app mở lại. Riêng lần nào phải cài thêm thư viện thì phiên phải dừng, nên app hỏi: đợi các phiên xong rồi tự cập nhật, hoặc cập nhật ngay.
+Cập nhật xong thì các phiên đang mở tự mở lại lần lượt, đúng project, đúng thứ tự tab, còn nguyên chữ đang gõ. Máy còn dưới 1 GB RAM thì dừng ở đó, phần còn lại bấm vào tab mới mở. Terminal không giữ được lệnh đang chạy, nên mở lại từ đầu ở đúng folder.
+
+Phiên đang chạy vẫn chạy ngầm trong lúc app mở lại, bằng bản trước. Rảnh hết thì phần chạy ngầm tự đổi sang bản mới, và lúc đó điện thoại mới có trang mới. Không muốn đợi thì mở **Xem trên điện thoại**, bấm **Đổi ngay**: phiên dừng một chút rồi tự chạy tiếp. Lần nào phải cài thêm thư viện thì phiên cũng phải dừng, nên app hỏi: đợi các phiên xong rồi tự cập nhật, hoặc cập nhật ngay.
 
 Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn tự quyết thì tắt ở Cài đặt, mục "Tự cập nhật từ GitHub", rồi khi nào cần thì tự `git pull`. Nếu bạn có sửa code trong folder nahcenter thì app không ghi đè.
 

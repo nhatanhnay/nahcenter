@@ -8,6 +8,9 @@ const FILES = new Map(['index.html', 'app.js', 'chat.js', 'en.js', 'i18n.js', 's
 const HEAD = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; frame-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cross-Origin-Resource-Policy': 'same-origin' };
 // khung cho file HTML: chạy ở một nguồn riêng không tên, không thấy khóa, cookie hay trang Satellite, và không ra được mạng
 const FRAME = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts";
+// đọc sẵn vào bộ nhớ, để một tiến trình nền luôn đưa ra trọn một bản. V: dấu của bản này, điện thoại thấy khác thì tự tải lại trang
+const SRC = new Map([...FILES.values()].map(f => [f, fs.readFileSync(f === 'i18n.js' ? path.join(__dirname, '..', f) : path.join(WEB, f))]));
+const V = [...SRC].reduce((h, [f, b]) => h.update(f + '\0').update(b), crypto.createHash('sha256')).digest('hex').slice(0, 12);
 const COOKIE = '__Host-nah', CODE_LIFE = 5 * 60e3, TRIES = 5, IDLE = 90 * 86400e3;
 const hash = s => crypto.createHash('sha256').update(s).digest('hex'), same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const nameOf = ua => /Android/i.test(ua) ? T('Điện thoại Android') : /iPhone/i.test(ua) ? 'iPhone' : /iPad/i.test(ua) ? 'iPad' : /Windows/i.test(ua) ? T('Máy Windows') : /Macintosh/i.test(ua) ? T('Máy Mac') : /Linux/i.test(ua) ? T('Máy Linux') : T('Thiết bị khác');
@@ -30,7 +33,7 @@ module.exports = function server({ look, dir, port, push, talk }) {
   // những gì một thiết bị đã ghép gọi được, đi đường nào cũng vậy: [mã trạng thái, trả lời]
   async function api(me, post, url, o, lane) {
     const wants = () => ({ key: push.key, want: me.push?.want || null });
-    if (!post && url === '/api/look') return [200, { ...look(), lang: T.lang() }];
+    if (!post && url === '/api/look') return [200, { ...look(), lang: T.lang(), v: V }];
     if (!post && url === '/api/push') return [200, wants()];
     if (post && url === '/api/push') {
       const { sub, want } = o; if (!valid(sub)) return [400, { error: T('Trình duyệt này dùng máy chủ thông báo chưa được hỗ trợ.') }];
@@ -83,8 +86,8 @@ module.exports = function server({ look, dir, port, push, talk }) {
     const b = web(f, 'tail'); r.writeHead(200, { ...HEAD, 'Content-Type': TYPE[f.split('.').pop()], ...(f === 'khung.html' ? { 'Content-Security-Policy': FRAME } : {}), 'Cache-Control': 'no-cache' }); r.end(q.method === 'HEAD' ? undefined : b);
   }
   function web(f, way) {
-    const b = fs.readFileSync(f === 'i18n.js' ? path.join(__dirname, '..', f) : path.join(WEB, f));
-    return f === 'index.html' ? String(b).replace('lang="vi"', `lang="${T.lang()}" data-way="${way}"`) : f === 'app.webmanifest' ? JSON.stringify({ ...JSON.parse(b), lang: T.lang(), description: T('Xem mọi project trong Nah Center') }) : b;
+    const b = SRC.get(f);
+    return f === 'index.html' ? String(b).replace('lang="vi"', `lang="${T.lang()}" data-way="${way}" data-v="${V}"`) : f === 'app.webmanifest' ? JSON.stringify({ ...JSON.parse(b), lang: T.lang(), description: T('Xem mọi project trong Nah Center') }) : b;
   }
   let s = null, kept = {};
   return {

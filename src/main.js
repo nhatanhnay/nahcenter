@@ -180,11 +180,11 @@ function createWindow() {
           message: T`${atWork} phiên đang làm dở`,
           detail: T`Để chạy ngầm thì các phiên làm tiếp khi app đã tắt, mở lại Nah Center là thấy kết quả.${lost ? T` ${lost} đang có việc sẽ bị dừng.` : ''}`,
         });
-        if (r === 2) { e.preventDefault(); updating = false; return; } keepRun = r === 0;
+        if (r === 2) { e.preventDefault(); if (updating) saveState({ cut: undefined }); updating = false; return; } keepRun = r === 0; if (!keepRun && updating) saveState({ cut: undefined });      // bạn chọn dừng hết thì mở lại không tự chạy tiếp
       } else if (dialog.showMessageBoxSync(win, {
         type: 'question', buttons: [T('Đóng'), T('Ở lại')], defaultId: 1, cancelId: 1, noLink: true, message: T('Đóng Nah Center?'),
         detail: T`${lost} đang có việc sẽ bị dừng. Danh sách project và các phiên vẫn được giữ.`,
-      }) === 1) { e.preventDefault(); updating = false; return; }
+      }) === 1) { e.preventDefault(); if (updating) saveState({ cut: undefined }); updating = false; return; }
     }
     saveState({ bounds: win.getNormalBounds(), maximized: win.isMaximized() });
   });
@@ -218,7 +218,7 @@ ipcMain.handle('init', async () => {
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
     add: await describe(pending.splice(0)), live, done: chats.bridge.done(), keep: s.keep !== false, sat: !!s.sat, drafts: s.drafts || {},
-    platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, meters: s.meters !== false, autoGo: s.autoGo !== false, updated: await justUpdated(),
+    platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, meters: s.meters !== false, autoGo: s.autoGo !== false, updated: await justUpdated(), ...reopen(s),
     build: WIN ? Number(os.release().split('.')[2]) : 0,
   };
 });
@@ -294,7 +294,9 @@ let tabsNow = null;
 const satOn = () => !!loadState().sat && !left;
 // tên và trạng thái từng tab như ở cột trái, không có nội dung; tắt Satellite thì không gửi đi đâu
 ipcMain.on('tabs', (_, projects) => { tabsNow = projects; if (satOn()) chats.sat('tabs', [projects]); });
-ipcMain.handle('sat:info', (_, fresh) => chats.sat('info', [!!fresh], true));
+ipcMain.handle('sat:info', async (_, fresh) => { const r = await chats.sat('info', [!!fresh], true); return r && r.on ? { ...r, older: await chats.bridge.older() } : r; });
+// thay ngay tiến trình nền bản cũ, giao diện đã hỏi bạn trước
+ipcMain.handle('host:swap', () => chats.bridge.swap());
 ipcMain.handle('sat:set', async (_, v) => { saveState({ sat: !!v }); const r = await chats.sat('set', [!!v], true); if (r?.error) saveState({ sat: false }); else keepSat(); return r; });
 ipcMain.handle('sat:link', () => chats.sat('link', [], true));
 ipcMain.handle('sat:way', (_, w, at) => chats.sat('way', at === undefined ? [w] : [w, at], true));
@@ -322,8 +324,11 @@ function relaunch() {
   const node = nodeExe(); if (!node) return false;
   spawn(node, [path.join(ROOT, 'bin', 'nah.js'), `--cap-nhat=${process.pid}`, ...pending.map(f => `--folder=${f}`)], { cwd: up.packed(ROOT) ? DATA : ROOT, detached: true, stdio: 'ignore', windowsHide: true, env: { ...cleanEnv(), ...(up.packed(ROOT) ? { ELECTRON_RUN_AS_NODE: '1' } : {}) } }).unref(); return true;
 }
-ipcMain.handle('update:apply', (_, sure) => { if (update.state !== 'new' || !nodeExe()) return false; updating = true; if (sure && (!atWork || update.install || (loadState().keep !== false && chats.bridge.background()))) forceClose = true; app.quit(); return true; });
+ipcMain.handle('update:apply', (_, sure) => { if (update.state !== 'new' || !nodeExe()) return false; updating = true; if (sure && (!atWork || update.install || (loadState().keep !== false && chats.bridge.background()))) forceClose = true; saveState({ cut: Date.now() }); app.quit(); return true; });
 app.on('will-quit', () => { try { if (fs.readFileSync(up.pidFile, 'utf8') === String(process.pid)) fs.rmSync(up.pidFile, { force: true }); } catch {} if (updating) { updating = false; relaunch(); } });
+// app mở lại sau khi cập nhật: những tab đang mở lúc đó, để giao diện mở lại hết (reopen.js). cut: chính lần cập nhật làm app tắt, nên phiên bị dừng giữa chừng thì chạy tiếp
+let gave = false;
+function reopen(s) { if (gave) return {}; gave = true; const cut = !!s.cut && Date.now() - s.cut < 60 * 60e3; if (s.cut) saveState({ cut: undefined }); return seen ? { open: s.open || null, cut } : {}; }
 async function justUpdated() { if (!seen) return null; if (seen === 'loi') return { error: true }; const news = await up.newsSince(ROOT, seen); return news ? { news } : null; }
 ipcMain.on('notify', (_, o) => toasts.show(o));
 ipcMain.on('unnotify', (_, id) => toasts.clear(id));
