@@ -12,12 +12,14 @@ const DATA = process.argv[2], INFO = module.exports.info(DATA), DONE = module.ex
 const pipe = process.platform === 'win32' ? `\\\\.\\pipe\\${name}` : path.join(os.tmpdir(), name + '.sock');
 const log = e => { try { fs.appendFileSync(path.join(DATA, 'host.log'), `${new Date().toISOString()} ${e?.stack || e}\n`); } catch {} };
 process.on('uncaughtException', log); process.on('unhandledRejection', log);
-let app = null, bye = null;
+let app = null, bye = null, up = false;
 const tell = o => { if (app && !app.destroyed) app.write(JSON.stringify(o) + '\n'); };
-const eng = require('./engines')({ data: DATA, env: require('./env'), version: process.argv[3] || '', send: (ev, ...args) => { tell({ ev, args }); if (ev === 'chat:end') rest(); }, onUsage: (...args) => tell({ ev: 'usage', args }), onIdle: finished, onStop: () => rest() });
+const eng = require('./engines')({ data: DATA, env: require('./env'), version: process.argv[3] || '', send: (ev, ...args) => { tell({ ev, args }); if (ev === 'chat:end') rest(); }, onUsage: (...args) => tell({ ev: 'usage', args }), onIdle: finished, onStop: () => rest(), here: () => !!app });
 // phiên chạy xong lúc app đang tắt: ghi lại để lần mở sau app báo
 function finished(x) { let all = []; try { all = JSON.parse(fs.readFileSync(DONE, 'utf8')); } catch {} try { fs.writeFileSync(DONE, JSON.stringify([...all.filter(y => y.sid !== x.sid), x].slice(-50))); } catch (e) { log(e); } setTimeout(rest, 50); }
-function rest() { clearTimeout(bye); if (!app && !eng.chats.size) bye = setTimeout(() => { if (!app && !eng.chats.size) quit(); }, 1500); }
+// Satellite đang bật thì ở lại thêm một lúc sau khi việc xong, để điện thoại còn nhận thông báo và xem được kết quả
+const idle = () => up && !app && !eng.chats.size && !eng.hold();
+function rest() { if (!idle()) return clearTimeout(bye); clearTimeout(bye); bye = setTimeout(() => { if (idle()) quit(); }, 1500); }
 function quit() {
   try { if (JSON.parse(fs.readFileSync(INFO, 'utf8')).pid === process.pid) fs.rmSync(INFO, { force: true }); } catch {}
   if (process.platform !== 'win32') fs.rmSync(pipe, { force: true }); process.exit(0);
@@ -26,8 +28,6 @@ const own = {      // mấy lệnh này giữ nguyên qua mọi phiên bản, đ
   'host:who': () => ({ proto: PROTO, pid: process.pid, live: eng.live() }),
   'host:loose': () => { eng.loose(20000); return eng.live(); },      // giao diện vừa tải lại: để nó nhận lại các phiên
   'host:chats': () => [...eng.chats.values()].map(c => ({ id: c.id, pid: c.pid, distro: c.wsl?.distro || '' })),
-  // cho Nah Satellite: đủ để biết phiên nào đang làm, đang đợi gì, từ lúc nào. Chỉ có tên công cụ của câu hỏi, không có nội dung.
-  'host:look': () => { const on = new Set(eng.live().map(x => x.id)); return [...eng.chats.values()].map(c => ({ sid: c.sid || c.id, cwd: c.cwd, title: c.title || c.wish || '', busy: on.has(c.id), since: c.turn ? c.since : 0, asks: [...c.asks.values()].map(a => a.show.name), bad: !!c.said?.bad })); },
   'host:lang': l => { T.set(l); return true; },
   'host:stop': () => { eng.stopAll(); setTimeout(quit, 300); return true; },
 };
@@ -35,13 +35,13 @@ const server = net.createServer(sock => {
   let me = false;
   sock.on('error', () => {});
   lines(sock, async m => {
-    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, ais: ['gpt', 'gem'] }) + '\n'); }
+    if (!me) { if (m.token !== token) return sock.destroy(); me = true; if (!m.peek) { T.set(m.lang); app?.destroy(); app = sock; clearTimeout(bye); } return void sock.write(JSON.stringify({ hi: true, proto: PROTO, pid: process.pid, ais: ['gpt', 'gem', 'sat'] }) + '\n'); }
     const f = own[m.call] || (sock === app && eng.calls[m.call]), back = o => { if (!sock.destroyed) sock.write(JSON.stringify({ n: m.n, ...o }) + '\n'); };
     if (!f) return back({ no: T('Không có lệnh này.') });
     try { back({ ok: await f(...(m.args || [])) ?? null }); } catch (e) { back({ no: e.message }); }
   });
-  sock.on('close', () => { if (app === sock) { app = null; eng.loose(0); rest(); } });
+  sock.on('close', () => { if (app === sock) { app = null; eng.loose(0); up = true; rest(); } });
 });
 server.on('error', e => { log(e); process.exit(1); });
-server.listen(pipe, () => { fs.writeFileSync(INFO + '.moi', JSON.stringify({ pid: process.pid, pipe, token, proto: PROTO }), { mode: 0o600 }); fs.renameSync(INFO + '.moi', INFO); eng.warm(); setTimeout(rest, 15000); });
+server.listen(pipe, () => { fs.writeFileSync(INFO + '.moi', JSON.stringify({ pid: process.pid, pipe, token, proto: PROTO }), { mode: 0o600 }); fs.renameSync(INFO + '.moi', INFO); eng.warm(); setTimeout(() => { up = true; rest(); }, 15000); });
 process.on('SIGTERM', () => { eng.stopAll(); quit(); });

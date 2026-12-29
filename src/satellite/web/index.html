@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#181818">
+<meta name="color-scheme" content="dark">
+<title>Nah Satellite</title>
+<link rel="manifest" href="/app.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Nah Satellite</h1>
+  <button id="bell" class="ghost" data-t hidden>Thông báo</button>
+</header>
+<p id="lost" class="bar warn" role="status" hidden></p>
+<main id="main" aria-busy="true"></main>
+<dialog id="notices" aria-labelledby="ntitle">
+  <h2 id="ntitle" data-t>Thông báo trên thiết bị này</h2>
+  <label class="opt"><span><span data-t>Project cần bạn</span><small data-t>Khi quá 15 giây bạn chưa trả lời</small></span><input type="checkbox" id="wneed" role="switch"></label>
+  <label class="opt"><span><span data-t>Phiên vừa xong</span><small data-t>Lượt chạy từ 1 phút trở lên</small></span><input type="checkbox" id="wdone" role="switch"></label>
+  <p id="nerr" class="err" role="alert"></p>
+  <p class="dim small" data-t>Thông báo chỉ có tên project và trạng thái, được mã hóa trên máy tính. Nó đi qua máy chủ thông báo của hãng làm trình duyệt, hãng đó không đọc được nội dung.</p>
+  <div class="row"><button id="ntest" class="ghost" data-t hidden>Gửi thử</button><button id="nclose" class="primary" data-t>Xong</button></div>
+</dialog>
+<script src="/en.js"></script>
+<script src="/i18n.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

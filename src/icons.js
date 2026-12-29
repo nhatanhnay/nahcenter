@@ -1,7 +1,7 @@
 'use strict';
 // Mọi icon của app. Hình và hiệu ứng rê chuột lấy từ It's Hover (https://www.itshover.com), giấy phép Apache 2.0, xem icons-LICENSE.txt.
 // Đã sửa: bản gốc là React và Motion, ở đây là SVG thường và Web Animations; nét thống nhất đầu tròn; hiệu ứng chạy một lần rồi thôi.
-// Riêng plus, minus, folder, stop, slash, left là vẽ thêm cho cùng kiểu, vì bộ đó không có.
+// Riêng phone, plus, minus, folder, stop, slash, left là vẽ thêm cho cùng kiểu, vì bộ đó không có.
 // Mỗi icon: [khung vẽ, hình, hiệu ứng]. Hiệu ứng: [lớp, các mốc, mili giây, trễ].
 const P = (d, c) => `<path${c ? ` class="${c}"` : ''} d="${d}"/>`, G = (c, ...s) => `<g class="${c}">${s.join('')}</g>`, L = (d, c) => `<path pathLength="1" class="${c}" d="${d}"/>`;
 const mv = (...t) => ({ transform: t }), pen = { strokeDasharray: ['0 1.2', '1.2 0'] };
@@ -34,6 +34,7 @@ const ICONS = {
   out: [24, P('M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6') + G('a', P('M11 13l9 -9'), P('M15 4h5v5')), [['a', mv('none', 'translate(2px,-2px)', 'none'), 450]]],
   side: [24, P('M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z') + P('M9 4l0 16', 'a'), [['a', mv('none', 'translateX(-2px)', 'none'), 450]]],
   download: [24, P('M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4') + G('a', P('M12 15V3'), P('m7 10 5 5 5-5')), [['a', { transform: ['none', 'translateY(6px)', 'translateY(-6px)', 'none'], opacity: [1, 0, 0, 1], offset: [0, .45, .55, 1] }, 900]]],
+  phone: [24, G('a', P('M7 5a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2z'), P('M11 17.5h2')), [['a', mv('none', 'rotate(-10deg)', 'rotate(8deg)', 'none'), 500]]],
   gear: [32, G('a', P('M21 16a5 5 0 1 1 -10 0a5 5 0 0 1 10 0z'), P('m30,17.5v-3l-3.388-1.355c-.25-.933-.617-1.815-1.089-2.633l1.436-3.351-2.121-2.121-3.351,1.436c-.817-.472-1.7-.838-2.633-1.089l-1.355-3.388h-3l-1.355,3.388c-.933.25-1.815.617-2.633,1.089l-3.351-1.436-2.121,2.121 1.436,3.351c-.472.817-.838,1.7-1.089,2.633l-3.388,1.355v3l3.388,1.355c.25.933.617,1.815,1.089,2.633l-1.436,3.351 2.121,2.121 3.351-1.436c.817.472 1.7.838 2.633,1.089l1.355,3.388h3l1.355-3.388c.933-.25 1.815-.617 2.633-1.089l3.351,1.436 2.121-2.121-1.436-3.351c.472-.817.838-1.7 1.089-2.633l3.388-1.355Z')), [['a', mv('none', 'rotate(180deg)'), 900]]],
   plus: [24, G('a', P('M12 5l0 14'), P('M5 12l14 0')), [['a', mv('none', 'rotate(90deg)'), 350]]],
   minus: [24, P('M5 12l14 0', 'a'), [['a', mv('none', 'scaleX(.7)', 'none'), 300]]],

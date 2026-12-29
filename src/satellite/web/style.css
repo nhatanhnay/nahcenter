@@ -1,0 +1,75 @@
+/* Cùng bộ màu và vòng số với Nah Center (Dark Modern của VS Code) */
+:root{
+  --bg:#181818; --pane:#1f1f1f; --lift:#37373d; --line:#2b2b2b; --edge:#454545;
+  --text:#cccccc; --dim:#9d9d9d; --run:#4daafc; --need:#cca700; --done:#89d185; --bad:#f85149; --btn:#0078d4;
+  --wsl:#b180d7; --gpt:#ce9178; --gem:#9cdcfe;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--bg);color:var(--text);font:400 15px/1.45 "Segoe UI",Roboto,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{margin:0 auto;max-width:640px;min-height:100dvh;padding:env(safe-area-inset-top) max(12px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+h1,h2,p,ul{margin:0;padding:0} ul{list-style:none}
+button,input{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--run);outline-offset:2px}
+.primary{background:var(--btn);color:#fff}
+.ghost{border:1px solid var(--edge)}
+button:disabled{opacity:.5;cursor:default}
+header button{white-space:nowrap;font-size:14px}
+@media (max-width:359px){header{gap:6px} header button{padding:0 8px} h1{font-size:15px}}
+.err{color:var(--bad);font-size:14px}
+.small{font-size:13px}
+.dim{color:var(--dim)}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+h1{font-size:17px;font-weight:600}
+.bar{padding:8px 12px;margin-bottom:8px;border-radius:6px;background:var(--pane);border:1px solid var(--line);color:var(--dim);font-size:14px}
+.bar.warn{color:var(--need)}
+.stale .group{opacity:.5}
+
+.group{margin-top:20px}.group:first-child{margin-top:4px}
+.group h2{font-size:13px;font-weight:600;color:var(--dim);padding:0 8px 4px}
+.group.need h2{color:var(--need)} .group.run h2{color:var(--run)} .group.done h2{color:var(--done)}
+.proj{display:flex;gap:12px;padding:10px 8px;border-radius:8px}
+.group:not(.idle) .proj{background:var(--pane);margin-bottom:6px}
+.txt{min-width:0;flex:1}
+.name{display:flex;align-items:center;gap:8px;min-height:32px;font-weight:600}
+.name>span:first-child{overflow-wrap:anywhere}
+.idle .name{font-weight:400;min-height:0}
+.tag{font-size:12px;font-weight:600;border:1px solid;border-radius:4px;padding:0 5px;line-height:17px;flex:none;white-space:nowrap}
+.tag.wsl{color:var(--wsl)} .tag.gpt{color:var(--gpt)} .tag.gem{color:var(--gem)} .tag.term{color:var(--dim)}
+.sess{padding:6px 0 2px}
+.sess+.sess{border-top:1px solid var(--line);margin-top:6px}
+.sess .t{display:flex;gap:8px;align-items:baseline}
+.sess .t>span:first-child{overflow-wrap:anywhere}
+.st{font-size:14px;color:var(--dim)}
+.st.need{color:var(--need)} .st.done{color:var(--done)} .st.bad{color:var(--bad)}
+.last{font-size:14px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.ring{width:32px;height:32px;position:relative;flex:none;display:grid;place-items:center;font-weight:600;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;isolation:isolate}
+.ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--edge)}
+.run .ring{color:var(--text)} .run .ring::before{border-top-color:var(--run);border-right-color:var(--run);animation:spin 1.6s linear infinite}
+.need .ring{color:#1f1f1f} .need .ring::before{border:0;background:var(--need);z-index:-1}
+.done .ring{color:var(--done)} .done .ring::before{border-color:var(--done)}
+@keyframes spin{to{transform:rotate(1turn)}}
+@media (prefers-reduced-motion:reduce){.run .ring::before{animation:none}}
+.stale .ring::before{animation-play-state:paused}
+
+.empty{padding:48px 16px;text-align:center;color:var(--dim)} .empty b{display:block;color:var(--text);font-weight:600;margin-bottom:6px}
+.foot{margin-top:24px;padding:0 8px;font-size:13px;color:var(--dim)}
+
+.pair{max-width:340px;margin:12vh auto 0} .pair h2{font-size:19px;margin-bottom:8px}
+.pair input{width:100%;height:56px;margin:20px 0 8px;background:var(--pane);border:1px solid var(--edge);border-radius:8px;text-align:center;font-size:26px;letter-spacing:.25em;font-variant-numeric:tabular-nums}
+.pair .err{min-height:22px;color:var(--bad);font-size:14px;margin-bottom:12px} .pair button{width:100%}
+
+dialog{background:var(--pane);color:var(--text);border:1px solid var(--edge);border-radius:10px;padding:20px;width:min(420px,calc(100vw - 24px))}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:17px;margin-bottom:8px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:60px;border-bottom:1px solid var(--line);cursor:pointer}
+.opt small{display:block;color:var(--dim);font-size:13px}
+.opt input{appearance:none;flex:none;width:44px;height:24px;margin:0;border-radius:12px;background:var(--edge);position:relative;cursor:pointer;transition:background .15s}
+.opt input::after{content:"";position:absolute;inset:3px auto 3px 3px;width:18px;border-radius:50%;background:#fff;transition:transform .15s}
+.opt input:checked{background:var(--btn)} .opt input:checked::after{transform:translateX(20px)} .opt input:disabled{opacity:.5}
+#nerr{min-height:20px;margin:8px 0} #nerr:empty{min-height:0}
+@media (prefers-reduced-motion:reduce){.opt input,.opt input::after{transition:none}}
+.row{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}

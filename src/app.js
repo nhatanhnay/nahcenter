@@ -515,7 +515,7 @@ function paint() {
   if (!sum.children.length) sum.textContent = projects.length ? T`${projects.length} project, không có gì chờ bạn` : 'Nah Center';
   tellTabs();
 }
-// main.js ghi lại cho Nah Satellite đọc; không có gì đổi thì thôi
+// cho Nah Satellite; không có gì đổi thì thôi
 function tellTabs() {
   const l = projects.map(p => ({ path: p.path, tabs: p.terms.filter(t => t.kind === 'chat' || t.kind === 'term').map(t => ({ id: t.id, kind: t.kind, title: label(t), state: t.status, ...(t.kind === 'chat' ? { sid: t.sid || '', bad: !!t.final?.bad } : { used: !!t.used }) })) })), s = JSON.stringify(l);
   if (s !== tellTabs.last) { tellTabs.last = s; nah.tabs(l); }
@@ -593,7 +593,7 @@ nah.onAdd(addProjects);
   shells = s.shells; tools = s.tools; hasCode = s.hasCode;
   shellId = shells.some(x => x.id === s.shellId) ? s.shellId : shells[0]?.id;
   document.body.classList.toggle('collapsed', !!s.collapsed);
-  projects = s.projects.map(p => ({ ...p, ...(p.loose ? { name: T('Trò chuyện') } : {}), terms: [], cur: 0 })); drafts = s.drafts || {}; keepOn = s.keep; aliveSids = new Set((s.live || []).map(x => x.sid));
+  projects = s.projects.map(p => ({ ...p, ...(p.loose ? { name: T('Trò chuyện') } : {}), terms: [], cur: 0 })); drafts = s.drafts || {}; keepOn = s.keep; drawPhone(s.sat); aliveSids = new Set((s.live || []).map(x => x.sid));
   // luôn chỉ một ô; bản cũ có thể đã lưu 2 hoặc 4 ô nên lấy ô đang dùng
   const last = s.layout?.slots?.[s.layout.active || 0];
   slots = [byId(last) ? last : projects[0]?.id ?? null];

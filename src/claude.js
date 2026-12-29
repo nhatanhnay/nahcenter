@@ -24,6 +24,11 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTer
       if (c === 'start') { const error = await libs(); if (error) return { error }; } else if (!require('../bin/libs').missing(ROOT).length) ready = true; else return c === 'history' ? { messages: [] } : c === 'send' ? false : /^(sessions|pics|mcp)$/.test(c) ? [] : {};
     } return bridge.call('chat:' + c, a); });
   ipcMain.on('chat:stop', (_, id) => bridge.call('chat:stop', [id]));
+  // Nah Satellite. ask: bạn đang mở bảng, thiếu thư viện thì tải; không thì thôi, để lần sau
+  async function sat(c, a = [], ask) {
+    if (!ready) { if (ask) { const error = await libs(); if (error) return { error }; } else if (require('../bin/libs').missing(ROOT).length) return {}; else ready = true; }
+    return bridge.call('sat:' + c, a);
+  }
   // ChatGPT và Gemini: hỏi tình trạng, đăng nhập, tải chương trình của họ về lần đầu
   for (const k of ['gpt', 'gem']) for (const c of ['status', 'login', 'code', 'cancel', 'logout']) ipcMain.handle(`${k}:${c}`, (_, ...a) => bridge.call(`${k}:${c}`, a));
   const agy = require('./agy-bin')(), BIN = { gpt: [require('./codex-bin')(app.getPath('userData')), 'Codex'], gem: [agy, 'Antigravity CLI'] }, getting = new Map();
@@ -111,5 +116,5 @@ module.exports = function setupChats({ send, getWin, env, isDir, onUsage, wslTer
   }
   require('./guides')({ ipcMain, filesOf });
   ipcMain.handle('acct:status', (_, place) => accounts.status(place));
-  return { accounts, findFile, filesOf, findNames, bridge, stopAll: () => { ram.stop(); machine.watch(false); }, bundledCli };
+  return { accounts, findFile, filesOf, findNames, bridge, sat, stopAll: () => { ram.stop(); machine.watch(false); }, bundledCli };
 };

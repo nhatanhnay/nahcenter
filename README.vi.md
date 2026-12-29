@@ -18,6 +18,7 @@ Một cửa sổ chứa phiên Claude Code, ChatGPT, Gemini và terminal của m
 - **Sửa file .md ngay trên trang đang xem**, kể cả ô trong bảng.
 - **Bảng Hoạt động:** RAM, CPU, sơ đồ agent, và các file phiên đó làm ra.
 - **Hết limit thì tự chạy tiếp** khi limit có lại. **Tắt app thì Claude vẫn làm tiếp** trong nền.
+- **Xem trên điện thoại.** Quét một mã QR là điện thoại thấy project nào đang chạy, cần bạn hay vừa xong, và nhận được thông báo.
 - **Giải phóng RAM** của một project mà vẫn giữ nguyên các tab.
 - **Tìm trong lịch sử** theo tên phiên hoặc theo câu đã nói.
 
@@ -263,7 +264,7 @@ Hết giờ làm một project thì rê chuột vào nó ở cột trái rồi b
 Phiên Claude, ChatGPT và Gemini chạy trong một tiến trình nền riêng. Tắt app lúc đang làm dở thì app hỏi: để chạy ngầm, dừng hết, hay ở lại. Để chạy ngầm thì Claude làm tiếp, mở lại Nah Center là nối vào đúng chỗ đang chạy, câu hỏi đang chờ cũng còn nguyên. App lỗi hay cập nhật giữa chừng cũng không ngắt phiên. Việc xong hết thì tiến trình nền tự thoát, không chiếm RAM nữa.
 
 - Phiên đang rảnh thì tắt theo app như trước. Terminal cũng vậy, vì chỉ các phiên chat chạy ngầm được.
-- Lúc app tắt thì chưa có thông báo của Windows khi Claude làm xong; mở lại app mới thấy.
+- Lúc app tắt thì chưa có thông báo của Windows khi Claude làm xong; mở lại app mới thấy. Điện thoại đã ghép thì vẫn nhận được, xem [Xem trên điện thoại](#xem-trên-điện-thoại).
 - Không muốn chạy ngầm thì tắt ở Cài đặt, mục "Phiên đang dở chạy tiếp khi tắt app".
 - Chữ đang gõ dở trong ô nhập được giữ lại qua các lần tắt app.
 
@@ -301,6 +302,24 @@ Nút quyển sách trên mỗi project mở CLAUDE.md và các file hướng d�
 Mọi phiên Claude mở trong Nah Center tự bật Remote Control, nên xem và điều khiển được từ claude.ai/code và app Claude.
 Nút Remote Control dưới ô nhập có viền xanh khi đang bật, chữ vàng khi chưa bật được; bấm vào để tắt cho phiên đó hoặc tắt hẳn.
 Khi bật, nội dung phiên được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Phiên chỉ điều khiển được khi Nah Center đang mở.
+
+## Xem trên điện thoại
+
+Nút **Xem trên điện thoại** ở góc trái dưới cho điện thoại hay laptop khác xem mọi project trong Nah Center: cái nào đang chạy và bao lâu rồi, cái nào cần bạn, cái nào vừa xong. Trang đó tên là Nah Satellite. Chỉ để xem, không trả lời hay dừng phiên từ đó được. Mặc định tắt.
+
+Làm một lần:
+
+1. Cài [Tailscale](https://tailscale.com/download) trên máy này và trên điện thoại, đăng nhập cùng một tài khoản. Đây là mạng riêng nối các máy của bạn với nhau. Gói cá nhân của họ miễn phí, chỉ cho việc phi thương mại.
+2. Bấm **Xem trên điện thoại**, rồi **Bật xem từ xa**. Lần đầu Tailscale có thể đưa một trang để bạn đồng ý bật HTTPS. Tên máy của bạn trong Tailscale khi đó nằm trong sổ chứng chỉ công khai, nên đừng đặt tên máy có gì riêng tư.
+3. Bật Tailscale trên điện thoại và quét mã QR. Mã dùng được một lần, trong 5 phút.
+
+Trên Android, chọn **Cài đặt ứng dụng** trong menu của Chrome để có icon như một app. Trên iPhone thì mở địa chỉ trong bảng bằng Safari, thêm vào màn hình chính trước, mở từ đó rồi nhập mã 6 số, vì app trên màn hình chính không dùng chung đăng nhập với Safari.
+
+Bấm **Thông báo** trên điện thoại để được báo khi một project cần bạn quá 15 giây, hoặc khi một lượt chạy từ 1 phút trở lên vừa xong. Bật tắt riêng cho từng loại, từng thiết bị.
+
+- Tắt app mà để phiên chạy ngầm thì điện thoại vẫn xem và vẫn được báo. Việc xong hết thì tiến trình nền ở lại thêm 30 phút cho bạn xem kết quả rồi mới thoát. Terminal thì chỉ thấy lúc app đang mở.
+- Máy tính tắt hoặc ngủ, hay Nah Center đã tắt mà không còn phiên nào chạy, thì điện thoại báo mất nối.
+- Gỡ một thiết bị trong cùng bảng đó là nó mất quyền xem ngay.
 
 ## Usage
 
@@ -356,7 +375,8 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 - Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT gửi lên OpenAI qua Codex, phiên Gemini gửi lên Google qua Antigravity CLI, kể cả việc Claude giao sang.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
-- Bản thân Nah Center chỉ gọi tới GitHub để cập nhật, npm để tải thư viện và Codex, kho phát hành của Google để tải Antigravity CLI khi bạn dùng Gemini, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
+- Xem trên điện thoại mặc định tắt. Khi bật, Nah Center chỉ nghe ngay trên máy (127.0.0.1), Tailscale đưa thiết bị của bạn vào, và thiết bị phải ghép bằng mã trước. Nó thấy tên project, tên phiên và tab, trạng thái và giờ, không thấy nội dung hội thoại hay đường dẫn. Bật thông báo trên thiết bị thì tên project và trạng thái đi qua máy chủ thông báo của hãng làm trình duyệt (Google, Apple, Mozilla hay Microsoft), đã mã hóa nên hãng không đọc được.
+- Ngoài hai việc trên, Nah Center chỉ gọi tới GitHub để cập nhật, npm để tải thư viện và Codex, kho phát hành của Google để tải Antigravity CLI khi bạn dùng Gemini, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 
 ## Gặp lỗi
 
@@ -374,9 +394,9 @@ Gỡ Nah Center: cài bằng file cài đặt thì vào **Settings**, **Apps** c
 
 ## Tình trạng
 
-Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Phiên ChatGPT và Gemini được thử trên đó với Codex và Antigravity CLI thật, nhưng mô hình trả lời là giả. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
+Dự án cá nhân, làm cho việc hằng ngày của một người và chia sẻ nguyên trạng. Phần lớn kiểm tra chạy trên Linux với WSL giả lập. Mỗi file cài đặt được thử trên máy Windows thật trước khi đăng, nhưng máy đó không có WSL và card đồ họa, nên vẫn có thể gặp lỗi. Phần xem trên điện thoại mới chạy thử với Tailscale giả lập. Phiên ChatGPT và Gemini được thử trên đó với Codex và Antigravity CLI thật, nhưng mô hình trả lời là giả. Gặp lỗi thì mở issue, ghi bạn đã làm gì, phiên bản Windows và kết quả `node -v`. Ảnh chụp màn hình nhớ che tên project và key.
 
-Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/engine.js` nói chuyện với Agent SDK, `src/codex.js` với Codex, `src/agy.js` với Antigravity CLI, cả ba thường chạy trong tiến trình nền (`src/host.js`), `src/wsl.js` lo phần WSL, các file còn lại trong `src/` là giao diện.
+Rất hoan nghênh pull request. Mã nguồn là JavaScript thuần, không cần build: `src/main.js` là tiến trình chính của Electron, `src/engine.js` nói chuyện với Agent SDK, `src/codex.js` với Codex, `src/agy.js` với Antigravity CLI, cả ba thường chạy trong tiến trình nền (`src/host.js`), `src/wsl.js` lo phần WSL, `src/satellite/` là phần xem trên điện thoại, các file còn lại trong `src/` là giao diện.
 
 ## Giấy phép
 

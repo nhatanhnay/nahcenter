@@ -56,6 +56,7 @@ module.exports = function bridge({ data, env, version, onEvent, onUsage }) {
     // tiến trình nền của bản trước còn giữ phiên đang dở: nó chưa biết ChatGPT hay Gemini, đợi nó xong
     const kin = /^(gpt|gem):/.exec(name)?.[1] || /^(gpt|gem)-/.exec(String(args[0]?.resume || args[0] || ''))?.[1] || args[0]?.ai;
     if (kin && !(await get()).local && !conn?.ais.includes(kin)) { const error = T`Vài phiên đang chạy nốt bằng bản Nah Center trước. Đợi xong, tắt app mở lại là dùng được ${{ gpt: 'ChatGPT', gem: 'Gemini' }[kin]}.`; return name === 'chat:history' ? { error, messages: [] } : name === 'chat:pics' ? [] : { error, old: true }; }
+    if (name.startsWith('sat:') && !(await get()).local && !conn?.ais.includes('sat')) return { error: T('Vài phiên đang chạy nốt bằng bản Nah Center trước. Đợi xong, tắt app mở lại là dùng được phần này.'), old: true };
     try { return await (await get()).call(name, args); }
     catch (e) { if (/^chat:(start|send)$/.test(name)) return name === 'chat:send' ? false : { error: e.message }; return name === 'chat:history' ? { error: e.message, messages: [] } : /^chat:(sessions|pics|mcp)$/.test(name) ? [] : { error: e.message }; }
   }

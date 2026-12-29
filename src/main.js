@@ -204,7 +204,7 @@ function killAll() {
 ipcMain.handle('init', async () => {
   // tải lại giao diện thì terminal cũ không còn ai xem
   if (ready) { for (const p of ptys.values()) try { p.kill(); } catch {} ptys.clear(); }
-  ready = true; const s = loadState(), live = await chats.bridge.live();
+  ready = true; const s = loadState(), live = await chats.bridge.live(); setTimeout(keepSat, 1500);
   return {
     // project WSL được kiểm tra sau, để cửa sổ không phải đợi WSL khởi động
     projects: await Promise.all((s.projects || []).map(async p => wsl.parse(p.path) ? { ...p, ...about(p.path), branch: '' }
@@ -217,7 +217,7 @@ ipcMain.handle('init', async () => {
     usages: readUsages(), acct: await oneLogin(s),
     tools: TOOLS.filter(([c]) => which(c)).map(([cmd, name]) => ({ cmd, name })),
     hasCode: !!which('code'),
-    add: await describe(pending.splice(0)), live, done: chats.bridge.done(), keep: s.keep !== false, drafts: s.drafts || {},
+    add: await describe(pending.splice(0)), live, done: chats.bridge.done(), keep: s.keep !== false, sat: !!s.sat, drafts: s.drafts || {},
     platform: process.platform, version: app.getVersion(), autoUpdate: s.autoUpdate !== false, meters: s.meters !== false, autoGo: s.autoGo !== false, updated: await justUpdated(),
     build: WIN ? Number(os.release().split('.')[2]) : 0,
   };
@@ -289,8 +289,19 @@ ipcMain.on('save', (_, patch) => {
   if (patch.notify) toasts.show({ id: 'thu', title: T('Thông báo đã bật'), body: T('Khi bạn ở app khác, Nah Center báo ở đây lúc một phiên cần bạn hoặc vừa xong.'), test: true });
   else if (patch.notify === false) toasts.clearAll();
 });
-// cho Nah Satellite: trạng thái từng tab như ở cột trái. Chỉ có tên tab và trạng thái, không có nội dung
-ipcMain.on('tabs', (_, projects) => { const f = path.join(DATA, 'tabs.json'); try { fs.writeFileSync(f + '.moi', JSON.stringify({ pid: process.pid, projects }), { mode: 0o600 }); fs.renameSync(f + '.moi', f); } catch {} });
+// ---------- Nah Satellite: xem từ điện thoại, chạy trong tiến trình nền (satellite/) ----------
+let tabsNow = null;
+const satOn = () => !!loadState().sat && !left;
+// tên và trạng thái từng tab như ở cột trái, không có nội dung; tắt Satellite thì không gửi đi đâu
+ipcMain.on('tabs', (_, projects) => { tabsNow = projects; if (satOn()) chats.sat('tabs', [projects]); });
+ipcMain.handle('sat:info', (_, fresh) => chats.sat('info', [!!fresh], true));
+ipcMain.handle('sat:set', async (_, v) => { saveState({ sat: !!v }); const r = await chats.sat('set', [!!v], true); if (r?.error) saveState({ sat: false }); else keepSat(); return r; });
+ipcMain.handle('sat:link', () => chats.sat('link', [], true));
+ipcMain.handle('sat:drop', (_, id) => chats.sat('drop', [id], true));
+// tiến trình nền có thể vừa mở lại: bảo đảm nó đang chạy và có trạng thái các tab
+async function keepSat() { if (!satOn()) return; const s = await chats.sat('state'); if (s?.on && !s.tabs && tabsNow && satOn()) chats.sat('tabs', [tabsNow]); }
+setInterval(keepSat, 10000);
+fs.rm(path.join(DATA, 'tabs.json'), { force: true }, () => {});      // bản trước ghi trạng thái các tab ra đây, giờ không cần nữa
 ipcMain.on('touched', (_, n, work) => { touched = n; atWork = work || 0; });
 // ---------- tự cập nhật từ GitHub ----------
 const up = require('../bin/update'), ROOT = path.join(__dirname, '..');
