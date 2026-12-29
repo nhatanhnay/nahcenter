@@ -14,7 +14,7 @@ const stretch = code => new Promise((ok, no) => crypto.pbkdf2(code, SALT, ROUNDS
 function parse(s) { const m = /^(https?):\/\/([a-z0-9.-]+|\[[0-9a-f:]+\])(:\d+)?\/?#([0-9a-f]{32,128})$/i.exec(String(s || '').trim()); if (!m || (m[1].toLowerCase() === 'http' && !/^(localhost|127\.0\.0\.1)$/i.test(m[2]))) return null; return { url: `${m[1]}://${m[2]}${m[3] || ''}`.toLowerCase(), key: m[4].toLowerCase() }; }
 
 // at: { url, key, room }. page(): trang cho điện thoại { hash, files }. onMessage(m) trả về chuỗi để đưa lại cho điện thoại
-function link({ at, page, onMessage }) {
+function link({ at, page, onMessage, onHub = () => {} }) {
   let state = 'connecting', failed = '', cur = null, timer = null, quiet = null, wait = 1000, off = false, sent = '';
   const head = { Authorization: 'Bearer ' + at.key, 'X-Room': at.room }, web = at.url.startsWith('https:') ? https : http, agent = new web.Agent({ keepAlive: true, maxSockets: 6 });
   const post = (p, o) => new Promise((yes, no) => { const b = JSON.stringify(o), q = web.request(at.url + p, { method: 'POST', agent, timeout: 20000, headers: { ...head, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(b) } }, r => { r.resume(); r.on('end', () => r.statusCode === 200 ? yes() : no(new Error(String(r.statusCode)))); }); q.on('timeout', () => q.destroy(new Error('timeout'))); q.on('error', no); q.end(b); });
@@ -32,7 +32,7 @@ function link({ at, page, onMessage }) {
         beat(q); buf += d; if (buf.length > 1e6) return q.destroy();
         for (let i; (i = buf.indexOf('\n')) >= 0;) {
           const l = buf.slice(0, i); buf = buf.slice(i + 1); if (!l) continue; let m; try { m = JSON.parse(l); } catch { continue; }
-          if (m.nahLink) publish(m.page).then(() => { if (cur === q) { state = 'on'; failed = ''; wait = 1000; } }, e => q.destroy(e));
+          if (m.nahLink) onHub(m.nahLink), publish(m.page).then(() => { if (cur === q) { state = 'on'; failed = ''; wait = 1000; } }, e => q.destroy(e));
           else if (m.i) onMessage(m.m).then(x => post('/pc/dap', { i: m.i, m: x })).catch(() => {});
         }
       });

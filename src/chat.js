@@ -647,14 +647,17 @@ async function submit(t, given) {
   // file đính kèm được gửi thành dòng @đường-dẫn ở đầu tin, Claude Code tự đọc
   if (given == null && t.files.length) { const m = t.files.map(mention).join(' '); text = /^\//.test(text) ? `${text} ${m}` : text ? `${m}\n${text}` : m; }
   const images = given == null ? t.images : []; if (given == null) { t.images = []; t.last = t.ta.value.trim(); t.ta.value = ''; t.files = []; drawThumbs(t); }
-  t.goes = 0; t.nap = false; p.rest = null; dropHold(t); const uuid = crypto.randomUUID(), queued = t.working; t.sent.add(uuid);
-  const b = bubble(t, text, images, uuid); if (queued) { b.classList.add('queued'); (t.queued ||= new Map()).set(uuid, b); }
-  if (!t.sid && !t.title && text) t.title = text.split('\n')[0].slice(0, 60);
-  setWorking(t, true, t.working ? t.activity : T('Đang nghĩ')); scroll(t, true);
+  const uuid = crypto.randomUUID(); youSaid(t, text, images, uuid);
   if (t.authFail) { t.authFail = false; nah.chatStop(t.id); t.live = false; t.starting = null; }      // vừa đăng nhập lại đúng tài khoản cũ: mở lại phiên để nhận đăng nhập mới
   if (!await start_(t) || !await nah.chatSend(t.id, { uuid, text, images: images.map(({ type, data }) => ({ type, data })) })) {
     setWorking(t, false); if (!t.err) { t.live = false; note(t, T('Chưa gửi được. Thử gửi lại.'), 'bad'); } t.ta.value ||= text; footer(t);
   }
+}
+function youSaid(t, text, images, uuid) {
+  t.goes = 0; t.nap = false; byId(t.pid).rest = null; dropHold(t); const queued = t.working; t.sent.add(uuid);
+  const b = bubble(t, text, images, uuid); if (queued) { b.classList.add('queued'); (t.queued ||= new Map()).set(uuid, b); }
+  if (!t.sid && !t.title && text) t.title = text.split('\n')[0].slice(0, 60);
+  setWorking(t, true, t.working ? t.activity : T('Đang nghĩ')); scroll(t, true);
 }
 function bubble(t, text, images = [], uuid) {
   const b = el('div', 'me'); if (uuid) b.dataset.u = uuid;
@@ -879,12 +882,17 @@ function sawAsk(t, a) {
 nah.onChatAskGone(inTurn((id, rid) => { const t = terms.get(id); if (!t) return; const a = t.asks.find(a => a.rid === rid); for (const x of askedSteps(t, a)) { x.asking = false; drawTool(t, x); }
   t.asks = t.asks.filter(a => a.rid !== rid); drawAsk(t); after(t); }));
 function after(t) { if (t.asks.length) { t.line = askTitle(t, t.asks[0]); paint(); } else if (t.working) setStatus(t, 'run'); else settle(t); }
-function answer(t, a, r) {
+// bạn vừa nhắn hay trả lời từ điện thoại: hiện y như làm ở đây, kèm tên thiết bị
+nah.onSatDid(inTurn((id, m) => {
+  const t = terms.get(id); if (!t) return; if (m.kind === 'say') { youSaid(t, m.text, [], m.uuid); return void note(t, T`Nhắn từ ${m.device}`); }
+  const a = t.asks.find(a => a.rid === m.rid); if (a) { answer(t, a, m.r, true); note(t, m.r.allow ? T`Đồng ý từ ${m.device}` : T`Từ chối từ ${m.device}`); }
+}));
+function answer(t, a, r, far) {
   if (!t.asks.includes(a)) return;
   t.asks = t.asks.filter(x => x !== a);
   for (const x of askedSteps(t, a)) { x.asking = false; if (!r.allow) x.denied = true; if (r.answers) x.answers = r.answers; drawTool(t, x); }
   if (!r.allow && !r.message) t.stopping = true;
-  nah.chatAnswer(t.id, a.rid, r); drawAsk(t); after(t); focusActive();
+  if (!far) nah.chatAnswer(t.id, a.rid, r); drawAsk(t); after(t); if (!far) focusActive();
 }
 function askTitle(t, a) {
   const f = a.input.file_path || a.input.notebook_path, base = f && where(byId(t.pid), f).base;

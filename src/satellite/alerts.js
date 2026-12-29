@@ -17,7 +17,7 @@ module.exports = function alerts(fire) {
       was.told = true;
       if (s.state === 'done' && (s.term || (s.since && s.end - s.since < SHORT && !s.bad && !s.limit))) continue;
       const topic = crypto.createHash('sha256').update(s.key).digest('base64url').slice(0, 24);
-      fire({ kind: s.state, topic, still: () => seen.get(s.key) === was, note: { tag: topic, title: s.state === 'need' ? T`${s.project} cần bạn` : s.limit ? T`${s.project} hết limit` : s.bad ? T`${s.project} dừng vì lỗi` : T`${s.project} vừa xong`, body: s.state === 'need' ? `${s.ai}: ${s.ask}` : T`Phiên ${s.ai}` } });
+      fire({ kind: s.state, topic, still: () => seen.get(s.key) === was, note: { tag: topic, id: s.id || '', title: s.state === 'need' ? T`${s.project} cần bạn` : s.limit ? T`${s.project} hết limit` : s.bad ? T`${s.project} dừng vì lỗi` : T`${s.project} vừa xong`, body: s.state === 'need' ? `${s.ai}: ${s.ask}` : T`Phiên ${s.ai}` } });
     }
     for (const k of seen.keys()) if (!on.has(k)) seen.delete(k);
     first = false;

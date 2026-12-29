@@ -33,7 +33,7 @@ function paintPhone(r) {
   out.push(el('b', 'ptitle', T('Xem trên điện thoại')));
   if (r.error && !r.on) { say(r.error, 'bad'); }
   else if (!r.on) {
-    say(T('Quét một mã QR là điện thoại hoặc laptop khác thấy mọi project ở đây: cái nào đang chạy, cần bạn hay vừa xong. Chỉ để xem, không điều khiển được phiên.'));
+    say(T('Quét một mã QR là điện thoại hoặc laptop khác thấy mọi project ở đây: cái nào đang chạy, cần bạn hay vừa xong, đọc được hội thoại và output. Trả lời và duyệt thì bật riêng cho từng thiết bị.'));
     say(T('Nối bằng Tailscale, hoặc bằng VPS của bạn thì điện thoại không phải cài gì.'), 'dim');
     row(press(T('Bật xem từ xa'), async () => { const x = await nah.satSet(true); if (x?.error) toast(x.error); else drawPhone(true); }));
   } else {
@@ -59,8 +59,10 @@ function paintPhone(r) {
       const p = say(T('Hoặc mở '), 'dim'), a = el('span', 'purl', r.route.url); p.append(a, T(' rồi nhập '), el('b', 'pcode', r.code.text.match(r.way === 'link' ? /.{4}/g : /.{3}/g).join(' '))); say('', 'dim left');
     } else row(press(r.devices.length ? T('Thêm thiết bị') : T('Lấy mã mới'), () => lookPhone(true)), ...(r.way === 'link' ? [press(T('Đổi mã nối'), go('link', ''), 'ghost')] : []));
     if (r.devices?.length) {
-      const l = el('ul', 'pdev'); for (const d of r.devices) { const li = el('li'), s = el('span', '', d.name); s.append(el('span', 'dim', (d.link ? 'VPS, ' : 'Tailscale, ') + T`ghép ngày ${new Date(d.at).toLocaleDateString(LOC.time, { day: 'numeric', month: 'numeric' })}${d.push ? T(', có nhận thông báo') : ''}`)); const b = press(T('Gỡ'), () => nah.satDrop(d.id), 'ghost'); b.setAttribute('aria-label', T`Gỡ ${d.name}`); li.append(s, b); l.append(li); }
-      out.push(l);
+      const l = el('ul', 'pdev'); for (const d of r.devices) { const li = el('li'), s = el('span', '', d.name); s.append(el('span', 'dim', (d.link ? 'VPS, ' : 'Tailscale, ') + T`ghép ngày ${new Date(d.at).toLocaleDateString(LOC.time, { day: 'numeric', month: 'numeric' })}${d.push ? T(', có nhận thông báo') : ''}`)); const b = press(T('Gỡ'), () => nah.satDrop(d.id), 'ghost'); b.setAttribute('aria-label', T`Gỡ ${d.name}`); li.append(s, b); l.append(li);
+        const c = el('li', 'pctl'), g = el('label'), i = el('input'); i.type = 'checkbox'; i.checked = d.ctl; i.setAttribute('role', 'switch'); i.setAttribute('aria-label', T`Cho ${d.name} trả lời và duyệt`); i.onchange = async () => { i.disabled = true; await nah.satCtl(d.id, i.checked); lookPhone(); }; g.append(i, el('span', '', T('Cho trả lời và duyệt'))); c.append(g); l.append(c); }
+      out.push(l); say(r.devices.some(d => d.link) ? T('Bật mục này thì ai cầm thiết bị đó, hoặc chiếm được VPS, có thể cho phiên chạy lệnh trên máy này.') : T('Bật mục này thì ai cầm thiết bị đó có thể cho phiên chạy lệnh trên máy này.'), 'dim');
+      if (r.log?.length) { const h = el('div', 'plog'); h.append(el('b', '', T('Vừa làm từ điện thoại'))); for (const x of r.log) { const w = { yes: T('Đồng ý'), no: T('Từ chối'), say: T('Nhắn') }[x.kind], q = el('p', 'dim', `${new Date(x.at).toLocaleString(LOC.time, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${w} · ${x.what}`); q.title = `${x.device} · ${x.title}\n${x.what}`; h.append(q); } out.push(h); }
     }
     const f = el('div', 'pfoot'); f.append(el('span', 'dim', T('Tắt app thì điện thoại vẫn xem được, tới khi các phiên chạy ngầm xong.')), off()); out.push(f);
   }

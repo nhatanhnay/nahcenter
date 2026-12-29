@@ -18,7 +18,7 @@ Một cửa sổ chứa phiên Claude Code, ChatGPT, Gemini và terminal của m
 - **Sửa file .md ngay trên trang đang xem**, kể cả ô trong bảng.
 - **Bảng Hoạt động:** RAM, CPU, sơ đồ agent, và các file phiên đó làm ra.
 - **Hết limit thì tự chạy tiếp** khi limit có lại. **Tắt app thì Claude vẫn làm tiếp** trong nền.
-- **Xem trên điện thoại.** Quét một mã QR là điện thoại thấy project nào đang chạy, cần bạn hay vừa xong, và nhận được thông báo.
+- **Xem trên điện thoại.** Quét một mã QR là điện thoại thấy project nào đang chạy, cần bạn hay vừa xong, và nhận được thông báo. Bấm vào phiên để đọc và xem output, bật thêm thì trả lời và duyệt luôn từ điện thoại.
 - **Giải phóng RAM** của một project mà vẫn giữ nguyên các tab.
 - **Tìm trong lịch sử** theo tên phiên hoặc theo câu đã nói.
 
@@ -305,7 +305,7 @@ Khi bật, nội dung phiên được lưu trên máy chủ Anthropic để đ�
 
 ## Xem trên điện thoại
 
-Nút **Xem trên điện thoại** ở góc trái dưới cho điện thoại hay laptop khác xem mọi project trong Nah Center: cái nào đang chạy và bao lâu rồi, cái nào cần bạn, cái nào vừa xong. Trang đó tên là Nah Satellite. Chỉ để xem, không trả lời hay dừng phiên từ đó được. Mặc định tắt.
+Nút **Xem trên điện thoại** ở góc trái dưới cho điện thoại hay laptop khác xem mọi project trong Nah Center: cái nào đang chạy và bao lâu rồi, cái nào cần bạn, cái nào vừa xong. Trang đó tên là Nah Satellite. Bấm vào một phiên để đọc hội thoại, xem kết quả từng lệnh và mở file nó làm ra. Mặc định tắt.
 
 Có hai cách nối, chọn trong bảng:
 
@@ -332,9 +332,24 @@ Trên Android, chọn **Cài đặt ứng dụng** trong menu của Chrome để
 
 Bấm **Thông báo** trên điện thoại để được báo khi một project cần bạn quá 15 giây, hoặc khi một lượt chạy từ 1 phút trở lên vừa xong. Bật tắt riêng cho từng loại, từng thiết bị.
 
+Nút **Output** trong một phiên liệt kê file nó tạo, sửa, gửi bạn, hoặc nhắc tới trong folder project (trừ file ẩn và file khóa). Ảnh, video, âm thanh, Markdown và chữ mở ngay trên điện thoại, file nào cũng lưu về được. PDF chỉ mở được ở trình duyệt biết hiện PDF. Qua VPS xem được file tới 25 MB, qua Tailscale tới 100 MB. File HTML chạy trong khung tách riêng, không có mạng, nên phần lấy từ internet hay từ file khác sẽ thiếu.
+
 - Tắt app mà để phiên chạy ngầm thì điện thoại vẫn xem và vẫn được báo. Việc xong hết thì tiến trình nền ở lại thêm 30 phút cho bạn xem kết quả rồi mới thoát. Terminal thì chỉ thấy lúc app đang mở.
 - Máy tính tắt hoặc ngủ, hay Nah Center đã tắt mà không còn phiên nào chạy, thì điện thoại báo mất nối.
-- Gỡ một thiết bị trong cùng bảng đó là nó mất quyền xem ngay.
+- Gỡ một thiết bị trong cùng bảng đó, hoặc tắt mục của nó, là có hiệu lực ngay.
+
+### Trả lời và duyệt từ điện thoại
+
+Phần này tắt với mọi thiết bị, tới khi bạn bật **Cho trả lời và duyệt** cạnh thiết bị đó trong bảng trên máy tính. Khi đó điện thoại nhắn được cho phiên Claude, ChatGPT hay Gemini, trả lời câu hỏi của nó, và cho phép hoặc từ chối từng yêu cầu một.
+
+- Điện thoại hiện cả câu lệnh hay chỗ sửa trước rồi mới tới nút. Yêu cầu dài quá không hiện hết được thì chỉ duyệt được trên máy tính.
+- Trên điện thoại không có "không hỏi lại", và duyệt kế hoạch từ đó thì vẫn hỏi trước mỗi lần sửa file.
+- Mỗi lần duyệt gắn với đúng một yêu cầu, nên bấm muộn hay bấm hai lần đều không có tác dụng.
+- Không gõ được vào terminal, không mở phiên mới, không đổi cài đặt, không chạy lệnh bắt đầu bằng `/`.
+- Phiên đã nghỉ vì bạn tắt app thì nhắn một tin là nó chạy lại, giữ đúng model và chế độ quyền của nó. Phiên đang ở chế độ không hỏi thì nhận tin là làm luôn, không hỏi.
+- Bảng trên máy tính ghi lại những việc vừa làm từ điện thoại.
+
+Bật rồi thì ai cầm điện thoại đó đang mở khóa cũng có thể cho phiên chạy lệnh trên máy bạn. Đi qua VPS thì ai chiếm được VPS cũng có thể, vì họ sửa được trang web mà điện thoại mở. Qua Tailscale thì không có rủi ro thứ hai này, vì trang đến thẳng từ máy tính của bạn.
 
 ## Usage
 
@@ -390,7 +405,7 @@ Nghĩa là bạn chạy đúng những gì đang có trên nhánh `main`. Muốn
 
 - Claude Code gửi hội thoại lên Anthropic, như khi bạn dùng nó ở bất cứ đâu. Phiên ChatGPT gửi lên OpenAI qua Codex, phiên Gemini gửi lên Google qua Antigravity CLI, kể cả việc Claude giao sang.
 - Remote Control bật sẵn. Khi bật, nội dung phiên còn được lưu trên máy chủ Anthropic để đồng bộ giữa các thiết bị. Tắt cho từng phiên hoặc tắt hẳn trong Cài đặt.
-- Xem trên điện thoại mặc định tắt. Khi bật, thiết bị phải ghép bằng mã trước. Qua Tailscale thì Nah Center chỉ nghe ngay trên máy (127.0.0.1) và Tailscale đưa thiết bị của bạn vào. Qua VPS thì Nah Center gọi ra Nah Link của bạn; VPS thấy IP, lúc nối và cỡ tin, không đọc được nội dung, trừ khi có người chiếm được VPS và sửa trang web trên đó. Thiết bị thấy tên project, tên phiên và tab, trạng thái và giờ, không thấy nội dung hội thoại hay đường dẫn. Bật thông báo trên thiết bị thì tên project và trạng thái đi qua máy chủ thông báo của hãng làm trình duyệt (Google, Apple, Mozilla hay Microsoft), đã mã hóa nên hãng không đọc được.
+- Xem trên điện thoại mặc định tắt. Khi bật, thiết bị phải ghép bằng mã trước. Qua Tailscale thì Nah Center chỉ nghe ngay trên máy (127.0.0.1) và Tailscale đưa thiết bị của bạn vào. Qua VPS thì Nah Center gọi ra Nah Link của bạn; VPS thấy IP, lúc nối và cỡ tin, không đọc được nội dung, trừ khi có người chiếm được VPS và sửa trang web trên đó. Thiết bị thấy tên project, tên phiên và tab, trạng thái và giờ. Hội thoại, kết quả lệnh và file output chỉ được gửi khi bạn mở chúng trên thiết bị đã ghép, và Nah Link không lưu gì trong đó. Ai chiếm được VPS và sửa trang web đó thì từ lúc ấy đọc được những gì bạn mở, và làm được việc trong phiên nếu bạn cho thiết bị trả lời và duyệt. Bật thông báo trên thiết bị thì tên project và trạng thái đi qua máy chủ thông báo của hãng làm trình duyệt (Google, Apple, Mozilla hay Microsoft), đã mã hóa nên hãng không đọc được.
 - Ngoài hai việc trên, Nah Center chỉ gọi tới GitHub để cập nhật, npm để tải thư viện và Codex, kho phát hành của Google để tải Antigravity CLI khi bạn dùng Gemini, cộng với trang bạn tự mở trong tab web. Không thống kê, không có máy chủ riêng.
 
 ## Gặp lỗi

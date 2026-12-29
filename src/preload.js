@@ -4,7 +4,7 @@ const tell = ch => (...a) => ipcRenderer.send(ch, ...a);
 const on = ch => fn => { ipcRenderer.on(ch, (_e, ...a) => fn(...a)); };
 contextBridge.exposeInMainWorld('nah', {
   lang: ipcRenderer.sendSync('lang'), init: call('init'), pick: call('pick'), recent: call('recent'), describe: call('describe'), loose: call('loose'), branches: call('branches'), confirm: call('confirm'),
-  save: tell('save'), touched: tell('touched'), tabs: tell('tabs'), satInfo: call('sat:info'), satSet: call('sat:set'), satLink: call('sat:link'), satWay: call('sat:way'), satDrop: call('sat:drop'), attention: tell('attention'), notify: tell('notify'), unnotify: tell('unnotify'), onGoto: on('goto'), onTick: on('tick'), onWebOpen: on('web:open'), onWebKey: on('web:key'),
+  save: tell('save'), touched: tell('touched'), tabs: tell('tabs'), satInfo: call('sat:info'), satSet: call('sat:set'), satLink: call('sat:link'), satWay: call('sat:way'), satDrop: call('sat:drop'), satCtl: call('sat:ctl'), onSatDid: on('sat:did'), attention: tell('attention'), notify: tell('notify'), unnotify: tell('unnotify'), onGoto: on('goto'), onTick: on('tick'), onWebOpen: on('web:open'), onWebKey: on('web:key'),
   openUrl: tell('open-url'), reveal: tell('reveal'), code: tell('code'),
   spawn: call('pty:spawn'), write: tell('pty:write'), resize: tell('pty:resize'), kill: tell('pty:kill'),
   chatStart: call('chat:start'), chatSend: call('chat:send'), chatAnswer: call('chat:answer'), chatInterrupt: call('chat:interrupt'),

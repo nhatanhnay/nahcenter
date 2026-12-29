@@ -298,6 +298,7 @@ ipcMain.handle('sat:info', (_, fresh) => chats.sat('info', [!!fresh], true));
 ipcMain.handle('sat:set', async (_, v) => { saveState({ sat: !!v }); const r = await chats.sat('set', [!!v], true); if (r?.error) saveState({ sat: false }); else keepSat(); return r; });
 ipcMain.handle('sat:link', () => chats.sat('link', [], true));
 ipcMain.handle('sat:way', (_, w, at) => chats.sat('way', at === undefined ? [w] : [w, at], true));
+ipcMain.handle('sat:ctl', (_, id, v) => chats.sat('ctl', [id, !!v], true));
 ipcMain.handle('sat:drop', (_, id) => chats.sat('drop', [id], true));
 // tiến trình nền có thể vừa mở lại: bảo đảm nó đang chạy và có trạng thái các tab
 async function keepSat() { if (!satOn()) return; const s = await chats.sat('state'); if (s?.on && !s.tabs && tabsNow && satOn()) chats.sat('tabs', [tabsNow]); }

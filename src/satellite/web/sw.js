@@ -1,5 +1,5 @@
 // Giữ sẵn khung trang để mở app lúc máy tính đang tắt vẫn thấy báo rõ là chưa nối được. Trạng thái project không bao giờ được lưu ở đây.
-const NAME = 'nah-satellite-4', SHELL = ['/', '/en.js', '/i18n.js', '/app.js', '/style.css', '/icon.svg'];
+const NAME = 'nah-satellite-5', SHELL = ['/', '/en.js', '/i18n.js', '/app.js', '/chat.js', '/style.css', '/icon.svg'];
 addEventListener('install', e => e.waitUntil(caches.open(NAME).then(c => c.addAll(SHELL)).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n !== NAME).map(n => caches.delete(n)))).then(() => clients.claim())));
 addEventListener('fetch', e => {
@@ -13,9 +13,9 @@ addEventListener('fetch', e => {
 // ---------- thông báo ----------
 addEventListener('push', e => {
   let n = {}; try { n = e.data.json(); } catch {}
-  e.waitUntil(registration.showNotification(String(n.title || 'Nah Satellite'), { body: String(n.body || ''), tag: String(n.tag || 'chung'), renotify: true, icon: '/icon-192.png', badge: '/icon-badge.png' }));
+  e.waitUntil(registration.showNotification(String(n.title || 'Nah Satellite'), { body: String(n.body || ''), tag: String(n.tag || 'chung'), renotify: true, data: { id: /^[\w-]{16}$/.test(n.id) ? n.id : '' }, icon: '/icon-192.png', badge: '/icon-badge.png' }));
 });
 addEventListener('notificationclick', e => {
-  e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.length ? l[0].focus() : clients.openWindow('/')));
+  e.notification.close(); const id = e.notification.data?.id;
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l.length ? (id && l[0].postMessage({ go: id }), l[0].focus()) : clients.openWindow(id ? '/#/s/' + id : '/')));
 });

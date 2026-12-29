@@ -23,7 +23,7 @@ One window for the Claude Code, ChatGPT and Gemini sessions and the terminals of
 - **Edit Markdown in place.** Click any text on the page, table cells included, and type.
 - **Picks up after a usage limit.** If a session stops halfway because the limit ran out, it continues by itself when the limit resets.
 - **Keeps working when you close it.** Sessions run in a small background process, so closing the app, updating it, or a crash doesn't stop Claude halfway. Open the app again and you are back where it is.
-- **View on your phone.** Scan one QR code and your phone shows which projects are running, need you or just finished, and can notify you.
+- **View on your phone.** Scan one QR code and your phone shows which projects are running, need you or just finished, and can notify you. Open a session to read it and see its output, and answer or approve from the phone if you turn that on.
 - **Free up RAM** of a project you are done with and keep all its tabs.
 - **Search your history** by session name or by what was said, and jump straight to that message.
 - **Remote Control** on for every session, so you can follow along from claude.ai/code or the Claude app.
@@ -235,7 +235,7 @@ Claude, ChatGPT and Gemini sessions run in a separate background process. If you
 
 ## View on your phone
 
-The **View on your phone** button at the bottom left lets a phone or another laptop see every project in Nah Center: what is running and for how long, what needs you and what just finished. The page is called Nah Satellite. It is view only, so you can't answer or stop a session from it. It is off by default.
+The **View on your phone** button at the bottom left lets a phone or another laptop see every project in Nah Center: what is running and for how long, what needs you and what just finished. The page is called Nah Satellite. Tap a session to read its conversation, see the result of each command and open the files it made. It is off by default.
 
 There are two ways to connect, chosen in the panel:
 
@@ -262,9 +262,24 @@ On Android, choose **Install app** in Chrome's menu to get an icon like any othe
 
 Tap **Notifications** on the phone to hear when a project has needed you for more than 15 seconds, or when a run of a minute or longer finishes. Each kind can be turned on or off per device.
 
+**Output** in a session lists the files it created, edited, sent you, or mentioned inside the project folder (hidden files and key files are left out). Pictures, video, audio, Markdown and text open on the phone, and any file can be saved to it. PDFs open only in browsers that can show them. The limit is 25 MB through a VPS and 100 MB through Tailscale. An HTML file runs in an isolated frame without network access, so parts that load from the internet or from other files are missing.
+
 - If you close the app and keep sessions running, the phone still sees them and still gets notified. When all the work is done, the background process stays another 30 minutes so you can see the result, then exits. Terminals show only while the app is open.
 - If the computer is off or asleep, or Nah Center is closed with nothing running, the phone says that the connection is lost.
-- Remove a device in the same panel and it loses access at once.
+- Remove a device in the same panel, or turn off its switch, and it takes effect at once.
+
+### Answer and approve from the phone
+
+This is off for every device until you turn on **Let it answer and approve** next to that device in the panel on your computer. The phone can then send a message to a Claude, ChatGPT or Gemini session, answer its questions, and allow or refuse one request at a time.
+
+- The phone shows the whole command or change before the buttons. A request too long to show in full can only be approved on the computer.
+- There is no "don't ask again" on the phone, and approving a plan there still asks before each file edit.
+- Each approval belongs to one request, so a late or repeated tap does nothing.
+- It can't type in terminals, start new sessions, change settings or run commands that start with `/`.
+- If the session has stopped because you closed the app, a message starts it again with its own model and permission mode. A session in a mode that doesn't ask will act on your message without asking.
+- The panel lists what was last done from a phone.
+
+Anyone who holds that unlocked phone can then make sessions run commands on your computer. With a VPS, so can anyone who takes over the VPS, because they could change the web page your phone opens. Tailscale doesn't have that second risk, since the page comes straight from your computer.
 
 ## Updates
 
@@ -276,7 +291,7 @@ This means that you run whatever is on `main`. To decide for yourself, turn off 
 
 - Claude Code sends your conversations to Anthropic, as it does everywhere else. ChatGPT sessions go to OpenAI through Codex and Gemini sessions go to Google through Antigravity CLI, and so does anything Claude hands to them.
 - Remote Control is on by default. While it is on, session content is also stored on Anthropic's servers to sync between devices. Turn it off per session or for good in **Settings**.
-- View on your phone is off by default. When it is on, each device has to be paired with a code first. With Tailscale, Nah Center listens only on the computer itself (127.0.0.1) and Tailscale lets your devices in. With a VPS, Nah Center calls out to your Nah Link; the VPS sees IP addresses, connection times and message sizes but can't read the content, unless someone takes over the VPS and changes the web page on it. A device sees project names, session and tab names, status and times, never conversations or paths. If you turn on notifications on a device, the project name and status pass through the push service of your browser's maker (Google, Apple, Mozilla or Microsoft), encrypted so that it can't read them.
+- View on your phone is off by default. When it is on, each device has to be paired with a code first. With Tailscale, Nah Center listens only on the computer itself (127.0.0.1) and Tailscale lets your devices in. With a VPS, Nah Center calls out to your Nah Link; the VPS sees IP addresses, connection times and message sizes but can't read the content, unless someone takes over the VPS and changes the web page on it. A device sees project names, session and tab names, status and times. The conversation, command results and output files are sent only when you open them on a paired device, and Nah Link stores none of it. Someone who takes over the VPS and changes that page could read whatever you open from then on, and act in your sessions if you let the device answer and approve. If you turn on notifications on a device, the project name and status pass through the push service of your browser's maker (Google, Apple, Mozilla or Microsoft), encrypted so that it can't read them.
 - Apart from those two, Nah Center contacts only GitHub, for updates, npm, to download libraries and Codex, and Google's release storage, to download Antigravity CLI if you use Gemini, plus whatever pages you open in its web tabs. It has no analytics and no server.
 
 ## Troubleshooting

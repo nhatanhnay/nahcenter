@@ -13,14 +13,14 @@ const seal = async (key, o, tag) => { const iv = crypto.getRandomValues(new Uint
 const unseal = async (key, s, tag) => { const b = unpacked(s); return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12), additionalData: bytes(tag) }, key, b.subarray(12)))); };
 const timed = async (url, o, ms = 12000) => { const stop = new AbortController(), t = setTimeout(() => stop.abort(), ms); try { return await fetch(url, { ...o, cache: 'no-store', signal: stop.signal }); } finally { clearTimeout(t); } };
 const JSONS = o => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(o) });
-async function hop(room, m) { const r = await timed('/may', JSONS({ r: room || '', m: JSON.stringify(m) })); if (!r.ok) throw new Error(r.status); return JSON.parse((await r.json()).m); }
+async function hop(room, m, ms) { const r = await timed('/may', JSONS({ r: room || '', m: JSON.stringify(m) }), ms); if (!r.ok) throw new Error(r.status); return JSON.parse((await r.json()).m); }
 let mine, drift = 0;      // mine: { id, room, key } khi đi qua Nah Link. drift: giờ máy tính trừ giờ điện thoại
-async function call(url, o, more = true) {      // { s, j }; không nối được thì ném lỗi
-  if (!LINK) { const r = await timed(url, o ? JSONS(o) : {}); if (r.status >= 500) throw new Error(r.status); return { s: r.status, j: await r.json() }; }
+async function call(url, o, more = true, ms) {      // { s, j }; không nối được thì ném lỗi
+  if (!LINK) { const r = await timed(url, o ? JSONS(o) : {}, ms); if (r.status >= 500) throw new Error(r.status); return { s: r.status, j: await r.json() }; }
   mine ||= await store('readonly', s => s.get('may')); if (!mine) return { s: 401, j: {} };
-  const i = packed(crypto.getRandomValues(new Uint8Array(12))), back = await hop(mine.room, { d: mine.id, c: await seal(mine.key, { i, t: Date.now() + drift, url, post: !!o, o }, `di|${mine.id}`) });
+  const i = packed(crypto.getRandomValues(new Uint8Array(12))), back = await hop(mine.room, { d: mine.id, c: await seal(mine.key, { i, t: Date.now() + drift, url, post: !!o, o }, `di|${mine.id}`) }, ms);
   if (back.no) return { s: 401, j: {} }; const got = await unseal(mine.key, back.c, `ve|${mine.id}|${i}`);
-  if (got.s === 425 && more) { drift = got.j.at - Date.now(); return call(url, o, false); } return got;
+  if (got.s === 425 && more) { drift = got.j.at - Date.now(); return call(url, o, false, ms); } return got;
 }
 async function join(text) {      // ghép; trả về câu báo lỗi, '' là xong
   if (!LINK) { const { s, j } = await call('/api/pair', { code: text }); return s === 200 ? '' : j.error; }
@@ -45,22 +45,22 @@ function word(s) {
   const what = s.bad ? T('Dừng vì lỗi') : T('Xong'); return s.end ? T`${what} lúc ${clock(s.end)}` : T`${what}, bạn chưa xem`;
 }
 function session(s) {
-  const b = el('li', 'sess'), t = el('div', 't'); t.append(el('span', '', s.title));
+  const li = el('li', 'sess'), b = el(s.id ? 'a' : 'div', 'go'), t = el('div', 't'); if (s.id) b.href = `#/s/${s.id}`; li.append(b); t.append(el('span', '', s.title));
   if (s.ai !== 'Claude') t.append(el('span', `tag ${{ ChatGPT: 'gpt', Gemini: 'gem' }[s.ai] || 'term'}`, s.ai));
-  b.append(t, el('div', `st ${s.bad ? 'bad' : s.state}`, word(s))); return b;
+  b.append(t, el('div', `st ${s.bad ? 'bad' : s.old ? '' : s.state}`, s.old ? clock(s.time) : word(s))); return li;
 }
 function project(p) {
-  const b = el('li', 'proj'), txt = el('div', 'txt'), n = el('div', 'name'), ring = el('span', 'ring', p.n); ring.setAttribute('aria-hidden', 'true');
-  n.append(el('span', '', p.name)); if (p.place) { const w = el('span', 'tag wsl', 'WSL'); w.title = p.place; n.append(w); }
+  const b = el('li', 'proj'), txt = el('div', 'txt'), n = el('a', 'name go'), ring = el('span', 'ring', p.n); ring.setAttribute('aria-hidden', 'true');
+  n.href = `#/p/${p.id}`; n.append(el('span', '', p.name)); if (p.place) { const w = el('span', 'tag wsl', 'WSL'); w.title = p.place; n.append(w); }
   txt.append(n);
-  if (p.state === 'idle') { const s = p.sessions[0]; const line = [s ? `${s.title}, ${word(s).replace(/^./, c => c.toLowerCase())}` : p.last, p.terms ? T`${p.terms} terminal đang mở` : ''].filter(Boolean).join(' · '); if (line) txt.append(el('div', 'last', line)); }
+  if (p.state === 'idle') { const s = p.sessions[0]; const line = [s ? `${s.title}, ${word(s).replace(/^./, c => c.toLowerCase())}` : p.last, p.terms ? T`${p.terms} terminal đang mở` : ''].filter(Boolean).join(' · '); if (line) n.append(el('div', 'last', line)); }
   else { const l = el('ul'); l.append(...p.sessions.filter(s => s.state !== 'idle').map(session)); txt.append(l); }
   b.append(ring, txt); return b;
 }
 const empty = (title, text) => { const e = el('div', 'empty'); e.append(el('b', '', title), text); return e; };
 
 function draw() {
-  if (!last || pairing) return;
+  if (!last || pairing || at) return;
   const need = last.projects.filter(p => p.state === 'need').length;
   document.title = need ? `(${need}) Nah Satellite` : 'Nah Satellite';
   if (navigator.setAppBadge) (need ? navigator.setAppBadge(need) : navigator.clearAppBadge()).catch(() => {});
@@ -81,26 +81,26 @@ function lost(on) {
   $('#lost').textContent = gotAt ? T`Mất nối với máy tính. Đây là lúc ${clock(gotAt)}.` : LINK ? T('Máy tính đang không nối với Nah Link. Kiểm tra máy có đang bật và Nah Center có đang chạy không.') : T('Chưa nối được với máy tính. Kiểm tra máy có đang bật, Nah Center và Tailscale có đang chạy không.');
 }
 async function pull() {
-  clearTimeout(timer); if (pairing) return;
+  clearTimeout(timer); if (pairing || at) return;
   try {
     const { s, j } = await call('/api/look'); if (s === 401) { lost(false); return pair(); } if (s !== 200) throw new Error(s);
     // Nah Center vừa đổi ngôn ngữ thì tải lại trang; thử một lần thôi, vì trang mới có khi tới sau một chút
     if (j.lang !== T.lang() && sessionStorage.lang !== j.lang) { sessionStorage.lang = j.lang; setTimeout(() => location.reload(), 1500); return; }
-    last = j; gotAt = Date.now(); skew = last.at - gotAt; lost(false); draw();
-  } catch { lost(true); draw(); }
+    if (at) return; last = j; gotAt = Date.now(); skew = last.at - gotAt; lost(false); draw();
+  } catch { if (at) return; lost(true); draw(); }
   if (!document.hidden) timer = setTimeout(pull, EVERY);
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(timer); else pull(); });
 
 // ---------- thiết bị mới: nhập mã ----------
 function pair() {
-  pairing = true; last = null; drawn = ''; $('#bell').hidden = true;
+  at = null; clearTimeout(poll); $('#back').hidden = $('#outs').hidden = true; $('h1').textContent = 'Nah Satellite'; pairing = true; last = null; drawn = ''; $('#bell').hidden = true;
   const f = el('form', 'pair'), inp = el('input'), err = el('p', 'err'), b = el('button', 'primary', T('Ghép thiết bị này'));
   inp.autocomplete = 'one-time-code'; inp.required = true; inp.setAttribute('aria-label', T('Mã ghép')); if (LINK) { inp.autocapitalize = 'characters'; inp.spellcheck = false; inp.className = 'long'; inp.maxLength = 40; } else { inp.inputMode = 'numeric'; inp.maxLength = 7; } err.setAttribute('role', 'alert');
   f.append(el('h2', '', T('Ghép thiết bị này')), el('p', 'dim', T('Trong Nah Center trên máy tính, bấm "Xem trên điện thoại" rồi quét mã QR, hoặc nhập mã hiện ở đó.')), inp, err, b);
   f.onsubmit = async e => {
     e.preventDefault(); err.textContent = ''; b.disabled = true;
-    try { const no = await join(inp.value); if (!no) { pairing = false; await pull(); return hello(); } err.textContent = no; inp.select(); } catch { err.textContent = T('Chưa nối được với máy tính, thử lại nhé.'); }
+    try { const no = await join(inp.value); if (!no) { pairing = false; if (route()) go(); else await pull(); return hello(); } err.textContent = no; inp.select(); } catch { err.textContent = T('Chưa nối được với máy tính, thử lại nhé.'); }
     b.disabled = false;
   };
   $('#main').replaceChildren(f); $('#main').removeAttribute('aria-busy'); inp.focus();
@@ -146,4 +146,3 @@ document.addEventListener('visibilitychange', () => tidy().catch(() => {}));
 
 if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); tidy().catch(() => {}); }
 setInterval(draw, 20000);      // số phút tự chạy kể cả lúc mất nối
-pull();
